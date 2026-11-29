@@ -19,8 +19,9 @@ if ($discount == 0 && $purchase->discount_per > 0) {
 
 // คำนวณ VAT 7%
 $netAmount = $subtotal - $discount;
-$vat = $netAmount * 0.07;
-$total = $netAmount + $vat;
+$vat = ((int)$purchase->is_vat === 1) ? (($purchase->vat_amount > 0) ? (float)$purchase->vat_amount : $netAmount * 0.07) : 0;
+$whdTax = (float)($purchase->whd_tax_amount ?? 0);
+$total = $netAmount + $vat - $whdTax;
 
 $vendor_info = \backend\models\Vendor::findVendorInfo($purchase->vendor_id);
 $contact_name = $vendor_info !== null ? $vendor_info['contact_name'] : '';
@@ -393,9 +394,15 @@ $isCancelled = ($purchase->status == \backend\models\Purch::STATUS_CANCELLED || 
                 <td class="number-cell"><?= number_format($netAmount, 2) ?></td>
             </tr>
             <tr>
-                <td class="summary-label">VAT 7%</td>
+                <td class="summary-label">VAT <?= ((int)$purchase->is_vat === 1) ? '7%' : '0%' ?></td>
                 <td class="number-cell"><?= number_format($vat, 2) ?></td>
             </tr>
+            <?php if ($whdTax > 0): ?>
+            <tr>
+                <td class="summary-label">TAX <?= $purchase->whd_tax_per ?> %</td>
+                <td class="number-cell"><?= number_format($whdTax, 2) ?></td>
+            </tr>
+            <?php endif; ?>
             <tr>
                 <td class="summary-label" style="font-size: 16pt;">TOTAL</td>
                 <td class="number-cell" style="font-size: 16pt; font-weight: bold;">

@@ -278,10 +278,10 @@ class PurchController extends BaseController
 
                         // คำนวณ VAT
                         $vatPercent = (isset($model->vat_percent) && $model->vat_percent > 0) ? $model->vat_percent : 7;
-                        if ($vatPercent > 0 && $model->is_vat == 1) {
+                        if ((int)$model->is_vat === 1) {
                             $model->vat_percent = $vatPercent;
-                            if ($custom_vat_amount != null) {
-                                $vatAmount = $custom_vat_amount;
+                            if ($custom_vat_amount !== null && $custom_vat_amount !== '' && (float)$custom_vat_amount > 0) {
+                                $vatAmount = (float)$custom_vat_amount;
                             } else {
                                 $vatAmount = ($afterDiscountAmount * $vatPercent) / 100;
                             }
@@ -291,15 +291,16 @@ class PurchController extends BaseController
                         }
 
                         // คำนวน WHT
-                        if ($model->whd_tax_per > 0) {
-                            if ($customer_tax_amount != null) {
-                                $tax_amount = $customer_tax_amount;
+                        $tax_amount = 0;
+                        if ((float)$model->whd_tax_per > 0) {
+                            if ($customer_tax_amount !== null && $customer_tax_amount !== '' && (float)$customer_tax_amount > 0) {
+                                $tax_amount = (float)$customer_tax_amount;
                             } else {
-                                $tax_amount = ($afterDiscountAmount * $model->whd_tax_per) / 100;
+                                $tax_amount = ($afterDiscountAmount * (float)$model->whd_tax_per) / 100;
                             }
                         } else {
-                            if ($customer_tax_amount != null) {
-                                $tax_amount = $customer_tax_amount;
+                            if ($customer_tax_amount !== null && $customer_tax_amount !== '' && (float)$customer_tax_amount > 0) {
+                                $tax_amount = (float)$customer_tax_amount;
                             }
                         }
 
@@ -636,10 +637,10 @@ class PurchController extends BaseController
 
                         // คำนวณ VAT (สมมติว่ามีฟิลด์ vat_percent ใน model หรือใช้ VAT 7%)
                         $vatPercent = (isset($model->vat_percent) && $model->vat_percent > 0) ? $model->vat_percent : 7;
-                        if ($vatPercent > 0 && $model->is_vat == 1) {
+                        if ((int)$model->is_vat === 1) {
                             $model->vat_percent = $vatPercent;
-                            if ($custom_vat_amount != null) {
-                                $vatAmount = $custom_vat_amount;
+                            if ($custom_vat_amount !== null && $custom_vat_amount !== '' && (float)$custom_vat_amount > 0) {
+                                $vatAmount = (float)$custom_vat_amount;
                             } else {
                                 $vatAmount = ($afterDiscountAmount * $vatPercent) / 100;
                             }
@@ -649,17 +650,16 @@ class PurchController extends BaseController
                         }
 
                         // คำนวน WHT
-
-                        if ($model->whd_tax_per > 0) {
-                            if ($customer_tax_amount != null) {
-                                $tax_amount = $customer_tax_amount;
+                        $tax_amount = 0;
+                        if ((float)$model->whd_tax_per > 0) {
+                            if ($customer_tax_amount !== null && $customer_tax_amount !== '' && (float)$customer_tax_amount > 0) {
+                                $tax_amount = (float)$customer_tax_amount;
                             } else {
-                                $tax_amount = ($afterDiscountAmount * $model->whd_tax_per) / 100;
+                                $tax_amount = ($afterDiscountAmount * (float)$model->whd_tax_per) / 100;
                             }
-
                         } else {
-                            if ($customer_tax_amount != null) {
-                                $tax_amount = $customer_tax_amount;
+                            if ($customer_tax_amount !== null && $customer_tax_amount !== '' && (float)$customer_tax_amount > 0) {
+                                $tax_amount = (float)$customer_tax_amount;
                             }
                         }
 

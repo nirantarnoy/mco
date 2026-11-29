@@ -24,8 +24,9 @@ if($purchase->discount_amount > 0){
 
 // Calculate VAT 7%
 $netAmount = $subtotal - $discount;
-$vat = $netAmount * 0.07;
-$total = $netAmount + $vat;
+$vat = ((int)$purchase->is_vat === 1) ? (($purchase->vat_amount > 0) ? (float)$purchase->vat_amount : $netAmount * 0.07) : 0;
+$whdTax = (float)($purchase->whd_tax_amount ?? 0);
+$total = $netAmount + $vat - $whdTax;
 
 $vendor_info = \backend\models\Vendor::findVendorInfo($purchase->vendor_id);
 $vendor_address = \backend\models\Vendor::findFullAddress($purchase->vendor_id);

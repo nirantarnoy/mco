@@ -362,7 +362,7 @@ $this->registerJs($autocompleteJs);
 <?php endif; ?>
 <?php \yii\widgets\Pjax::begin(); ?>
     <div class="purch-form">
-        <input type="hidden" id="purch-req-is-vat" value="<?= $model->isNewRecord ? '' : $model->is_vat ?>">
+        <input type="hidden" id="purch-req-is-vat" value="<?= $model->is_vat ?>">
         <input type="hidden" id="after-save-vat-amount" value="<?= $model->vat_amount ?>">
         <?php $form = ActiveForm::begin([
             'id' => 'purch-form',
@@ -1143,7 +1143,7 @@ function delete_doc(e){
 
 function enableVat(e){
     var id = $(e).val();
-    if(id!=null && id!=''){
+    if(id != null && id !== ''){
         $("#purch-req-is-vat").val(id);
     }else{
         $("#purch-req-is-vat").val('');
@@ -1177,9 +1177,9 @@ function calculateGrandTotal() {
        tax_amount = afterDiscount * (tax_per / 100);
     }
     
-    var purch_req_is_vat = $("#purch-req-is-vat").val();
+    var isVatVal = $("#purch-is_vat").val() || $("#purch-req-is-vat").val();
     var vat = 0;
-    if(purch_req_is_vat == 1 || purch_req_is_vat == '1'){
+    if(isVatVal == 1 || isVatVal == '1'){
         vat = afterDiscount * 0.07;
     }
     
@@ -1223,9 +1223,27 @@ function calculateGrandTotalManual() {
     var afterDiscount = subtotal - discount;
     if(afterDiscount < 0) afterDiscount = 0;
     
-    // Read manual values
+    var tax_per = parseFloat($('#purch-tax_per').val()) || 0;
+    $(".tax-text").text(tax_per + '%');
+    
+    // Read manual values or calculate if needed
     var tax_amount = parseFloat($('#summary-tax').val()) || 0;
+    if (tax_amount === 0 && tax_per > 0) {
+        tax_amount = afterDiscount * (tax_per / 100);
+        $('#summary-tax').val(tax_amount.toFixed(2));
+    }
+    
+    var isVatVal = $("#purch-is_vat").val() || $("#purch-req-is-vat").val();
     var vat = parseFloat($('#summary-vat-amount').val()) || 0;
+    if (isVatVal == 1 || isVatVal == '1') {
+        if (vat === 0 && afterDiscount > 0) {
+            vat = afterDiscount * 0.07;
+            $('#summary-vat-amount').val(vat.toFixed(2));
+        }
+    } else if (isVatVal == 2 || isVatVal == '2') {
+        vat = 0;
+        $('#summary-vat-amount').val('0.00');
+    }
     
     var netAmount = afterDiscount + vat - tax_amount;
     
@@ -1295,7 +1313,12 @@ function fetchVendorVat(vendorId) {
         data: {id: vendorId},
         success: function(res) {
             if (res && res.is_vat) {
-                $('#purch-is_vat').val(res.is_vat).trigger('change');
+                var currentVat = $('#purch-is_vat').val();
+                if (!currentVat || currentVat === '') {
+                    $('#purch-is_vat').val(res.is_vat);
+                    $('#purch-req-is-vat').val(res.is_vat);
+                    calculateGrandTotal();
+                }
             }
         }
     });

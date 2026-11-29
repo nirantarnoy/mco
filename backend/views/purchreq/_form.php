@@ -967,7 +967,7 @@ function handleExclusiveCheck(checkbox) {
 
 function enableVat(e){
     var id = $(e).val();
-    if(id!=null || id!=''){
+    if(id != null && id !== ''){
         $("#purch-req-is-vat").val(id);
     }else{
         $("#purch-req-is-vat").val('');
