@@ -383,6 +383,51 @@ $this->params['breadcrumbs'][] = $this->title;
                 </div>
             <?php endif; ?>
 
+            <?php
+            $nonePrDocs = \common\models\PurchNonePrDoc::find()
+                ->where(['purchase_master_id' => $model->id])
+                ->all();
+            ?>
+            <h5 class="mt-4 mb-3"><i class="fas fa-paperclip text-primary me-2"></i> เอกสารแนบ (บันทึกซื้อ None PR)</h5>
+            <?php if (empty($nonePrDocs)): ?>
+                <div class="alert alert-light border mb-4 text-muted">
+                    <i class="fas fa-info-circle me-2"></i> ไม่มีเอกสารแนบ
+                </div>
+            <?php else: ?>
+                <div class="table-responsive mb-4">
+                    <table class="table table-bordered table-striped align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th width="5%" class="text-center">#</th>
+                                <th width="45%">ชื่อไฟล์</th>
+                                <th width="35%">ประเภทเอกสาร</th>
+                                <th width="15%" class="text-center">ดูเอกสาร</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($nonePrDocs as $dIdx => $dVal): ?>
+                                <tr>
+                                    <td class="text-center"><?= $dIdx + 1 ?></td>
+                                    <td><?= Html::encode($dVal->doc_name) ?></td>
+                                    <td>
+                                        <?= \backend\helpers\PurchNonePrDocType::getTypeById($dVal->doc_type_id) ?>
+                                        <?php if ($dVal->doc_type_id == 3 && !empty($dVal->type_description)): ?>
+                                            <br><small class="text-muted">(<?= Html::encode($dVal->type_description) ?>)</small>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="text-center">
+                                        <a href="<?= Yii::$app->request->baseUrl . '/uploads/purch_doc/' . $dVal->doc_name ?>"
+                                           target="_blank" class="btn btn-outline-info btn-sm">
+                                            <i class="fas fa-search"></i> ดูเอกสาร
+                                        </a>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif; ?>
+
             <div class="mt-3">
                 <?= DetailView::widget([
                     'model' => $model,
