@@ -390,6 +390,17 @@ $(document).ready(function() {
                         $('#purchasemaster-telnum').val(data.telnum);
                         $('#purchasemaster-taxid').val(data.taxid);
                         $('#purchasemaster-orgnum').val(data.orgnum);
+
+                        // อัพเดตข้อมูลธนาคารและที่อยู่แสดงในหน้าจอ
+                        var bankInfo = [];
+                        if (data.bank_name) bankInfo.push(data.bank_name);
+                        if (data.bank_branch) bankInfo.push('สาขา ' + data.bank_branch);
+                        if (data.account_num) bankInfo.push('เลขที่ ' + data.account_num);
+                        if (data.account_name) bankInfo.push('(' + data.account_name + ')');
+                        $('#vendor-bank-display').text(bankInfo.length > 0 ? bankInfo.join(' ') : '-');
+
+                        var addrDisplay = [data.addr01, data.addr02, data.addr03, data.zipcod].filter(Boolean).join(' ');
+                        $('#vendor-address-display').text(addrDisplay || (data.full_address || '-'));
                     }
                 }
             });
@@ -402,6 +413,8 @@ $(document).ready(function() {
             $('#purchasemaster-telnum').val('');
             $('#purchasemaster-taxid').val('');
             $('#purchasemaster-orgnum').val('');
+            $('#vendor-bank-display').text('-');
+            $('#vendor-address-display').text('-');
         }
     });
     
@@ -528,6 +541,37 @@ JS
                                 <label class="col-sm-4 col-form-label">เลขผู้เสียภาษี</label>
                                 <div class="col-sm-8">
                                     <?= $form->field($model, 'taxid')->textInput(['placeholder'=>'เลขประจำตัวผู้เสียภาษี', 'class' => 'form-control form-control-sm'])->label(false) ?>
+                                </div>
+                            </div>
+
+                            <?php
+                            $initVendor = $model->getVendor();
+                            $initBankText = '-';
+                            if ($initVendor) {
+                                $bArr = [];
+                                if (!empty($initVendor->bank_name)) $bArr[] = $initVendor->bank_name;
+                                if (!empty($initVendor->bank_branch)) $bArr[] = 'สาขา ' . $initVendor->bank_branch;
+                                if (!empty($initVendor->account_num)) $bArr[] = 'เลขที่ ' . $initVendor->account_num;
+                                if (!empty($initVendor->account_name)) $bArr[] = '(' . $initVendor->account_name . ')';
+                                if (!empty($bArr)) $initBankText = implode(' ', $bArr);
+                            }
+                            $initAddrText = $model->getVendorFullAddress();
+                            if (empty($initAddrText)) $initAddrText = '-';
+                            ?>
+                            <div class="form-group row mb-2">
+                                <label class="col-sm-4 col-form-label text-muted small">ที่อยู่ผู้จำหน่าย</label>
+                                <div class="col-sm-8">
+                                    <div id="vendor-address-display" class="form-control-plaintext small text-secondary bg-light px-2 py-1 border rounded" style="min-height: 32px;">
+                                        <?= Html::encode($initAddrText) ?>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="form-group row mb-2">
+                                <label class="col-sm-4 col-form-label text-muted small">ข้อมูลธนาคาร</label>
+                                <div class="col-sm-8">
+                                    <div id="vendor-bank-display" class="form-control-plaintext small text-primary bg-light px-2 py-1 border rounded font-weight-bold" style="min-height: 32px;">
+                                        <i class="fas fa-university me-1"></i> <?= Html::encode($initBankText) ?>
+                                    </div>
                                 </div>
                             </div>
                         </div>

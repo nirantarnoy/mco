@@ -169,10 +169,28 @@ $this->params['breadcrumbs'][] = $this->title;
                     <?= DetailView::widget([
                         'model' => $model,
                         'attributes' => [
-                            'addr01',
-                            'addr02',
-                            'addr03',
-                            'zipcod',
+                            [
+                                'label' => 'ที่อยู่ผู้จำหน่าย',
+                                'value' => function ($model) {
+                                    return $model->getVendorFullAddress() ?: '-';
+                                }
+                            ],
+                            [
+                                'label' => 'ข้อมูลธนาคารผู้จำหน่าย',
+                                'format' => 'raw',
+                                'value' => function ($model) {
+                                    $v = $model->getVendor();
+                                    if ($v) {
+                                        $arr = [];
+                                        if (!empty($v->bank_name)) $arr[] = '<strong>ธนาคาร:</strong> ' . Html::encode($v->bank_name);
+                                        if (!empty($v->bank_branch)) $arr[] = '<strong>สาขา:</strong> ' . Html::encode($v->bank_branch);
+                                        if (!empty($v->account_num)) $arr[] = '<strong>เลขที่บัญชี:</strong> ' . Html::encode($v->account_num);
+                                        if (!empty($v->account_name)) $arr[] = '<strong>ชื่อบัญชี:</strong> ' . Html::encode($v->account_name);
+                                        return !empty($arr) ? implode('<br>', $arr) : '<span class="text-muted">(ไม่ได้ระบุ)</span>';
+                                    }
+                                    return '<span class="text-muted">(ไม่ได้ระบุ)</span>';
+                                }
+                            ],
                             'telnum',
                             'orgnum',
                             'refnum',

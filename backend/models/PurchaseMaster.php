@@ -557,6 +557,73 @@ class PurchaseMaster extends \yii\db\ActiveRecord
         return $this->hasOne(\backend\models\User::class, ['id' => 'rejected_by']);
     }
 
+    public function getVendor()
+    {
+        if (empty($this->supcod)) {
+            return null;
+        }
+        if (is_numeric($this->supcod)) {
+            $v = \backend\models\Vendor::findOne($this->supcod);
+            if ($v) {
+                return $v;
+            }
+        }
+        $v = \backend\models\Vendor::findOne(['code' => $this->supcod]);
+        if ($v) {
+            return $v;
+        }
+        if (!empty($this->taxid)) {
+            $v = \backend\models\Vendor::findOne(['taxid' => $this->taxid]);
+            if ($v) {
+                return $v;
+            }
+        }
+        if (!empty($this->supnam)) {
+            $v = \backend\models\Vendor::findOne(['name' => $this->supnam]);
+            if ($v) {
+                return $v;
+            }
+        }
+        return null;
+    }
+
+    public function getVendorFullAddress()
+    {
+        // 1. ลองดูจากฟิลด์ addr01, addr02, addr03 ของตัวเอกสารเองก่อน
+        $addrParts = array_filter([
+            trim($this->addr01 ?? ''),
+            trim($this->addr02 ?? ''),
+            trim($this->addr03 ?? ''),
+            trim($this->zipcod ?? '')
+        ]);
+        $docAddr = implode(' ', $addrParts);
+        
+        $vendor = $this->getVendor();
+        if ($vendor) {
+            // ถ้า vendor มี full_address ให้ใช้ full_address หรือถ้า docAddr ว่าง/สั้นมาก
+            $vFull = trim($vendor->full_address ?? '');
+            $vParts = array_filter([
+                trim($vendor->home_number ?? ''),
+                trim($vendor->street ?? ''),
+                trim($vendor->aisle ?? ''),
+                trim($vendor->district_name ?? ''),
+                trim($vendor->city_name ?? ''),
+                trim($vendor->province_name ?? ''),
+                trim($vendor->zipcode ?? '')
+            ]);
+            $vConstructed = implode(' ', $vParts);
+
+            if (!empty($vFull)) {
+                return $vFull;
+            }
+            if (!empty($vConstructed)) {
+                return $vConstructed;
+            }
+        }
+
+        return $docAddr;
+    }
+
     public static function ensureRejectColumns()
     {
         try {

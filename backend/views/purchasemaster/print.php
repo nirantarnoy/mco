@@ -4,8 +4,8 @@ use yii\helpers\Html;
 $this->title = 'None PR - ' . $model->docnum;
 
 // Fetch vendor for additional info if needed
-$vendor = null;
-if (!empty($model->supcod)) {
+$vendor = $model->getVendor();
+if (!$vendor && !empty($model->supcod)) {
     // Check if supcod is numeric (Vendor ID) or code
     if (is_numeric($model->supcod)) {
         $vendor = \backend\models\Vendor::findOne($model->supcod);
@@ -13,6 +13,12 @@ if (!empty($model->supcod)) {
     if (!$vendor) {
         $vendor = \backend\models\Vendor::findOne(['code' => $model->supcod]);
     }
+}
+if (!$vendor && !empty($model->taxid)) {
+    $vendor = \backend\models\Vendor::findOne(['taxid' => $model->taxid]);
+}
+if (!$vendor && !empty($model->supnam)) {
+    $vendor = \backend\models\Vendor::findOne(['name' => $model->supnam]);
 }
 $vendor_email = $vendor ? $vendor->email : '';
 $is_head = $vendor ? $vendor->is_head : 0;
@@ -301,7 +307,7 @@ $isCancelled = ($model->status == \backend\models\PurchaseMaster::STATUS_CANCELL
     <div class="row-group">
         <div class="field-label">Address:</div>
         <div class="field-value">
-            <?= Html::encode(trim($model->addr01 . ' ' . $model->addr02 . ' ' . $model->addr03)) ?>
+            <?= Html::encode($model->getVendorFullAddress()) ?>
         </div>
     </div>
 

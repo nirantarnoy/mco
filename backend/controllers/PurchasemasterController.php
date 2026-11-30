@@ -1264,15 +1264,29 @@ class PurchasemasterController extends BaseController
         Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
         $vendor = \backend\models\Vendor::findOne($id);
         if ($vendor) {
+            $addr01 = trim($vendor->home_number . ' ' . $vendor->street . ' ' . $vendor->aisle);
+            $addr02 = trim($vendor->district_name . ' ' . $vendor->city_name);
+            $addr03 = trim($vendor->province_name);
+            
+            // ถ้าไม่มีการแยกฟิลด์ย่อย ให้ fallback ใช้ full_address
+            if (empty($addr01) && empty($addr02) && empty($addr03)) {
+                $addr01 = trim($vendor->full_address ?? '');
+            }
+
             return [
                 'name' => $vendor->name,
-                'addr01' => trim($vendor->home_number . ' ' . $vendor->street . ' ' . $vendor->aisle),
-                'addr02' => trim($vendor->district_name . ' ' . $vendor->city_name),
-                'addr03' => trim($vendor->province_name),
+                'addr01' => $addr01,
+                'addr02' => $addr02,
+                'addr03' => $addr03,
                 'zipcod' => $vendor->zipcode,
                 'telnum' => $vendor->phone,
                 'taxid' => $vendor->taxid,
                 'orgnum' => $vendor->is_head ? '00000' : $vendor->branch_name,
+                'account_name' => $vendor->account_name,
+                'account_num' => $vendor->account_num,
+                'bank_name' => $vendor->bank_name,
+                'bank_branch' => $vendor->bank_branch,
+                'full_address' => $vendor->full_address,
             ];
         }
         return null;
