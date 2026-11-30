@@ -172,6 +172,11 @@ $model_doc = \common\models\PurchDoc::find()->where(['purch_id' => $model->id])-
                         'data-method' => 'post',
                     ]) ?>
                 <?php endif; */ ?>
+                <?= Html::a('<i class="fas fa-file-invoice-dollar"></i> สร้าง Pre-Advance', ['/pre-advance/create', 'po_id' => $model->id], [
+                    'class' => 'btn btn-primary font-weight-bold',
+                    'target' => '_blank',
+                    'title' => 'สร้างใบขออนุมัติค่าใช้จ่าย/ตั้งเบิก (Pre-Advance) จากใบสั่งซื้อนี้ทันที'
+                ]) ?>
                 <?= Html::a('กลับ', ['index'], ['class' => 'btn btn-secondary']) ?>
             </div>
         </div>

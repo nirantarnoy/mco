@@ -63,6 +63,11 @@ $this->params['breadcrumbs'][] = $this->title;
                     <?php if ($model->approve_status != \backend\models\PurchaseMaster::APPROVE_STATUS_REJECTED || \backend\models\User::isUserAdmin()): ?>
                         <?= Html::a('<i class="fas fa-edit"></i> แก้ไข', ['update', 'id' => $model->id], ['class' => 'btn btn-warning btn-sm']) ?>
                     <?php endif; ?>
+                    <?= Html::a('<i class="fas fa-file-invoice-dollar"></i> สร้าง Pre-Advance', ['/pre-advance/create', 'none_pr_id' => $model->id], [
+                        'class' => 'btn btn-primary btn-sm font-weight-bold',
+                        'target' => '_blank',
+                        'title' => 'สร้างใบขออนุมัติค่าใช้จ่าย/ตั้งเบิก (Pre-Advance) จากใบซื้อนี้ทันที'
+                    ]) ?>
                 <?php endif; ?>
                 <?= Html::a('<i class="fas fa-print"></i> พิมพ์เอกสาร (Print)', ['print', 'id' => $model->id], ['class' => 'btn btn-info btn-sm', 'target' => '_blank']) ?>
                 <?= Html::a('<i class="fas fa-trash"></i> ลบ', ['delete', 'id' => $model->id], [

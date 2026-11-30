@@ -1211,6 +1211,54 @@ class PurchasemasterController extends BaseController
         echo "OK";
     }
 
+    public function actionAddDocFile()
+    {
+        $id = Yii::$app->request->post('id');
+        if ($id) {
+            $model = $this->findModel($id);
+            if ($model) {
+                $uploadPathPurch = 'uploads/purch_doc/';
+                if (!file_exists($uploadPathPurch)) {
+                    \yii\helpers\FileHelper::createDirectory($uploadPathPurch, 0777, true);
+                }
+
+                $doc_type_id = \Yii::$app->request->post('doc_type_id', 3);
+                $other_doc_type_detail = \Yii::$app->request->post('other_doc_type_detail', '');
+                $uploaded = UploadedFile::getInstancesByName('file_doc');
+                if (!empty($uploaded)) {
+                    $loop = 0;
+                    $successCount = 0;
+                    foreach ($uploaded as $file) {
+                        $upfiles = "purch_none_pr" . time() . "_" . $loop . "." . $file->getExtension();
+                        if ($file->saveAs('uploads/purch_doc/' . $upfiles)) {
+                            $model_doc = new \common\models\PurchNonePrDoc();
+                            $model_doc->purchase_master_id = $model->id;
+                            $model_doc->doc_name = $upfiles;
+                            $model_doc->doc_type_id = $doc_type_id;
+                            if ($doc_type_id == 3) {
+                                $model_doc->type_description = $other_doc_type_detail;
+                            }
+                            $model_doc->created_by = \Yii::$app->user->id;
+                            $model_doc->created_at = time();
+                            if ($model_doc->save(false)) {
+                                $successCount++;
+                            }
+                        }
+                        $loop++;
+                    }
+                    if ($successCount > 0) {
+                        Yii::$app->session->setFlash('success', 'อัพโหลดเอกสารแนบเรียบร้อยแล้ว (' . $successCount . ' ไฟล์)');
+                    } else {
+                        Yii::$app->session->setFlash('error', 'ไม่สามารถบันทึกเอกสารแนบได้');
+                    }
+                } else {
+                    Yii::$app->session->setFlash('warning', 'กรุณาเลือกไฟล์ที่ต้องการอัพโหลด');
+                }
+            }
+        }
+        return $this->redirect(Yii::$app->request->referrer ?: ['update', 'id' => $id]);
+    }
+
     public function actionGetVendor($id)
     {
         Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;

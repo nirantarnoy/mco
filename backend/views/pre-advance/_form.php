@@ -23,6 +23,35 @@ $selectedRefRecords = \backend\models\PreAdvanceRef::find()
 
 $selectedNonePrList = [];
 $selectedNonePrIds = [];
+
+// กรณีเปิดมาเพื่อสร้าง Pre-Advance จาก None PR (เช่น ส่ง none_pr_id มาทาง URL)
+if ($model->isNewRecord && !empty(Yii::$app->request->get('none_pr_id'))) {
+    $paramNonePrId = (int)Yii::$app->request->get('none_pr_id');
+    $m = \backend\models\PurchaseMaster::findOne($paramNonePrId);
+    if ($m) {
+        $key = 'none_pr_' . $m->id;
+        $selectedNonePrList[$key] = '[None PR] ' . $m->docnum . ' (ยอดรวม: ' . number_format($m->total_amount, 2) . (!empty($m->supnam) ? ' - ' . $m->supnam : '') . ')';
+        $selectedNonePrIds[] = $key;
+        if (empty($model->vendor_id)) {
+            $model->vendor_id = $m->supcod;
+        }
+    }
+}
+
+// กรณีเปิดมาเพื่อสร้าง Pre-Advance จาก PO (เช่น ส่ง po_id มาทาง URL)
+if ($model->isNewRecord && !empty(Yii::$app->request->get('po_id'))) {
+    $paramPoId = (int)Yii::$app->request->get('po_id');
+    $m = \backend\models\Purch::findOne($paramPoId);
+    if ($m) {
+        $key = 'po_' . $m->id;
+        $selectedNonePrList[$key] = '[PO] ' . $m->purch_no . ' (ยอดรวม: ' . number_format($m->net_amount, 2) . (!empty($m->vendor_name) ? ' - ' . $m->vendor_name : '') . ')';
+        $selectedNonePrIds[] = $key;
+        if (empty($model->vendor_id)) {
+            $model->vendor_id = $m->vendor_id;
+        }
+    }
+}
+
 foreach ($selectedRefRecords as $ref) {
     if ($ref->ref_type == \backend\models\PreAdvanceRef::REF_TYPE_NONE_PR) {
         $m = \backend\models\PurchaseMaster::findOne($ref->ref_id);
@@ -140,7 +169,12 @@ $('#none-pr-select').on('change', function() {
 });
 
 $(document).ready(function() {
-    calculateTotal();
+    // หากมีรายการ None PR หรือ PO ถูกเลือกไว้ตั้งแต่เปิดหน้า (เช่น ส่งผ่าน URL) ให้ดึงข้อมูลมาแสดงทันที
+    if ($('#none-pr-select').val() && $('#none-pr-select').val().length > 0 && $('#voucher-lines tbody tr').length === 0) {
+        pullMultipleData();
+    } else {
+        calculateTotal();
+    }
     
     $('#vendor-select').data('prev-val', $('#vendor-select').val());
     
