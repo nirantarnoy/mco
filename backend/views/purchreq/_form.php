@@ -582,6 +582,7 @@ $this->registerJs($dynamicFormJs, \yii\web\View::POS_READY);
                             '2' => 'NO VAT',
                         ],
                             [
+                                'id' => 'purchreq-is_vat',
                                 'onchange' => 'enableVat($(this))',
                             ],) ?>
                     </div>
@@ -593,9 +594,12 @@ $this->registerJs($dynamicFormJs, \yii\web\View::POS_READY);
                         ], ['prompt' => 'เลือกสถานะอนุมัติ']) ?>
                         <?= $form->field($model, 'vendor_id')->widget(Select2::className(), [
                             'data' => ArrayHelper::map(\backend\models\Vendor::find()->all(), 'id', 'name'),
-                            'options' => ['placeholder' => 'เลือกผู้จําหน่าย'],
+                            'options' => ['placeholder' => 'เลือกผู้จําหน่าย', 'id' => 'purchreq-vendor_id'],
                             'pluginOptions' => [
                                 'allowClear' => true
+                            ],
+                            'pluginEvents' => [
+                                "change" => "function() { fetchVendorVat($(this).val()); }",
                             ]
                         ]) ?>
                         <?= $form->field($model, 'status')->dropDownList([
@@ -961,6 +965,25 @@ function handleExclusiveCheck(checkbox) {
     const checkboxes = document.querySelectorAll('input[name="' + name + '"]');
     checkboxes.forEach(cb => {
         if (cb !== checkbox) cb.checked = false;
+    });
+}
+
+function fetchVendorVat(vendorId) {
+    if (!vendorId) return;
+    $.ajax({
+        url: 'index.php?r=vendor/get-vat-status',
+        type: 'GET',
+        data: {id: vendorId},
+        success: function(res) {
+            if (res && res.is_vat) {
+                var currentVat = $('#purchreq-is_vat').val();
+                if (!currentVat || currentVat === '') {
+                    $('#purchreq-is_vat').val(res.is_vat);
+                    $('#purch-req-is-vat').val(res.is_vat);
+                    calculateGrandTotal2();
+                }
+            }
+        }
     });
 }
 
