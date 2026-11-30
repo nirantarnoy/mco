@@ -947,6 +947,29 @@ $this->registerJs($autocompleteJs);
         </div>
 
 
+        <div class="card mt-3">
+            <div class="card-header bg-light">
+                <h6 class="card-title mb-0 font-weight-bold"><i class="fas fa-paperclip text-primary"></i> แนบไฟล์เอกสารใบสั่งซื้อ (เลือกได้หลายไฟล์)</h6>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4 mb-2">
+                        <label class="font-weight-bold small">PO Acknowledge:</label>
+                        <input type="file" name="file_acknowledge_doc[]" class="form-control form-control-sm" multiple>
+                    </div>
+                    <div class="col-md-4 mb-2">
+                        <label class="font-weight-bold small">ใบแจ้งหนี้ / ใบกำกับภาษี / ใบเสร็จ:</label>
+                        <input type="file" name="file_invoice_doc[]" class="form-control form-control-sm" multiple>
+                    </div>
+                    <div class="col-md-4 mb-2">
+                        <label class="font-weight-bold small">เอกสารจ่ายเงิน / เอกสารแนบอื่นๆ:</label>
+                        <input type="file" name="file_slip_doc[]" class="form-control form-control-sm" multiple>
+                    </div>
+                </div>
+                <small class="text-muted"><i class="fas fa-info-circle"></i> สามารถเลือกไฟล์แนบได้ตั้งแต่ตอนเริ่มสร้างใบสั่งซื้อใหม่ หรือตอนแก้ไข และกดบันทึก</small>
+            </div>
+        </div>
+
         <div class="d-flex justify-content-between align-items-center">
             <div>
                 <?php 

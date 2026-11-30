@@ -136,6 +136,28 @@ class VendorController extends BaseController
                 $model->code = Vendor::getlastno();
                 $model->vendor_group_id = 0;
                 if($model->save()){
+                    // บันทึกไฟล์เอกสารแนบตอนสร้าง
+                    $uploaded = UploadedFile::getInstancesByName('file_doc');
+                    if (!empty($uploaded)) {
+                        $path = 'uploads/vendor_doc/';
+                        if (!file_exists($path)) {
+                            mkdir($path, 0777, true);
+                        }
+                        $loop = 0;
+                        foreach ($uploaded as $file) {
+                            $upfiles = "vendor_" . time() . "_" . $loop . "." . $file->getExtension();
+                            if ($file->saveAs($path . $upfiles)) {
+                                $model_doc = new \common\models\VendorDoc();
+                                $model_doc->vendor_id = $model->id;
+                                $model_doc->doc_name = $upfiles;
+                                $model_doc->created_by = \Yii::$app->user->id;
+                                $model_doc->created_at = time();
+                                $model_doc->save(false);
+                            }
+                            $loop++;
+                        }
+                    }
+
                     if($address != null || $street != null || $district_id != null || $city_id != null || $province_id != null) {
                         $model_address = new \common\models\AddressInfo();
                         $model_address->party_id = $model->id;
@@ -221,6 +243,28 @@ class VendorController extends BaseController
             $party_type_id = 1;
 
             if($model->save()){
+                // บันทึกไฟล์เอกสารแนบตอนอัปเดต (หากมีการเลือกไฟล์มาพร้อมฟอร์ม)
+                $uploaded = UploadedFile::getInstancesByName('file_doc');
+                if (!empty($uploaded)) {
+                    $path = 'uploads/vendor_doc/';
+                    if (!file_exists($path)) {
+                        mkdir($path, 0777, true);
+                    }
+                    $loop = 0;
+                    foreach ($uploaded as $file) {
+                        $upfiles = "vendor_" . time() . "_" . $loop . "." . $file->getExtension();
+                        if ($file->saveAs($path . $upfiles)) {
+                            $model_doc = new \common\models\VendorDoc();
+                            $model_doc->vendor_id = $model->id;
+                            $model_doc->doc_name = $upfiles;
+                            $model_doc->created_by = \Yii::$app->user->id;
+                            $model_doc->created_at = time();
+                            $model_doc->save(false);
+                        }
+                        $loop++;
+                    }
+                }
+
                 if($address != null || $street != null || $district_id != null || $city_id != null || $province_id != null) {
                   $model_address_check = \common\models\AddressInfo::find()->where(['party_id' => $id,'party_type_id' => $party_type_id])->one();
                   if($model_address_check) {

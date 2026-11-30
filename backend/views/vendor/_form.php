@@ -320,6 +320,11 @@ if($model->isNewRecord) {
         <div class="row">
             <div class="col-lg-1"></div>
             <div class="col-lg-10">
+                <div class="card p-3 mb-3 bg-light border">
+                    <label class="font-weight-bold"><i class="fas fa-paperclip text-primary"></i> แนบไฟล์เอกสารเพิ่มเติม (เลือกได้หลายไฟล์)</label>
+                    <input type="file" name="file_doc[]" class="form-control" multiple>
+                    <small class="text-muted mt-1"><i class="fas fa-info-circle"></i> สามารถเลือกไฟล์แนบได้ตั้งแต่ตอนเริ่มสร้างข้อมูลผู้ขายใหม่ หรือตอนแก้ไข และกดบันทึก</small>
+                </div>
                 <div class="form-group">
                     <?= Html::submitButton('Save', ['class' => 'btn btn-success']) ?>
                 </div>

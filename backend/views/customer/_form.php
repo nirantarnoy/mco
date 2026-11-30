@@ -2,6 +2,7 @@
 
 use yii\helpers\Html;
 use yii\widgets\ActiveForm;
+use yii\helpers\Url;
 
 /** @var yii\web\View $this */
 /** @var backend\models\Customer $model */
@@ -29,6 +30,7 @@ $city_data = !empty($province_chk) ? \backend\models\Amphur::find()->where(['PRO
 $district_data = !empty($city_chk) ? \backend\models\District::find()->where(['AMPHUR_ID' => $city_chk])->orderBy(['DISTRICT_NAME' => SORT_ASC])->all() : [];
 
 $address_chk = \backend\models\AddressInfo::find()->where(['party_id' => $model->id, 'party_type_id' => 2])->one();
+$model_doc = \common\models\CustomerDoc::find()->where(['customer_id' => $model->id])->all();
 
 $x_address = $address_chk == null ? '' : $address_chk->address;
 $x_street = $address_chk == null ? '' : $address_chk->street;
@@ -44,7 +46,7 @@ if($model->isNewRecord) {
 
 <div class="customer-form">
 
-    <?php $form = ActiveForm::begin(); ?>
+    <?php $form = ActiveForm::begin(['options' => ['enctype' => 'multipart/form-data']]); ?>
     <div class="row">
         <div class="col-lg-1"></div>
         <div class="col-lg-10">
@@ -257,6 +259,11 @@ if($model->isNewRecord) {
    <div class="row">
        <div class="col-lg-1"></div>
        <div class="col-lg-10">
+           <div class="card p-3 mb-3 bg-light border">
+               <label class="font-weight-bold"><i class="fas fa-paperclip text-primary"></i> แนบไฟล์เอกสารเพิ่มเติม (เลือกได้หลายไฟล์)</label>
+               <input type="file" name="file_doc[]" class="form-control" multiple>
+               <small class="text-muted mt-1"><i class="fas fa-info-circle"></i> สามารถเลือกไฟล์แนบได้ตั้งแต่ตอนเริ่มสร้างข้อมูลลูกค้าใหม่ หรือตอนแก้ไข และกดบันทึก</small>
+           </div>
            <div class="form-group">
                <?= Html::submitButton('Save', ['class' => 'btn btn-success']) ?>
            </div>
@@ -266,6 +273,80 @@ if($model->isNewRecord) {
    </div>
 
     <?php ActiveForm::end(); ?>
+
+    <hr>
+    <br/>
+    <div class="label">
+        <h4>เอกสารแนบ</h4>
+    </div>
+    <div class="row">
+        <div class="col-lg-12">
+            <table class="table table-bordered table-striped" style="width: 100%">
+                <thead>
+                <tr>
+                    <th style="width: 5%;text-align: center">#</th>
+                    <th style="width: 50%;text-align: center">ชื่อไฟล์</th>
+                    <th style="width: 10%;text-align: center">ดูเอกสาร</th>
+                    <th style="width: 5%;text-align: center">-</th>
+                </tr>
+                </thead>
+                <tbody>
+                <?php if ($model_doc != null): ?>
+
+                    <?php foreach ($model_doc as $key => $value): ?>
+                        <tr>
+                            <td style="width: 10px;text-align: center"><?= $key + 1 ?></td>
+                            <td><?= $value->doc_name ?></td>
+                            <td style="text-align: center">
+                                <a href="<?= Yii::$app->request->BaseUrl . '/uploads/customer_doc/' . $value->doc_name ?>"
+                                   target="_blank" class="btn btn-outline-info btn-sm">
+                                    <i class="fas fa-search"></i> ดูเอกสาร
+                                </a>
+                            </td>
+                            <td style="text-align: center">
+                                <div class="btn btn-danger btn-sm" data-var="<?= trim($value->doc_name) ?>"
+                                     onclick="delete_doc($(this))"><i class="fas fa-trash"></i> ลบ
+                                </div>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                <?php else: ?>
+                    <tr>
+                        <td colspan="4" class="text-center text-muted">ยังไม่มีเอกสารแนบ</td>
+                    </tr>
+                <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <br/>
+    <?php if (!$model->isNewRecord): ?>
+        <form action="<?= Url::to(['customer/add-doc-file'], true) ?>" method="post" enctype="multipart/form-data">
+            <input type="hidden" name="<?= Yii::$app->request->csrfParam; ?>" value="<?= Yii::$app->request->csrfToken; ?>" />
+            <input type="hidden" name="id" value="<?= $model->id ?>">
+            <div style="padding: 10px;background-color: lightgrey;border-radius: 5px">
+                <div class="row">
+                    <div class="col-lg-12">
+                        <label for="">อัพโหลดเอกสารแนบเพิ่ม</label>
+                        <input type="file" name="file_doc[]" class="form-control" multiple>
+                    </div>
+                </div>
+                <br/>
+                <div class="row">
+                    <div class="col-lg-12">
+                        <button class="btn btn-info">
+                            <i class="fas fa-upload"></i> อัพโหลดเอกสารแนบ
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </form>
+    <?php endif; ?>
+    <form id="form-delete-doc-file" action="<?= Url::to(['customer/delete-doc-file'], true) ?>" method="post">
+        <input type="hidden" name="<?= Yii::$app->request->csrfParam; ?>" value="<?= Yii::$app->request->csrfToken; ?>" />
+        <input type="hidden" name="id" value="<?= $model->id ?>">
+        <input type="hidden" class="delete-doc-list" name="doc_delete_list" value="">
+    </form>
 
 </div>
 <?php
@@ -379,6 +460,16 @@ $(function () {
         }
     };
 });
+
+function delete_doc(e){
+    var doc_name = e.attr("data-var");
+    if(doc_name){
+        if(confirm('ต้องการลบไฟล์ใช่หรือไม่?')){
+            $(".delete-doc-list").val(doc_name);
+            $("#form-delete-doc-file").submit();
+        }
+    }
+}
 JS;
 
 $this->registerJs($js, static::POS_END);

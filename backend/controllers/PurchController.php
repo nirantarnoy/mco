@@ -385,6 +385,24 @@ class PurchController extends BaseController
                             }
                         }
 
+                        $uploaded_gen = UploadedFile::getInstancesByName('file_doc');
+                        if (!empty($uploaded_gen)) {
+                            $loop = 0;
+                            foreach ($uploaded_gen as $file) {
+                                $upfiles = "purch_" . time() . "_" . $loop . "." . $file->getExtension();
+                                if ($file->saveAs('uploads/purch_doc/' . $upfiles)) {
+                                    $model_doc = new \common\models\PurchDoc();
+                                    $model_doc->purch_id = $model->id;
+                                    $model_doc->doc_name = $upfiles;
+                                    $model_doc->doc_type_id = 1;
+                                    $model_doc->created_by = \Yii::$app->user->id;
+                                    $model_doc->created_at = time();
+                                    $model_doc->save(false);
+                                }
+                                $loop++;
+                            }
+                        }
+
                         if ($model->is_deposit == 1) {
                             if ($deposit_amount > 0) {
                                 $model_purch_deposit = new \backend\models\PurchDeposit();
@@ -682,6 +700,77 @@ class PurchController extends BaseController
                         $uploadPathPurch = 'uploads/purch_doc/';
                         if (!file_exists($uploadPathPurch)) {
                             \yii\helpers\FileHelper::createDirectory($uploadPathPurch, 0777, true);
+                        }
+
+                        // บันทึกไฟล์เอกสารแนบตอนอัปเดต (หากมีแนบมาพร้อมฟอร์ม)
+                        $uploaded_ack = UploadedFile::getInstancesByName('file_acknowledge_doc');
+                        $uploaded_inv = UploadedFile::getInstancesByName('file_invoice_doc');
+                        $uploaded_slp = UploadedFile::getInstancesByName('file_slip_doc');
+                        $uploaded_gen = UploadedFile::getInstancesByName('file_doc');
+
+                        if (!empty($uploaded_ack)) {
+                            $loop = 0;
+                            foreach ($uploaded_ack as $file) {
+                                $upfiles = "purch_" . time() . "_" . $loop . "." . $file->getExtension();
+                                if ($file->saveAs($uploadPathPurch . $upfiles)) {
+                                    $model_doc = new \common\models\PurchDoc();
+                                    $model_doc->purch_id = $model->id;
+                                    $model_doc->doc_name = $upfiles;
+                                    $model_doc->doc_type_id = 1;
+                                    $model_doc->created_by = \Yii::$app->user->id;
+                                    $model_doc->created_at = time();
+                                    $model_doc->save(false);
+                                }
+                                $loop++;
+                            }
+                        }
+                        if (!empty($uploaded_inv)) {
+                            $loop = 0;
+                            foreach ($uploaded_inv as $file) {
+                                $upfiles = "purch_" . time() . "_" . $loop . "." . $file->getExtension();
+                                if ($file->saveAs($uploadPathPurch . $upfiles)) {
+                                    $model_doc = new \common\models\PurchDoc();
+                                    $model_doc->purch_id = $model->id;
+                                    $model_doc->doc_name = $upfiles;
+                                    $model_doc->doc_type_id = 2;
+                                    $model_doc->created_by = \Yii::$app->user->id;
+                                    $model_doc->created_at = time();
+                                    $model_doc->save(false);
+                                }
+                                $loop++;
+                            }
+                        }
+                        if (!empty($uploaded_slp)) {
+                            $loop = 0;
+                            foreach ($uploaded_slp as $file) {
+                                $upfiles = "purch_" . time() . "_" . $loop . "." . $file->getExtension();
+                                if ($file->saveAs($uploadPathPurch . $upfiles)) {
+                                    $model_doc = new \common\models\PurchDoc();
+                                    $model_doc->purch_id = $model->id;
+                                    $model_doc->doc_name = $upfiles;
+                                    $model_doc->doc_type_id = 3;
+                                    $model_doc->created_by = \Yii::$app->user->id;
+                                    $model_doc->created_at = time();
+                                    $model_doc->save(false);
+                                }
+                                $loop++;
+                            }
+                        }
+                        if (!empty($uploaded_gen)) {
+                            $loop = 0;
+                            foreach ($uploaded_gen as $file) {
+                                $upfiles = "purch_" . time() . "_" . $loop . "." . $file->getExtension();
+                                if ($file->saveAs($uploadPathPurch . $upfiles)) {
+                                    $model_doc = new \common\models\PurchDoc();
+                                    $model_doc->purch_id = $model->id;
+                                    $model_doc->doc_name = $upfiles;
+                                    $model_doc->doc_type_id = 1;
+                                    $model_doc->created_by = \Yii::$app->user->id;
+                                    $model_doc->created_at = time();
+                                    $model_doc->save(false);
+                                }
+                                $loop++;
+                            }
                         }
 
                         if ($model->is_deposit == 1) { // มีมัดจำ

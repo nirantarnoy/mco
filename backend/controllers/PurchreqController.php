@@ -180,6 +180,27 @@ class PurchreqController extends BaseController
                         $model->total_text = PurchReq::numtothai($netAmount);
                         $model->save(false); // skip validation เพราะ validate แล้ว
 
+                        // บันทึกไฟล์เอกสารแนบตอนสร้าง
+                        $uploaded = UploadedFile::getInstancesByName('file_doc');
+                        if (!empty($uploaded)) {
+                            $path = 'uploads/purch_req_doc/';
+                            if (!file_exists($path)) {
+                                \yii\helpers\FileHelper::createDirectory($path, 0777, true);
+                            }
+                            $loop = 0;
+                            foreach ($uploaded as $file) {
+                                $upfiles = "purch_req_" . time() . "_" . $loop . "." . $file->getExtension();
+                                if ($file->saveAs($path . $upfiles)) {
+                                    $model_doc = new \common\models\PurchReqDoc();
+                                    $model_doc->purch_req_id = $model->id;
+                                    $model_doc->doc_name = $upfiles;
+                                    $model_doc->created_by = \Yii::$app->user->id;
+                                    $model_doc->created_at = time();
+                                    $model_doc->save(false);
+                                }
+                                $loop++;
+                            }
+                        }
 
                         $transaction->commit();
                         Yii::$app->session->setFlash('success', 'สร้างใบขอซื้อเรียบร้อยแล้ว');
@@ -402,6 +423,28 @@ class PurchreqController extends BaseController
                                         }
                                     }
                                 }
+                            }
+                        }
+
+                        // บันทึกไฟล์เอกสารแนบตอนแก้ไข (หากมีการเลือกไฟล์มาพร้อมฟอร์ม)
+                        $uploaded = UploadedFile::getInstancesByName('file_doc');
+                        if (!empty($uploaded)) {
+                            $path = 'uploads/purch_req_doc/';
+                            if (!file_exists($path)) {
+                                \yii\helpers\FileHelper::createDirectory($path, 0777, true);
+                            }
+                            $loop = 0;
+                            foreach ($uploaded as $file) {
+                                $upfiles = "purch_req_" . time() . "_" . $loop . "." . $file->getExtension();
+                                if ($file->saveAs($path . $upfiles)) {
+                                    $model_doc = new \common\models\PurchReqDoc();
+                                    $model_doc->purch_req_id = $model->id;
+                                    $model_doc->doc_name = $upfiles;
+                                    $model_doc->created_by = \Yii::$app->user->id;
+                                    $model_doc->created_at = time();
+                                    $model_doc->save(false);
+                                }
+                                $loop++;
                             }
                         }
 

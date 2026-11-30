@@ -836,6 +836,16 @@ $this->registerJs($dynamicFormJs, \yii\web\View::POS_READY);
         </div>
 
 
+        <div class="card mt-3">
+            <div class="card-header bg-light">
+                <h6 class="card-title mb-0 font-weight-bold"><i class="fas fa-paperclip text-primary"></i> แนบไฟล์เอกสาร (เลือกได้หลายไฟล์)</h6>
+            </div>
+            <div class="card-body">
+                <input type="file" name="file_doc[]" class="form-control" multiple>
+                <small class="text-muted mt-1 d-block"><i class="fas fa-info-circle"></i> สามารถเลือกไฟล์แนบได้ตั้งแต่ตอนเริ่มสร้างใบขอซื้อใหม่ หรือตอนแก้ไข และกดบันทึก</small>
+            </div>
+        </div>
+
         <div class="form-group mt-3">
             <div class="d-flex justify-content-between align-items-center">
                 <div>

@@ -997,6 +997,37 @@ JS
         </div>
     </div>
 
+    <div class="form-group mt-3">
+        <br/>
+        <div class="row">
+            <div class="col-lg-6">
+                <div style="padding: 10px;background-color: lightgrey;border-radius: 5px">
+                    <div class="row">
+                        <div class="col-lg-12">
+                            <label for="">ประเภทเอกสาร</label>
+                            <select name="doc_type_id" id="doc_type_id" class="form-control" onchange="checkDocType(this)" required>
+                                <?php foreach (\backend\helpers\PurchNonePrDocType::asArray() as $k => $v): ?>
+                                    <option value="<?= $k ?>"><?= $v ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                            <div id="other_doc_type_div" style="display: none; margin-top: 10px;">
+                                <label for="">ระบุรายละเอียดเอกสารอื่นๆ <span class="text-danger">*</span></label>
+                                <input type="text" name="other_doc_type_detail" id="other_doc_type_detail" class="form-control" placeholder="เช่น สลิปโอนเงิน, ใบส่งของ">
+                            </div>
+                        </div>
+                    </div>
+                    <div style="height: 10px;"></div>
+                    <div class="row">
+                        <div class="col-lg-12">
+                            <label for="">แนบไฟล์ (เลือกได้หลายไฟล์พร้อมกัน)</label>
+                            <input type="file" name="file_doc[]" class="form-control" multiple>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="form-group mt-3 d-flex align-items-center">
         <?= Html::submitButton('<i class="fas fa-save"></i> บันทึก', ['class' => 'btn btn-success']) ?>
         <?php if (!$model->isNewRecord): ?>
@@ -1062,53 +1093,6 @@ JS
         </div>
     </div>
     <br/>
-
-    <?php if (!$model->isNewRecord): ?>
-        <form action="<?= Url::to(['purchasemaster/add-doc-file'], true) ?>" method="post" enctype="multipart/form-data">
-            <input type="hidden" name="<?= Yii::$app->request->csrfParam; ?>" value="<?= Yii::$app->request->csrfToken; ?>" />
-            <input type="hidden" name="id" value="<?= $model->id ?>">
-            <div class="row">
-                <div class="col-lg-6">
-                    <div style="padding: 15px;background-color: #f4f6f9;border: 1px solid #ced4da;border-radius: 5px">
-                        <h6 class="font-weight-bold text-primary mb-3"><i class="fas fa-upload"></i> อัพโหลดเอกสารแนบเพิ่ม</h6>
-                        <div class="row">
-                            <div class="col-lg-12">
-                                <label for="">ประเภทเอกสาร <span class="text-danger">*</span></label>
-                                <select name="doc_type_id" id="doc_type_id" class="form-control" onchange="checkDocType(this)" required>
-                                    <?php foreach (\backend\helpers\PurchNonePrDocType::asArray() as $k => $v): ?>
-                                        <option value="<?= $k ?>"><?= $v ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                                <div id="other_doc_type_div" style="display: none; margin-top: 10px;">
-                                    <label for="">ระบุรายละเอียดเอกสารอื่นๆ <span class="text-danger">*</span></label>
-                                    <input type="text" name="other_doc_type_detail" id="other_doc_type_detail" class="form-control" placeholder="เช่น สลิปโอนเงิน, ใบส่งของ">
-                                </div>
-                            </div>
-                        </div>
-                        <div style="height: 10px;"></div>
-                        <div class="row">
-                            <div class="col-lg-12">
-                                <label for="">เลือกไฟล์ (เลือกได้หลายไฟล์พร้อมกัน)</label>
-                                <input type="file" name="file_doc[]" class="form-control" multiple required>
-                            </div>
-                        </div>
-                        <div style="height: 15px;"></div>
-                        <div class="row">
-                            <div class="col-lg-12">
-                                <button type="submit" class="btn btn-info font-weight-bold">
-                                    <i class="fas fa-upload"></i> อัพโหลดเอกสารแนบ
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </form>
-    <?php else: ?>
-        <div class="alert alert-info">
-            <i class="fas fa-info-circle"></i> ท่านสามารถกดบันทึกสร้างใบซื้อ None PR ก่อน แล้วจะสามารถอัพโหลดเอกสารแนบแยกประเภทได้หลายไฟล์ตามต้องการครับ
-        </div>
-    <?php endif; ?>
 
 </div>
 

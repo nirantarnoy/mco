@@ -112,6 +112,28 @@ class CustomerController extends BaseController
                 $model->code = Customer::getlastno();
 
                 if($model->save(false)){
+                    // บันทึกไฟล์เอกสารแนบตอนสร้าง
+                    $uploaded = UploadedFile::getInstancesByName('file_doc');
+                    if (!empty($uploaded)) {
+                        $path = 'uploads/customer_doc/';
+                        if (!file_exists($path)) {
+                            mkdir($path, 0777, true);
+                        }
+                        $loop = 0;
+                        foreach ($uploaded as $file) {
+                            $upfiles = "customer_" . time() . "_" . $loop . "." . $file->getExtension();
+                            if ($file->saveAs($path . $upfiles)) {
+                                $model_doc = new \common\models\CustomerDoc();
+                                $model_doc->customer_id = $model->id;
+                                $model_doc->doc_name = $upfiles;
+                                $model_doc->created_by = \Yii::$app->user->id;
+                                $model_doc->created_at = time();
+                                $model_doc->save(false);
+                            }
+                            $loop++;
+                        }
+                    }
+
                     if($address != null || $street != null || $district_id != null || $city_id != null || $province_id != null) {
                         $model_address = new \common\models\AddressInfo();
                         $model_address->party_id = $model->id;
@@ -176,6 +198,28 @@ class CustomerController extends BaseController
             $party_type_id = 2;
 
             if($model->save(false)){
+                // บันทึกไฟล์เอกสารแนบตอนแก้ไข
+                $uploaded = UploadedFile::getInstancesByName('file_doc');
+                if (!empty($uploaded)) {
+                    $path = 'uploads/customer_doc/';
+                    if (!file_exists($path)) {
+                        mkdir($path, 0777, true);
+                    }
+                    $loop = 0;
+                    foreach ($uploaded as $file) {
+                        $upfiles = "customer_" . time() . "_" . $loop . "." . $file->getExtension();
+                        if ($file->saveAs($path . $upfiles)) {
+                            $model_doc = new \common\models\CustomerDoc();
+                            $model_doc->customer_id = $model->id;
+                            $model_doc->doc_name = $upfiles;
+                            $model_doc->created_by = \Yii::$app->user->id;
+                            $model_doc->created_at = time();
+                            $model_doc->save(false);
+                        }
+                        $loop++;
+                    }
+                }
+
                 if($address != null || $street != null || $district_id != null || $city_id != null || $province_id != null) {
                     $model_address_check = \common\models\AddressInfo::find()->where(['party_id' => $id,'party_type_id' => $party_type_id])->one();
                     if($model_address_check) {
@@ -653,5 +697,50 @@ class CustomerController extends BaseController
         $content = ob_get_clean();
 
         return $content;
+    }
+
+    public function actionAddDocFile()
+    {
+        $id = \Yii::$app->request->post('id');
+        if ($id) {
+            $uploaded = UploadedFile::getInstancesByName('file_doc');
+            if (!empty($uploaded)) {
+                $path = 'uploads/customer_doc/';
+                if (!file_exists($path)) {
+                    mkdir($path, 0777, true);
+                }
+                $loop = 0;
+                foreach ($uploaded as $file) {
+                    $upfiles = "customer_" . time() . "_" . $loop . "." . $file->getExtension();
+                    if ($file->saveAs($path . $upfiles)) {
+                        $model_doc = new \common\models\CustomerDoc();
+                        $model_doc->customer_id = $id;
+                        $model_doc->doc_name = $upfiles;
+                        $model_doc->created_by = \Yii::$app->user->id;
+                        $model_doc->created_at = time();
+                        $model_doc->save(false);
+                    }
+                    $loop++;
+                }
+            }
+        }
+        return $this->redirect(['update', 'id' => $id]);
+    }
+
+    public function actionDeleteDocFile()
+    {
+        $id = \Yii::$app->request->post('id');
+        $doc_delete_list = \Yii::$app->request->post('doc_delete_list');
+        if ($id && $doc_delete_list) {
+            $model_doc = \common\models\CustomerDoc::find()->where(['customer_id' => $id, 'doc_name' => $doc_delete_list])->one();
+            if ($model_doc) {
+                $path = 'uploads/customer_doc/' . $model_doc->doc_name;
+                if (file_exists($path)) {
+                    @unlink($path);
+                }
+                $model_doc->delete();
+            }
+        }
+        return $this->redirect(['update', 'id' => $id]);
     }
 }
