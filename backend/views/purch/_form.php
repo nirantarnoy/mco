@@ -519,13 +519,12 @@ $this->registerJs($autocompleteJs);
 
 
                         <?= $form->field($model, 'is_vat')->dropDownList([
-                            '1' => 'VAT',
+                            '1' => 'VAT (7%)',
                             '2' => 'NO VAT',
                         ],
                             [
                                 'id' => 'purch-is_vat',
                                 'onchange' => 'enableVat($(this))',
-                                'prompt' => 'เลือกคำนวน VAT'
                             ],) ?>
                         <?= $form->field($model, 'fee_amount')->textInput([
                             'type' => 'number',

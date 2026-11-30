@@ -504,6 +504,15 @@ class PurchReq extends ActiveRecord
         return $this->hasOne(\backend\models\User::class, ['id' => 'recall_by']);
     }
 
+    public function afterFind()
+    {
+        parent::afterFind();
+        // ป้องกัน VAT หาย: หาก PR มียอด vat_amount > 0 แต่ is_vat เป็น null หรือ 0 ให้ fallback เป็น 1 เสมอ
+        if (($this->is_vat === null || $this->is_vat === '' || $this->is_vat == 0) && (float)$this->vat_amount > 0) {
+            $this->is_vat = 1;
+        }
+    }
+
     public static function ensureRecallColumns()
     {
         try {

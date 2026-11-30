@@ -319,19 +319,55 @@ class PurchreqController extends BaseController
                         if ($model->purch_id) {
                             $purchModel = \backend\models\Purch::findOne($model->purch_id);
                             if ($purchModel) {
+                                // หาก PO ได้รับอนุมัติแล้ว ไม่ควรให้การแก้ PR ไปทับยอดเงินหรือรายการของ PO ที่ได้รับอนุมัติแล้ว
+                                $isApprovedPO = ($purchModel->approve_status == \backend\models\Purch::APPROVE_STATUS_APPROVED);
+
                                 $purchModel->purch_date = $model->purch_req_date;
                                 $purchModel->vendor_id = $model->vendor_id;
                                 $purchModel->vendor_name = $model->vendor_name;
-                                $purchModel->total_amount = $model->total_amount;
-                                $purchModel->discount_amount = $model->discount_amount;
-                                $purchModel->vat_amount = $model->vat_amount;
-                                $purchModel->net_amount = $model->net_amount;
-                                $purchModel->discount_percent = $model->discount_percent;
-                                $purchModel->vat_percent = $model->vat_percent;
-                                $purchModel->total_text = $model->total_text;
-                                $purchModel->is_vat = $model->is_vat;
                                 $purchModel->job_id = $model->job_id;
                                 $purchModel->special_note = $model->special_note;
+
+                                if (!$isApprovedPO) {
+                                    $purchModel->total_amount = $model->total_amount;
+                                    $purchModel->discount_amount = $model->discount_amount;
+                                    $purchModel->discount_percent = $model->discount_percent;
+
+                                    // จัดการ VAT: หาก PR ไม่ได้ระบุ VAT แต่ PO เดิมมี VAT (is_vat == 1) ให้คงค่า VAT ของ PO ไว้และคำนวณใหม่
+                                    $afterDiscount = (float)$model->total_amount - (float)$model->discount_amount;
+                                    if ($afterDiscount < 0) $afterDiscount = 0;
+
+                                    $targetIsVat = $model->is_vat;
+                                    if (($targetIsVat === null || $targetIsVat === '' || $targetIsVat == 0) && ($purchModel->is_vat == 1 || (float)$purchModel->vat_amount > 0)) {
+                                        $targetIsVat = 1;
+                                    }
+
+                                    if ($targetIsVat == 1) {
+                                        $vatPercent = (isset($purchModel->vat_percent) && (float)$purchModel->vat_percent > 0) ? (float)$purchModel->vat_percent : 7;
+                                        $purchVatAmount = round(($afterDiscount * $vatPercent) / 100, 2);
+                                        $purchModel->is_vat = 1;
+                                        $purchModel->vat_percent = $vatPercent;
+                                        $purchModel->vat_amount = $purchVatAmount;
+                                    } else {
+                                        $purchModel->is_vat = $targetIsVat;
+                                        $purchModel->vat_percent = $model->vat_percent;
+                                        $purchModel->vat_amount = $model->vat_amount;
+                                    }
+
+                                    // คำนวณ WHT ของ PO (ถ้ามี)
+                                    $whdTaxAmount = 0;
+                                    if ((float)$purchModel->whd_tax_per > 0) {
+                                        $whdTaxAmount = round(($afterDiscount * (float)$purchModel->whd_tax_per) / 100, 2);
+                                        $purchModel->whd_tax_amount = $whdTaxAmount;
+                                    } else {
+                                        $whdTaxAmount = (float)$purchModel->whd_tax_amount;
+                                    }
+
+                                    $purchNetAmount = round($afterDiscount + (float)$purchModel->vat_amount - $whdTaxAmount, 2);
+                                    $purchModel->net_amount = $purchNetAmount;
+                                    $purchModel->total_text = \backend\models\PurchReq::numtothai($purchNetAmount);
+                                }
+
                                 if ($purchModel->save(false)) {
                                     // บันทึก Action Log เมื่อมีการเปลี่ยนตามไปแก้ PO
                                     \backend\models\ActionLogModel::logModelAction(
@@ -342,25 +378,27 @@ class PurchreqController extends BaseController
                                         'ระบบปรับปรุงใบสั่งซื้อ ' . $purchModel->purch_no . ' อัตโนมัติ เนื่องจากการแก้ไขใบขอซื้อ ' . $model->purch_req_no
                                     );
 
-                                    // Sync lines
-                                    \backend\models\PurchLine::deleteAll(['purch_id' => $purchModel->id]);
-                                    $purch_req_lines = \backend\models\PurchReqLine::find()->where(['purch_req_id' => $model->id])->all();
-                                    if ($purch_req_lines) {
-                                        foreach ($purch_req_lines as $reqLine) {
-                                            $purchLine = new \backend\models\PurchLine();
-                                            $purchLine->purch_id = $purchModel->id;
-                                            $purchLine->product_id = $reqLine->product_id;
-                                            $purchLine->product_name = $reqLine->product_name;
-                                            $purchLine->product_description = $reqLine->product_description;
-                                            $purchLine->product_type = $reqLine->product_type;
-                                            $purchLine->qty = $reqLine->qty;
-                                            $purchLine->line_price = $reqLine->line_price;
-                                            $purchLine->line_total = $reqLine->line_total;
-                                            $purchLine->unit_id = $reqLine->unit_id;
-                                            $purchLine->status = \backend\models\PurchLine::STATUS_ACTIVE;
-                                            $purchLine->note = $reqLine->note . ($reqLine->product_name ? ' - ' . $reqLine->product_name : '');
-                                            $purchLine->doc_ref_no = $reqLine->doc_ref_no;
-                                            $purchLine->save(false);
+                                    // Sync lines เฉพาะกรณีที่ PO ยังไม่ได้รับอนุมัติ
+                                    if (!$isApprovedPO) {
+                                        \backend\models\PurchLine::deleteAll(['purch_id' => $purchModel->id]);
+                                        $purch_req_lines = \backend\models\PurchReqLine::find()->where(['purch_req_id' => $model->id])->all();
+                                        if ($purch_req_lines) {
+                                            foreach ($purch_req_lines as $reqLine) {
+                                                $purchLine = new \backend\models\PurchLine();
+                                                $purchLine->purch_id = $purchModel->id;
+                                                $purchLine->product_id = $reqLine->product_id;
+                                                $purchLine->product_name = $reqLine->product_name;
+                                                $purchLine->product_description = $reqLine->product_description;
+                                                $purchLine->product_type = $reqLine->product_type;
+                                                $purchLine->qty = $reqLine->qty;
+                                                $purchLine->line_price = $reqLine->line_price;
+                                                $purchLine->line_total = $reqLine->line_total;
+                                                $purchLine->unit_id = $reqLine->unit_id;
+                                                $purchLine->status = \backend\models\PurchLine::STATUS_ACTIVE;
+                                                $purchLine->note = $reqLine->note . ($reqLine->product_name ? ' - ' . $reqLine->product_name : '');
+                                                $purchLine->doc_ref_no = $reqLine->doc_ref_no;
+                                                $purchLine->save(false);
+                                            }
                                         }
                                     }
                                 }

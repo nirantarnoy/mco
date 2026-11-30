@@ -578,12 +578,11 @@ $this->registerJs($dynamicFormJs, \yii\web\View::POS_READY);
                         </div>
 
                         <?= $form->field($model, 'is_vat')->dropDownList([
-                            '1' => 'VAT',
+                            '1' => 'VAT (7%)',
                             '2' => 'NO VAT',
                         ],
                             [
                                 'onchange' => 'enableVat($(this))',
-                                'prompt' => 'เลือกคำนวน VAT'
                             ],) ?>
                     </div>
                     <div class="col-md-4">
