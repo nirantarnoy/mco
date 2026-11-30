@@ -108,8 +108,38 @@ class Customer extends \common\models\Customer
     public function rules()
     {
         return array_merge(parent::rules(), [
+            [['name'], 'required'],
+            [['name'], 'validateUniqueName'],
             [['company_list'], 'safe'],
         ]);
+    }
+
+    /**
+     * ดักชื่อซ้ำโดยตัดช่องว่าง (space) ออกเพื่อให้ตรวจจับชื่อ-นามสกุลซ้ำได้อย่างแม่นยำ
+     */
+    public function validateUniqueName($attribute, $params)
+    {
+        if ($this->hasErrors()) {
+            return;
+        }
+
+        $cleanName = preg_replace('/\s+/', '', trim($this->$attribute));
+        if (empty($cleanName)) {
+            return;
+        }
+
+        // ค้นหาในตาราง customer โดยตัดช่องว่างในชื่อออก
+        $query = self::find()
+            ->where(["REPLACE(name, ' ', '')" => $cleanName]);
+
+        if (!$this->isNewRecord) {
+            $query->andWhere(['!=', 'id', $this->id]);
+        }
+
+        $existing = $query->one();
+        if ($existing) {
+            $this->addError($attribute, 'ชื่อ-นามสกุล หรือชื่อลูกค้า "' . $existing->name . '" (รหัส: ' . $existing->code . ') มีอยู่ในระบบแล้ว ไม่สามารถสร้างซ้ำได้');
+        }
     }
 
     public function getCustomerCompanies()

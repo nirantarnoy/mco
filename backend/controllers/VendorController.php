@@ -172,7 +172,11 @@ class VendorController extends BaseController
                     }
                     return $this->redirect(['view', 'id' => $model->id]);
                 }else{
-                    \Yii::$app->session->setFlash('error', 'เกิดข้อผิดพลาด: ' . json_encode($model->getErrors()));
+                    $errors = [];
+                    foreach ($model->getErrors() as $field => $errList) {
+                        $errors[] = implode(', ', $errList);
+                    }
+                    \Yii::$app->session->setFlash('error', 'ไม่สามารถบันทึกได้: ' . implode(' | ', $errors));
                 }
 
             }
@@ -288,9 +292,14 @@ class VendorController extends BaseController
                       $model_address->save(false);
                   }
                 }
+                return $this->redirect(['view', 'id' => $model->id]);
+            } else {
+                $errors = [];
+                foreach ($model->getErrors() as $field => $errList) {
+                    $errors[] = implode(', ', $errList);
+                }
+                \Yii::$app->session->setFlash('error', 'ไม่สามารถบันทึกได้: ' . implode(' | ', $errors));
             }
-
-            return $this->redirect(['view', 'id' => $model->id]);
         }
 
         return $this->render('update', [

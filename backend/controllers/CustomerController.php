@@ -111,7 +111,7 @@ class CustomerController extends BaseController
                 $party_type_id = 2;
                 $model->code = Customer::getlastno();
 
-                if($model->save(false)){
+                if($model->save()){
                     // บันทึกไฟล์เอกสารแนบตอนสร้าง
                     $uploaded = UploadedFile::getInstancesByName('file_doc');
                     if (!empty($uploaded)) {
@@ -147,6 +147,12 @@ class CustomerController extends BaseController
                         $model_address->save(false);
                     }
                     return $this->redirect(['view', 'id' => $model->id]);
+                } else {
+                    $errors = [];
+                    foreach ($model->getErrors() as $field => $errList) {
+                        $errors[] = implode(', ', $errList);
+                    }
+                    \Yii::$app->session->setFlash('error', 'ไม่สามารถบันทึกได้: ' . implode(' | ', $errors));
                 }
 
             }
@@ -197,7 +203,7 @@ class CustomerController extends BaseController
 
             $party_type_id = 2;
 
-            if($model->save(false)){
+            if($model->save()){
                 // บันทึกไฟล์เอกสารแนบตอนแก้ไข
                 $uploaded = UploadedFile::getInstancesByName('file_doc');
                 if (!empty($uploaded)) {
@@ -243,8 +249,14 @@ class CustomerController extends BaseController
                         $model_address->save(false);
                     }
                 }
+                return $this->redirect(['view', 'id' => $model->id]);
+            } else {
+                $errors = [];
+                foreach ($model->getErrors() as $field => $errList) {
+                    $errors[] = implode(', ', $errList);
+                }
+                \Yii::$app->session->setFlash('error', 'ไม่สามารถบันทึกได้: ' . implode(' | ', $errors));
             }
-            return $this->redirect(['view', 'id' => $model->id]);
         }
 
         return $this->render('update', [

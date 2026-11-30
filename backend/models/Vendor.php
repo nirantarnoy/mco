@@ -13,9 +13,38 @@ class Vendor extends \common\models\Vendor
     {
         return array_merge(parent::rules(), [
             [['name'], 'required'],
-            [['name'], 'unique', 'targetAttribute' => ['name', 'company_id'], 'message' => 'ชื่อผู้ขายนี้มีอยู่ในระบบแล้ว'],
+            [['name'], 'validateUniqueName'],
             [['company_list'], 'safe'],
         ]);
+    }
+
+    /**
+     * ดักชื่อซ้ำโดยตัดช่องว่าง (space) และคำนำหน้าออกเพื่อให้ตรวจจับชื่อ-นามสกุลซ้ำได้อย่างแม่นยำ
+     */
+    public function validateUniqueName($attribute, $params)
+    {
+        if ($this->hasErrors()) {
+            return;
+        }
+
+        $cleanName = preg_replace('/\s+/', '', trim($this->$attribute));
+        if (empty($cleanName)) {
+            return;
+        }
+
+        // ค้นหาในตาราง vendor โดยตัดช่องว่างในชื่อออก
+        $query = self::find()
+            ->where(["REPLACE(name, ' ', '')" => $cleanName]);
+
+        if (!$this->isNewRecord) {
+            $query->andWhere(['!=', 'id', $this->id]);
+        }
+
+        // ตรวจสอบความซ้ำซ้อน
+        $existing = $query->one();
+        if ($existing) {
+            $this->addError($attribute, 'ชื่อ-นามสกุล หรือชื่อผู้ขาย "' . $existing->name . '" (รหัส: ' . $existing->code . ') มีอยู่ในระบบแล้ว ไม่สามารถสร้างซ้ำได้');
+        }
     }
 
     public function behaviors()
