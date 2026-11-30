@@ -11,14 +11,36 @@ if (!$vendor && !empty($model->supcod)) {
         $vendor = \backend\models\Vendor::findOne($model->supcod);
     }
     if (!$vendor) {
-        $vendor = \backend\models\Vendor::findOne(['code' => $model->supcod]);
+        $vendor = \backend\models\Vendor::findOne(['code' => trim($model->supcod)]);
     }
 }
 if (!$vendor && !empty($model->taxid)) {
-    $vendor = \backend\models\Vendor::findOne(['taxid' => $model->taxid]);
+    $cleanTax = preg_replace('/[^0-9]/', '', $model->taxid);
+    $vendor = \backend\models\Vendor::find()
+        ->where(['taxid' => $cleanTax])
+        ->andWhere(['or', ['!=', 'bank_name', ''], ['!=', 'account_num', '']])
+        ->orderBy(['id' => SORT_DESC])
+        ->one();
+    if (!$vendor) {
+        $vendor = \backend\models\Vendor::find()
+            ->where(['taxid' => $cleanTax])
+            ->orderBy(['id' => SORT_DESC])
+            ->one();
+    }
 }
 if (!$vendor && !empty($model->supnam)) {
-    $vendor = \backend\models\Vendor::findOne(['name' => $model->supnam]);
+    $cleanName = trim($model->supnam);
+    $vendor = \backend\models\Vendor::find()
+        ->where(['name' => $cleanName])
+        ->andWhere(['or', ['!=', 'bank_name', ''], ['!=', 'account_num', '']])
+        ->orderBy(['id' => SORT_DESC])
+        ->one();
+    if (!$vendor) {
+        $vendor = \backend\models\Vendor::find()
+            ->where(['like', 'name', $cleanName])
+            ->orderBy(['id' => SORT_DESC])
+            ->one();
+    }
 }
 $vendor_email = $vendor ? $vendor->email : '';
 $is_head = $vendor ? $vendor->is_head : 0;

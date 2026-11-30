@@ -559,48 +559,82 @@ class PurchaseMaster extends \yii\db\ActiveRecord
 
     public function getVendor()
     {
-        if (empty($this->supcod)) {
-            return null;
-        }
-        if (is_numeric($this->supcod)) {
+        // 1. ค้นหาจาก supcod ถ้าเป็นตัวเลข ID ตรงๆ
+        if (!empty($this->supcod) && is_numeric($this->supcod)) {
             $v = \backend\models\Vendor::findOne($this->supcod);
             if ($v) {
                 return $v;
             }
         }
-        $v = \backend\models\Vendor::findOne(['code' => $this->supcod]);
-        if ($v) {
-            return $v;
+
+        // 2. ค้นหาจาก supcod ถ้าตรงกับ code (เช่น VA760)
+        if (!empty($this->supcod)) {
+            $v = \backend\models\Vendor::findOne(['code' => trim($this->supcod)]);
+            if ($v) {
+                return $v;
+            }
         }
+
+        // 3. ค้นหาจาก taxid โดยเลือก Vendor ที่มีข้อมูลธนาคารหรือ id ล่าสุด
         if (!empty($this->taxid)) {
-            $v = \backend\models\Vendor::findOne(['taxid' => $this->taxid]);
+            $cleanTax = preg_replace('/[^0-9]/', '', $this->taxid);
+            // หา vendor ที่มี bank_name หรือ account_num ก่อน
+            $v = \backend\models\Vendor::find()
+                ->where(['taxid' => $cleanTax])
+                ->andWhere(['or', ['!=', 'bank_name', ''], ['!=', 'account_num', '']])
+                ->orderBy(['id' => SORT_DESC])
+                ->one();
+            if ($v) {
+                return $v;
+            }
+            $v = \backend\models\Vendor::find()
+                ->where(['taxid' => $cleanTax])
+                ->orderBy(['id' => SORT_DESC])
+                ->one();
             if ($v) {
                 return $v;
             }
         }
+
+        // 4. ค้นหาจาก supnam (ชื่อผู้ขาย)
         if (!empty($this->supnam)) {
-            $v = \backend\models\Vendor::findOne(['name' => $this->supnam]);
+            $cleanName = trim($this->supnam);
+            $v = \backend\models\Vendor::find()
+                ->where(['name' => $cleanName])
+                ->andWhere(['or', ['!=', 'bank_name', ''], ['!=', 'account_num', '']])
+                ->orderBy(['id' => SORT_DESC])
+                ->one();
+            if ($v) {
+                return $v;
+            }
+            $v = \backend\models\Vendor::find()
+                ->where(['like', 'name', $cleanName])
+                ->orderBy(['id' => SORT_DESC])
+                ->one();
             if ($v) {
                 return $v;
             }
         }
+
+        // 5. fallback ค้นหาจาก supcod กับ name
+        if (!empty($this->supcod)) {
+            $v = \backend\models\Vendor::find()
+                ->where(['like', 'name', trim($this->supcod)])
+                ->orderBy(['id' => SORT_DESC])
+                ->one();
+            if ($v) {
+                return $v;
+            }
+        }
+
         return null;
     }
 
     public function getVendorFullAddress()
     {
-        // 1. ลองดูจากฟิลด์ addr01, addr02, addr03 ของตัวเอกสารเองก่อน
-        $addrParts = array_filter([
-            trim($this->addr01 ?? ''),
-            trim($this->addr02 ?? ''),
-            trim($this->addr03 ?? ''),
-            trim($this->zipcod ?? '')
-        ]);
-        $docAddr = implode(' ', $addrParts);
-        
         $vendor = $this->getVendor();
         if ($vendor) {
-            // ถ้า vendor มี full_address ให้ใช้ full_address หรือถ้า docAddr ว่าง/สั้นมาก
+            // ดึงจากฟิลด์ที่อยู่ของ Vendor
             $vFull = trim($vendor->full_address ?? '');
             $vParts = array_filter([
                 trim($vendor->home_number ?? ''),
@@ -613,15 +647,23 @@ class PurchaseMaster extends \yii\db\ActiveRecord
             ]);
             $vConstructed = implode(' ', $vParts);
 
+            // หาก vendor มีการกรอกที่อยู่แยกฟิลด์ไว้ (เช่น รูปที่ส่งมา 78/23 หมู่ที่ 5...) ให้ใช้อันนี้ก่อน
+            if (!empty($vConstructed) && strlen($vConstructed) > 10) {
+                return $vConstructed;
+            }
             if (!empty($vFull)) {
                 return $vFull;
             }
-            if (!empty($vConstructed)) {
-                return $vConstructed;
-            }
         }
 
-        return $docAddr;
+        // หากไม่มีใน Vendor ให้ใช้จากเอกสาร PurchaseMaster
+        $addrParts = array_filter([
+            trim($this->addr01 ?? ''),
+            trim($this->addr02 ?? ''),
+            trim($this->addr03 ?? ''),
+            trim($this->zipcod ?? '')
+        ]);
+        return implode(' ', $addrParts);
     }
 
     public static function ensureRejectColumns()
