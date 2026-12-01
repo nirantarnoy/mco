@@ -401,10 +401,13 @@ $this->registerJs($autocompleteJs);
                         ]) ?>
                         <?= $form->field($model, 'currency_id')->widget(Select2::className(), [
                             'data' => ArrayHelper::map(\backend\models\Currency::find()->all(), 'id', 'code'),
-                            'options' => ['placeholder' => 'เลือกสกุลเงิน'],
+                            'options' => ['placeholder' => 'เลือกสกุลเงิน', 'id' => 'purch-currency_id'],
                             'pluginOptions' => [
                                 'allowClear' => true
-                            ]
+                            ],
+                            'pluginEvents' => [
+                                'change' => 'function() { updateThbCalculations(); }',
+                            ],
                         ]) ?>
                         <?= $form->field($model, 'whd_tax_per')->textInput([
                             'type' => 'number',
@@ -488,7 +491,11 @@ $this->registerJs($autocompleteJs);
                             'maxlength' => true,
                             'type' => 'number',
                             'min' => 0,
-                            'step' => 0.01,
+                            'step' => '0.0001',
+                            'id' => 'purch-exchange_rate',
+                            'onchange' => 'updateThbCalculations();',
+                            'onkeyup' => 'updateThbCalculations();',
+                            'oninput' => 'updateThbCalculations();',
                         ])->label('อัตราแลกเปลี่ยน') ?>
                         <?= $form->field($model, 'discount_amount')->textInput([
                             'type' => 'number',
@@ -589,6 +596,7 @@ $this->registerJs($autocompleteJs);
                             <th style="width: 100px;">จำนวน</th>
                             <th style="width: 120px;">ราคาต่อหน่วย</th>
                             <th style="width: 120px;">ราคารวม</th>
+                            <th style="width: 130px;">รวมยอดเงิน (บาท)</th>
                             <th style="width: 50px;">
                                 <button type="button" class="btn btn-success btn-sm add-item">
                                     <i class="fas fa-plus"></i>
@@ -668,6 +676,21 @@ $this->registerJs($autocompleteJs);
                                         'value' => $purchLine->line_total !== null ? number_format($purchLine->line_total, 2, '.', '') : '',
                                     ])->label(false) ?>
                                 </td>
+                                <td>
+                                    <?php
+                                    $initRate = \backend\models\StockSum::getEffectiveExchangeRate($model->currency_id, $model->exchange_rate, $model->currency_rate);
+                                    $initLineTotal = ($purchLine->line_total !== null && (float)$purchLine->line_total > 0)
+                                        ? (float)$purchLine->line_total
+                                        : ((float)$purchLine->qty * (float)$purchLine->line_price);
+                                    $initLineThb = $initLineTotal * $initRate;
+                                    ?>
+                                    <input type="text"
+                                           readonly
+                                           class="form-control line-total-thb text-right"
+                                           style="background-color: #eef6ff; text-align: right; font-weight: bold; color: #0d6efd;"
+                                           data-index="<?= $index ?>"
+                                           value="<?= number_format($initLineThb, 2, '.', ',') ?>">
+                                </td>
                                 <td class="text-center align-middle" style="text-align: center">
                                     <button type="button" class="btn btn-danger btn-sm remove-item">
                                         <i class="fas fa-trash"></i>
@@ -706,19 +729,25 @@ $this->registerJs($autocompleteJs);
                         <!-- Right side for summary display -->
                         <div class="card bg-light">
                             <div class="card-body">
+                                <?php
+                                $initCurrCode = \backend\models\StockSum::getCurrencyCode($model->currency_id);
+                                $initUnitLabel = ($initCurrCode === 'THB' || empty($initCurrCode)) ? 'บาท' : $initCurrCode;
+                                $initSummaryRate = \backend\models\StockSum::getEffectiveExchangeRate($model->currency_id, $model->exchange_rate, $model->currency_rate);
+                                $initNetThb = (float)$model->net_amount * $initSummaryRate;
+                                ?>
                                 <h6 class="card-title">สรุปยอดเงิน</h6>
                                 <div class="row mb-2">
                                     <div class="col-8">ยอดรวม:</div>
                                     <div class="col-4 text-end">
                                         <span id="summary-subtotal" class="fw-bold"><?= $model->total_amount ?></span>
-                                        บาท
+                                        <span class="currency-unit-label"><?= Html::encode($initUnitLabel) ?></span>
                                     </div>
                                 </div>
                                 <div class="row mb-2">
                                     <div class="col-8">ส่วนลด:</div>
                                     <div class="col-4 text-end">
                                         <span id="summary-discount"
-                                              class="fw-bold"><?= number_format($model->discount_total_amount, 2) ?></span> บาท
+                                              class="fw-bold"><?= number_format($model->discount_total_amount, 2) ?></span> <span class="currency-unit-label"><?= Html::encode($initUnitLabel) ?></span>
                                     </div>
                                 </div>
                                 <div class="row mb-2">
@@ -752,7 +781,14 @@ $this->registerJs($autocompleteJs);
                                     <div class="col-8"><strong>ยอดรวมสุทธิ:</strong></div>
                                     <div class="col-4 text-end">
                                         <span id="summary-net"
-                                              class="fw-bold text-primary h5"><?= $model->net_amount ?></span> บาท
+                                              class="fw-bold text-primary h5"><?= $model->net_amount ?></span> <span class="currency-unit-label"><?= Html::encode($initUnitLabel) ?></span>
+                                    </div>
+                                </div>
+                                <div class="row mt-2 pt-2 border-top" id="summary-thb-row">
+                                    <div class="col-8"><strong class="text-success">รวมยอดเงิน (บาท):</strong></div>
+                                    <div class="col-4 text-end">
+                                        <span id="summary-net-thb"
+                                              class="fw-bold text-success h5"><?= number_format($initNetThb, 2) ?></span> บาท
                                     </div>
                                 </div>
                             </div>
@@ -1225,6 +1261,48 @@ function calculateGrandTotal() {
     
     // Update readonly tax amount field
     $('#purch-tax_amount').val(tax_amount.toFixed(2));
+
+    updateThbCalculations();
+}
+
+function getEffectiveExchangeRateJs() {
+    var currCode = '';
+    var selOption = $('#purch-currency_id option:selected');
+    if (selOption.length) {
+        currCode = (selOption.text() || '').trim().toUpperCase();
+    }
+    var isThb = (!currCode || currCode === 'THB' || currCode.indexOf('เลือกสกุลเงิน') !== -1);
+    var rate = 1;
+    if (!isThb) {
+        var inputRate = parseFloat($('#purch-exchange_rate').val());
+        if (!isNaN(inputRate) && inputRate > 0) {
+            rate = inputRate;
+        }
+    }
+    return {
+        code: isThb ? 'THB' : currCode,
+        unitLabel: isThb ? 'บาท' : currCode,
+        rate: rate
+    };
+}
+
+function updateThbCalculations() {
+    var info = getEffectiveExchangeRateJs();
+    $('.currency-unit-label').text(info.unitLabel);
+
+    $('tr.item').each(function() {
+        var row = $(this);
+        var lineTotal = parseFloat(row.find('.line-total').val()) || 0;
+        var lineThb = lineTotal * info.rate;
+        row.find('.line-total-thb').val(addCommas(lineThb.toFixed(2)));
+    });
+
+    var netAmount = parseFloat($('#purch-net_amount').val());
+    if (isNaN(netAmount)) {
+        netAmount = parseFloat(($('#summary-net').text() || '').replace(/,/g, '')) || 0;
+    }
+    var netThb = netAmount * info.rate;
+    $('#summary-net-thb').text(addCommas(netThb.toFixed(2)));
 }
 
 function calculateGrandTotalManual() {
@@ -1279,6 +1357,7 @@ function calculateGrandTotalManual() {
     $('#summary-net').text(netAmount.toFixed(2));
     
     $('#purch-tax_amount').val(tax_amount.toFixed(2));
+    updateThbCalculations();
 }
 
 // Aliases for compatibility with existing onchange handlers
@@ -1306,12 +1385,16 @@ $(document).ready(function() {
         calculateLineTotal(index);
     });
 
+    $(document).on('change keyup input', '#purch-currency_id, #purch-exchange_rate', function() {
+        updateThbCalculations();
+    });
+
     $(".dynamicform_wrapper").on("afterDelete", function(e) {
         calculateGrandTotal();
     });
     
     $(".dynamicform_wrapper").on("afterInsert", function(e, item) {
-        // Re-initialize any plugins if necessary
+        updateThbCalculations();
     });
 });
 

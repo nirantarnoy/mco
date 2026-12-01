@@ -313,10 +313,8 @@ class PurchController extends BaseController
                         $model->whd_tax_amount = $tax_amount;
                         $model->net_amount = $netAmount;
                         $rate = \backend\models\StockSum::getEffectiveExchangeRate($model->currency_id, $model->exchange_rate, $model->currency_rate);
-                        if ($rate > 0 && $rate != 1.0 && (empty($model->currency_rate) || (float)$model->currency_rate <= 0)) {
-                            $model->currency_rate = $rate;
-                        }
-                        $model->value_amount = $netAmount * $rate;
+                        $model->currency_rate = $rate;
+                        $model->value_amount = round($netAmount * $rate, 2);
                         $model->total_text = PurchReq::numtothai($netAmount);
                         if (!$model->save()) {
                             throw new \Exception('Failed to update total amount');
@@ -694,10 +692,8 @@ class PurchController extends BaseController
                         $model->whd_tax_amount = $tax_amount;
                         $model->net_amount = $netAmount;
                         $rate = \backend\models\StockSum::getEffectiveExchangeRate($model->currency_id, $model->exchange_rate, $model->currency_rate);
-                        if ($rate > 0 && $rate != 1.0 && (empty($model->currency_rate) || (float)$model->currency_rate <= 0)) {
-                            $model->currency_rate = $rate;
-                        }
-                        $model->value_amount = $netAmount * $rate;
+                        $model->currency_rate = $rate;
+                        $model->value_amount = round($netAmount * $rate, 2);
                         $model->total_text = PurchReq::numtothai($netAmount);
                         if (!$model->save()) {
                             throw new \Exception('Failed to update total amount');
@@ -871,6 +867,9 @@ class PurchController extends BaseController
                                 }
                             }
                         }
+
+                        // ซิงค์ราคาเงินบาท (THB) ไปยังรายการรับเข้าสต็อกที่อ้างอิง PO นี้ (ถ้ามี)
+                        \backend\models\StockSum::syncReceivePricesForDocument(\backend\models\JournalTrans::TRANS_TYPE_PO_RECEIVE, $model->id);
 
                         $transaction->commit();
                         Yii::$app->session->setFlash('success', 'แก้ไขข้อมูลเรียบร้อยแล้ว');

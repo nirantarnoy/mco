@@ -491,6 +491,58 @@ class StockSum extends ActiveRecord
     }
 
     /**
+     * ซิงค์ราคาเงินบาท (THB) ลงใน journal_trans_line และ stock_trans ของรายการรับเข้าที่อ้างอิง PO หรือ None PR
+     * ใช้เมื่อมีการแก้ไขสกุลเงิน / อัตราแลกเปลี่ยน / ราคาในเอกสารต้นทางหลังรับสินค้าเข้าคลังไปแล้ว
+     */
+    public static function syncReceivePricesForDocument($transTypeId, $docId)
+    {
+        if (empty($docId)) {
+            return 0;
+        }
+        // เคลียร์ cache เพื่อให้โหลดข้อมูลล่าสุดจาก DB
+        unset(self::$_purchCache[(int)$docId], self::$_pmCache[(int)$docId]);
+        self::$_unitPriceCache = [];
+
+        $jts = JournalTrans::find()
+            ->where(['trans_type_id' => $transTypeId, 'trans_ref_id' => $docId])
+            ->andWhere(['!=', 'status', JournalTrans::STATUS_CANCELLED])
+            ->all();
+
+        $updated = 0;
+        foreach ($jts as $jt) {
+            foreach ($jt->journalTransLines as $jtl) {
+                $info = self::resolveReceiveLineUnitPriceInfo($jtl);
+                if ($info['unit_price'] > 0) {
+                    $newUnitPrice = round((float)$info['unit_price'], 4);
+                    $newLinePrice = round($newUnitPrice * (float)$jtl->qty, 2);
+                    $jtl->sale_price = $newUnitPrice;
+                    $jtl->line_price = $newLinePrice;
+                    if ($jtl->save(false)) {
+                        $updated++;
+                    }
+
+                    // อัปเดต StockTrans ที่ตรงกันด้วย
+                    $stQuery = StockTrans::find()
+                        ->where([
+                            'journal_trans_id' => $jt->id,
+                            'product_id' => $jtl->product_id,
+                            'trans_type_id' => $transTypeId,
+                        ]);
+                    if ($jtl->lot_no !== null && $jtl->lot_no !== '') {
+                        $stQuery->andWhere(['lot_no' => $jtl->lot_no]);
+                    }
+                    $stockTransList = $stQuery->all();
+                    foreach ($stockTransList as $st) {
+                        $st->line_price = round($newUnitPrice * (float)$st->qty, 2);
+                        $st->save(false);
+                    }
+                }
+            }
+        }
+        return $updated;
+    }
+
+    /**
      * คืนข้อมูลราคาต่อหน่วยเป็นเงินบาท (THB) ของ StockSum เรคคอร์ดปัจจุบัน
      */
     public function getUnitPriceInfo()

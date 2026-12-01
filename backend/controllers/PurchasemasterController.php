@@ -753,6 +753,9 @@ class PurchasemasterController extends BaseController
                             }
                         }
 
+                        // ซิงค์ราคาเงินบาท (THB) ไปยังรายการรับเข้าสต็อกที่อ้างอิง None PR นี้ (ถ้ามี)
+                        \backend\models\StockSum::syncReceivePricesForDocument(\backend\models\JournalTrans::TRANS_TYPE_NONE_PR_RECEIVE, $model->id);
+
                         $transaction->commit();
 
                         Yii::$app->session->setFlash('success', 'แก้ไขข้อมูลเรียบร้อยแล้ว');

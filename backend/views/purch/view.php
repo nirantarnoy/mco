@@ -351,7 +351,8 @@ $model_doc = \common\models\PurchDoc::find()->where(['purch_id' => $model->id])-
                                     'attribute' => 'exchange_rate',
                                     'label' => 'อัตราแลกเปลี่ยน',
                                     'value' => function ($data) {
-                                        return $data->exchange_rate > 0 ? number_format($data->exchange_rate, 4) : '1.0000';
+                                        $rate = \backend\models\StockSum::getEffectiveExchangeRate($data->currency_id, $data->exchange_rate, $data->currency_rate);
+                                        return number_format($rate, 4);
                                     }
                                 ],
                                 [
@@ -397,7 +398,7 @@ $model_doc = \common\models\PurchDoc::find()->where(['purch_id' => $model->id])-
                                 [
                                     'label' => 'ยอดรวมทั้งสิ้น (THB)',
                                     'value' => function ($data) {
-                                        $rate = $data->exchange_rate > 0 ? $data->exchange_rate : 1;
+                                        $rate = \backend\models\StockSum::getEffectiveExchangeRate($data->currency_id, $data->exchange_rate, $data->currency_rate);
                                         return number_format($data->net_amount * $rate, 2);
                                     }
                                 ],
@@ -422,6 +423,8 @@ $model_doc = \common\models\PurchDoc::find()->where(['purch_id' => $model->id])-
                     'query' => $model->getPurchLines(),
                     'pagination' => false,
                 ]);
+                $poCurrencyCode = \backend\models\StockSum::getCurrencyCode($model->currency_id);
+                $poExchangeRate = \backend\models\StockSum::getEffectiveExchangeRate($model->currency_id, $model->exchange_rate, $model->currency_rate);
                 ?>
 
                 <?= GridView::widget([
@@ -490,13 +493,28 @@ $model_doc = \common\models\PurchDoc::find()->where(['purch_id' => $model->id])-
                         ],
                         [
                             'attribute' => 'line_total',
-                            'label' => 'ราคารวม',
+                            'label' => $poCurrencyCode !== 'THB' ? ('ราคารวม (' . $poCurrencyCode . ')') : 'ราคารวม',
                             'headerOptions' => ['style' => 'width: 120px; text-align: right;'],
                             'contentOptions' => ['style' => 'text-align: right;'],
                             'format' => ['decimal', 2],
                             'pageSummary' => true,
                             'pageSummaryFunc' => GridView::F_SUM,
                             'pageSummaryOptions' => ['style' => 'text-align: right;'],
+                        ],
+                        [
+                            'label' => 'รวมยอดเงิน (บาท)',
+                            'headerOptions' => ['style' => 'width: 140px; text-align: right;'],
+                            'contentOptions' => ['style' => 'text-align: right; font-weight: bold; color: #0d6efd;'],
+                            'format' => ['decimal', 2],
+                            'value' => function ($data) use ($poExchangeRate) {
+                                $lineTotal = ($data->line_total !== null && (float)$data->line_total > 0)
+                                    ? (float)$data->line_total
+                                    : ((float)$data->qty * (float)$data->line_price);
+                                return $lineTotal * $poExchangeRate;
+                            },
+                            'pageSummary' => true,
+                            'pageSummaryFunc' => GridView::F_SUM,
+                            'pageSummaryOptions' => ['style' => 'text-align: right; font-weight: bold; color: #0d6efd;'],
                         ],
                         [
                             'attribute' => 'note',
