@@ -449,39 +449,8 @@ class StocksumController extends BaseController
             
             $group_name = $product->productGroup ? $product->productGroup->name : 'ไม่ระบุหมวดหมู่';
 
-            $receiveLine = \backend\models\JournalTransLine::find()
-                ->joinWith('journalTrans')
-                ->where(['journal_trans_line.product_id' => $product->id])
-                ->andWhere(['journal_trans_line.lot_no' => $stockSum->lot_no])
-                ->andWhere(['journal_trans.trans_type_id' => [
-                    \backend\models\JournalTrans::TRANS_TYPE_PO_RECEIVE,
-                    \backend\models\JournalTrans::TRANS_TYPE_NONE_PR_RECEIVE
-                ]])
-                ->one();
-            
-            $unit_price = $receiveLine && $receiveLine->sale_price > 0 ? $receiveLine->sale_price : 0;
-            
-            if ($unit_price <= 0) {
-                $unit_price = $product->cost_price > 0 ? $product->cost_price : ($product->sale_price > 0 ? $product->sale_price : 0);
-            }
-            
-            // If still 0, try to get the latest receive price for this product as last resort
-            if ($unit_price <= 0) {
-                $latestReceive = \backend\models\JournalTransLine::find()
-                    ->joinWith('journalTrans')
-                    ->where(['journal_trans_line.product_id' => $product->id])
-                    ->andWhere(['journal_trans.trans_type_id' => [
-                        \backend\models\JournalTrans::TRANS_TYPE_PO_RECEIVE,
-                        \backend\models\JournalTrans::TRANS_TYPE_NONE_PR_RECEIVE
-                    ]])
-                    ->andWhere(['>', 'journal_trans_line.sale_price', 0])
-                    ->orderBy(['journal_trans.id' => SORT_DESC])
-                    ->one();
-                if ($latestReceive) {
-                    $unit_price = $latestReceive->sale_price;
-                }
-            }
-
+            $priceInfo = \backend\models\StockSum::getUnitPriceInfoFor($product->id, $stockSum->lot_no, $product);
+            $unit_price = $priceInfo['unit_price'];
             $balance_value = $stockSum->qty * floatval($unit_price);
 
             if ($current_group !== null && $current_group !== $group_name) {

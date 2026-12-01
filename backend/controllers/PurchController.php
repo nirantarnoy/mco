@@ -253,9 +253,9 @@ class PurchController extends BaseController
                         $tax_amount = 0;
 
                         // Save purch lines
+                        $rate = \backend\models\StockSum::getEffectiveExchangeRate($model->currency_id, $model->exchange_rate, $model->currency_rate);
                         foreach ($purchLines as $purchLine) {
                             $purchLine->purch_id = $model->id;
-                            $rate = $model->currency_rate > 0 ? $model->currency_rate : 1;
                             $purchLine->value_amount = ($purchLine->qty * $purchLine->line_price) * $rate;
                             if (!$purchLine->save()) {
                                 throw new \Exception('Failed to save purch line');
@@ -312,7 +312,10 @@ class PurchController extends BaseController
                         $model->vat_amount = $vatAmount;
                         $model->whd_tax_amount = $tax_amount;
                         $model->net_amount = $netAmount;
-                        $rate = $model->currency_rate > 0 ? $model->currency_rate : 1;
+                        $rate = \backend\models\StockSum::getEffectiveExchangeRate($model->currency_id, $model->exchange_rate, $model->currency_rate);
+                        if ($rate > 0 && $rate != 1.0 && (empty($model->currency_rate) || (float)$model->currency_rate <= 0)) {
+                            $model->currency_rate = $rate;
+                        }
                         $model->value_amount = $netAmount * $rate;
                         $model->total_text = PurchReq::numtothai($netAmount);
                         if (!$model->save()) {
@@ -630,9 +633,9 @@ class PurchController extends BaseController
                         ]);
 
                         // Save purch lines
+                        $rate = \backend\models\StockSum::getEffectiveExchangeRate($model->currency_id, $model->exchange_rate, $model->currency_rate);
                         foreach ($purchLines as $purchLine) {
                             $purchLine->purch_id = $model->id;
-                            $rate = $model->currency_rate > 0 ? $model->currency_rate : 1;
                             $purchLine->value_amount = ($purchLine->qty * $purchLine->line_price) * $rate;
                             if (!$purchLine->save()) {
                                 throw new \Exception('Failed to save purch line');
@@ -690,7 +693,10 @@ class PurchController extends BaseController
                         $model->vat_amount = $vatAmount;
                         $model->whd_tax_amount = $tax_amount;
                         $model->net_amount = $netAmount;
-                        $rate = $model->currency_rate > 0 ? $model->currency_rate : 1;
+                        $rate = \backend\models\StockSum::getEffectiveExchangeRate($model->currency_id, $model->exchange_rate, $model->currency_rate);
+                        if ($rate > 0 && $rate != 1.0 && (empty($model->currency_rate) || (float)$model->currency_rate <= 0)) {
+                            $model->currency_rate = $rate;
+                        }
                         $model->value_amount = $netAmount * $rate;
                         $model->total_text = PurchReq::numtothai($netAmount);
                         if (!$model->save()) {
@@ -1764,8 +1770,15 @@ class PurchController extends BaseController
                 $journalTransLine->lot_no = $currentLotNo;
                 $descSuffix = !empty($poLine->product_description) ? ' - ' . $poLine->product_description : '';
                 $journalTransLine->remark = $poLine->product_name . $descSuffix . ' (' . $purchModel->purch_no . ')';
-                // Set the purchase price from the PO line
-                $journalTransLine->sale_price = $poLine->line_price;
+                // Set the purchase price from the PO line (converted to THB if non-THB with exchange rate)
+                $poRate = \backend\models\StockSum::getEffectiveExchangeRate(
+                    $purchModel->currency_id,
+                    $purchModel->exchange_rate,
+                    $purchModel->currency_rate
+                );
+                $unitPriceThb = round((float)$poLine->line_price * $poRate, 4);
+                $journalTransLine->sale_price = $unitPriceThb;
+                $journalTransLine->line_price = round($unitPriceThb * $qty, 2);
                 // Save unit_id if available in PO line
                 if(isset($poLine->unit_id)){
                      $journalTransLine->unit_id = $poLine->unit_id;

@@ -67,4 +67,14 @@ class StockMonthlySnapshot extends \yii\db\ActiveRecord
     {
         return $this->hasOne(Product::className(), ['id' => 'product_id']);
     }
+
+    public function getLotDescription($format = 'html')
+    {
+        return StockSum::getLotDescriptionFor($this->product_id, $this->lot_no, $format);
+    }
+
+    public function getUnitPriceInfo()
+    {
+        return StockSum::getUnitPriceInfoFor($this->product_id, $this->lot_no, $this->product);
+    }
 }

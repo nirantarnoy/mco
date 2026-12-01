@@ -1454,7 +1454,13 @@ class PurchasemasterController extends BaseController
                 $journalTransLine->qty = $qty;
                 $journalTransLine->lot_no = $currentLotNo;
                 $journalTransLine->remark = 'NPR Detail #' . $detail->id . ' | ' . $detail->stkdes . ' (' . $purchModel->docnum . ')';
-                $journalTransLine->sale_price = (float)$detail->unitpr;
+                $pmRate = \backend\models\StockSum::getEffectiveExchangeRate(
+                    $purchModel->currency_id,
+                    $purchModel->exchange_rate
+                );
+                $unitPriceThb = round((float)$detail->unitpr * $pmRate, 4);
+                $journalTransLine->sale_price = $unitPriceThb;
+                $journalTransLine->line_price = round($unitPriceThb * $qty, 2);
 
                 if (!$journalTransLine->save()) {
                     throw new \Exception('ไม่สามารถสร้าง Journal Transaction Line ได้: ' . implode(', ', $journalTransLine->getFirstErrors()));

@@ -98,41 +98,9 @@ $stockSums = $dataProvider->getModels();
                         
                         $group_name = $product->productGroup ? $product->productGroup->name : 'ไม่ระบุหมวดหมู่';
 
-                        // Find original receiving price for this specific lot (support PO and None PR receive)
-                        $receiveLine = \backend\models\JournalTransLine::find()
-                            ->joinWith('journalTrans')
-                            ->where(['journal_trans_line.product_id' => $product->id])
-                            ->andWhere(['journal_trans_line.lot_no' => $stockSum->lot_no])
-                            ->andWhere(['journal_trans.trans_type_id' => [
-                                \backend\models\JournalTrans::TRANS_TYPE_PO_RECEIVE,
-                                \backend\models\JournalTrans::TRANS_TYPE_NONE_PR_RECEIVE
-                            ]])
-                            ->one();
-                        
-                        // If found, use sale_price (which stores the unit price from PO/None PR), otherwise fallback to cost_price or sale_price
-                        $unit_price = $receiveLine && $receiveLine->sale_price > 0 ? $receiveLine->sale_price : 0;
-                        
-                        if ($unit_price <= 0) {
-                            $unit_price = $product->cost_price > 0 ? $product->cost_price : ($product->sale_price > 0 ? $product->sale_price : 0);
-                        }
-                        
-                        // If still 0, try to get the latest receive price for this product as last resort
-                        if ($unit_price <= 0) {
-                            $latestReceive = \backend\models\JournalTransLine::find()
-                                ->joinWith('journalTrans')
-                                ->where(['journal_trans_line.product_id' => $product->id])
-                                ->andWhere(['journal_trans.trans_type_id' => [
-                                    \backend\models\JournalTrans::TRANS_TYPE_PO_RECEIVE,
-                                    \backend\models\JournalTrans::TRANS_TYPE_NONE_PR_RECEIVE
-                                ]])
-                                ->andWhere(['>', 'journal_trans_line.sale_price', 0])
-                                ->orderBy(['journal_trans.id' => SORT_DESC])
-                                ->one();
-                            if ($latestReceive) {
-                                $unit_price = $latestReceive->sale_price;
-                            }
-                        }
-
+                        // คำนวณราคาต่อหน่วยเป็นเงินบาท (THB) โดยแปลงสกุลเงินต่างประเทศด้วยอัตราแลกเปลี่ยนอัตโนมัติ
+                        $priceInfo = \backend\models\StockSum::getUnitPriceInfoFor($product->id, $stockSum->lot_no, $product);
+                        $unit_price = $priceInfo['unit_price'];
                         $balance_value = $stockSum->qty * floatval($unit_price);
 
                         if ($current_group !== null && $current_group !== $group_name):
@@ -166,7 +134,14 @@ $stockSums = $dataProvider->getModels();
                             <td><?= Html::encode($stockSum->lot_no ?: '-') ?></td>
                             <td><?= Html::encode($product->unit ? $product->unit->name : '') ?></td>
                             <td class="text-right"><?= number_format($stockSum->qty, 2) ?></td>
-                            <td class="text-right"><?= number_format($unit_price, 2) ?></td>
+                            <td class="text-right">
+                                <?= number_format($unit_price, 2) ?>
+                                <?php if (!empty($priceInfo['is_converted'])): ?>
+                                    <div class="text-muted" style="font-size: 0.78em;">
+                                        (<?= number_format($priceInfo['original_price'], 2) ?> <?= Html::encode($priceInfo['currency_code']) ?> &times; <?= number_format($priceInfo['exchange_rate'], 4) ?>)
+                                    </div>
+                                <?php endif; ?>
+                            </td>
                             <td class="text-right"><?= number_format($balance_value, 2) ?></td>
                         </tr>
                     <?php endforeach; ?>

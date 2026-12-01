@@ -216,6 +216,288 @@ class StockSum extends ActiveRecord
         return true;
     }
 
+    private static $_currencyCache = [];
+    private static $_purchCache = [];
+    private static $_pmCache = [];
+    private static $_unitPriceCache = [];
+
+    /**
+     * คืนค่ารหัสสกุลเงินจาก currency_id
+     */
+    public static function getCurrencyCode($currencyId)
+    {
+        if (empty($currencyId)) {
+            return 'THB';
+        }
+        $key = (string)$currencyId;
+        if (!array_key_exists($key, self::$_currencyCache)) {
+            if (is_numeric($currencyId)) {
+                $curr = Currency::findOne((int)$currencyId);
+                self::$_currencyCache[$key] = ($curr && !empty($curr->code)) ? strtoupper(trim($curr->code)) : 'THB';
+            } else {
+                self::$_currencyCache[$key] = strtoupper(trim((string)$currencyId));
+            }
+        }
+        return self::$_currencyCache[$key];
+    }
+
+    /**
+     * คืนค่าอัตราแลกเปลี่ยนเพื่อแปลงเป็นเงินบาท (THB)
+     * - หากเป็นสกุลเงิน THB หรือไม่ระบุ -> คืน 1.0
+     * - หากไม่ใช่ THB และมีการระบุอัตราแลกเปลี่ยน (> 0) -> คืนอัตราแลกเปลี่ยนนั้น
+     * - หากไม่ได้ระบุอัตราแลกเปลี่ยน -> คืน 1.0
+     */
+    public static function getEffectiveExchangeRate($currencyId, $exchangeRate = null, $currencyRate = null)
+    {
+        $code = self::getCurrencyCode($currencyId);
+        if ($code === 'THB' || empty($code)) {
+            return 1.0;
+        }
+
+        $rate = floatval($exchangeRate);
+        if ($rate <= 0) {
+            $rate = floatval($currencyRate);
+        }
+
+        return ($rate > 0) ? $rate : 1.0;
+    }
+
+    /**
+     * คำนวณราคาต่อหน่วยเป็นเงินบาท (THB) จากรายการ JournalTransLine ที่รับสินค้าเข้าคลัง
+     * รองรับทั้ง PO Receive และ None PR Receive โดยป้องกันการคูณอัตราแลกเปลี่ยนซ้ำ
+     *
+     * @param JournalTransLine $receiveLine
+     * @return array ['unit_price' => float, 'original_price' => float, 'currency_code' => string, 'exchange_rate' => float, 'is_converted' => bool]
+     */
+    public static function resolveReceiveLineUnitPriceInfo($receiveLine)
+    {
+        $result = [
+            'unit_price' => 0.0,
+            'original_price' => 0.0,
+            'currency_code' => 'THB',
+            'exchange_rate' => 1.0,
+            'is_converted' => false,
+        ];
+
+        if (!$receiveLine) {
+            return $result;
+        }
+
+        $jt = $receiveLine->journalTrans;
+        $rawSalePrice = (float)($receiveLine->sale_price ?? 0);
+
+        if ($jt && !empty($jt->trans_ref_id)) {
+            // 1. รับเข้าจากใบสั่งซื้อ (PO Receive)
+            if ((int)$jt->trans_type_id === JournalTrans::TRANS_TYPE_PO_RECEIVE) {
+                $poId = (int)$jt->trans_ref_id;
+                if (!array_key_exists($poId, self::$_purchCache)) {
+                    self::$_purchCache[$poId] = Purch::findOne($poId);
+                }
+                $po = self::$_purchCache[$poId];
+                if ($po) {
+                    $currencyCode = self::getCurrencyCode($po->currency_id);
+                    $rate = self::getEffectiveExchangeRate($po->currency_id, $po->exchange_rate, $po->currency_rate);
+                    $result['currency_code'] = $currencyCode;
+                    $result['exchange_rate'] = $rate;
+
+                    // ค้นหา PO Line ที่ตรงกับรายการรับเข้านี้
+                    $poLines = PurchLine::find()
+                        ->where(['purch_id' => $po->id, 'product_id' => $receiveLine->product_id])
+                        ->all();
+                    $matchedLine = null;
+                    if (count($poLines) === 1) {
+                        $matchedLine = $poLines[0];
+                    } elseif (count($poLines) > 1) {
+                        $lineRemark = trim((string)($receiveLine->remark ?? ''));
+                        foreach ($poLines as $pl) {
+                            $plPrice = (float)$pl->line_price;
+                            if ($rawSalePrice > 0 && (abs($rawSalePrice - $plPrice) < 0.01 || ($rate > 0 && abs($rawSalePrice - ($plPrice * $rate)) < 0.05))) {
+                                $matchedLine = $pl;
+                                break;
+                            }
+                            if (!empty($lineRemark) && !empty($pl->product_description) && mb_strpos($lineRemark, trim($pl->product_description)) !== false) {
+                                $matchedLine = $pl;
+                                break;
+                            }
+                        }
+                        if (!$matchedLine) {
+                            $matchedLine = $poLines[0];
+                        }
+                    }
+
+                    if ($currencyCode !== 'THB' && $rate > 0 && $rate != 1.0) {
+                        if ($matchedLine && (float)$matchedLine->line_price > 0) {
+                            $origPrice = (float)$matchedLine->line_price;
+                            $result['original_price'] = $origPrice;
+                            $result['unit_price'] = round($origPrice * $rate, 4);
+                            $result['is_converted'] = true;
+                            return $result;
+                        }
+                        if ($rawSalePrice > 0) {
+                            $result['original_price'] = $rawSalePrice;
+                            $result['unit_price'] = round($rawSalePrice * $rate, 4);
+                            $result['is_converted'] = true;
+                            return $result;
+                        }
+                    } else {
+                        $price = $rawSalePrice > 0 ? $rawSalePrice : ($matchedLine ? (float)$matchedLine->line_price : 0.0);
+                        $result['original_price'] = $price;
+                        $result['unit_price'] = $price;
+                        return $result;
+                    }
+                }
+            }
+
+            // 2. รับเข้าจากใบซื้อ None PR (None PR Receive)
+            if ((int)$jt->trans_type_id === JournalTrans::TRANS_TYPE_NONE_PR_RECEIVE) {
+                $pmId = (int)$jt->trans_ref_id;
+                if (!array_key_exists($pmId, self::$_pmCache)) {
+                    self::$_pmCache[$pmId] = PurchaseMaster::findOne($pmId);
+                }
+                $pm = self::$_pmCache[$pmId];
+                if ($pm) {
+                    $currencyCode = self::getCurrencyCode($pm->currency_id);
+                    $rate = self::getEffectiveExchangeRate($pm->currency_id, $pm->exchange_rate);
+                    $result['currency_code'] = $currencyCode;
+                    $result['exchange_rate'] = $rate;
+
+                    // ค้นหา PurchaseDetail ที่ตรงกับรายการรับเข้านี้
+                    $matchedDetail = null;
+                    if (!empty($receiveLine->remark) && preg_match('/NPR Detail #(\d+)/', $receiveLine->remark, $m)) {
+                        $matchedDetail = PurchaseDetail::findOne((int)$m[1]);
+                    }
+                    if (!$matchedDetail) {
+                        $details = PurchaseDetail::find()->where(['purchase_master_id' => $pm->id])->all();
+                        foreach ($details as $d) {
+                            if (PurchaseMaster::findProductIdByStkcod($d->stkcod) == $receiveLine->product_id) {
+                                $matchedDetail = $d;
+                                break;
+                            }
+                        }
+                    }
+
+                    if ($currencyCode !== 'THB' && $rate > 0 && $rate != 1.0) {
+                        if ($matchedDetail && (float)$matchedDetail->unitpr > 0) {
+                            $origPrice = (float)$matchedDetail->unitpr;
+                            $result['original_price'] = $origPrice;
+                            $result['unit_price'] = round($origPrice * $rate, 4);
+                            $result['is_converted'] = true;
+                            return $result;
+                        }
+                        if ($rawSalePrice > 0) {
+                            $result['original_price'] = $rawSalePrice;
+                            $result['unit_price'] = round($rawSalePrice * $rate, 4);
+                            $result['is_converted'] = true;
+                            return $result;
+                        }
+                    } else {
+                        $price = $rawSalePrice > 0 ? $rawSalePrice : ($matchedDetail ? (float)$matchedDetail->unitpr : 0.0);
+                        $result['original_price'] = $price;
+                        $result['unit_price'] = $price;
+                        return $result;
+                    }
+                }
+            }
+        }
+
+        $result['original_price'] = $rawSalePrice;
+        $result['unit_price'] = $rawSalePrice;
+        return $result;
+    }
+
+    /**
+     * คืนข้อมูลราคาต่อหน่วยเป็นเงินบาท (THB) ของสินค้า/Lot ใน StockSum หรือ StockMonthlySnapshot
+     *
+     * @param int $productId
+     * @param string|null $lotNo
+     * @param Product|null $product
+     * @return array
+     */
+    public static function getUnitPriceInfoFor($productId, $lotNo = null, $product = null)
+    {
+        $cacheKey = (int)$productId . '_' . trim((string)$lotNo);
+        if (isset(self::$_unitPriceCache[$cacheKey])) {
+            return self::$_unitPriceCache[$cacheKey];
+        }
+
+        if (!$product && $productId) {
+            $product = Product::findOne($productId);
+        }
+
+        // 1. ค้นหารายการรับเข้าของ Lot นี้จาก PO หรือ None PR
+        $receiveQuery = JournalTransLine::find()
+            ->joinWith('journalTrans')
+            ->where(['journal_trans_line.product_id' => $productId])
+            ->andWhere(['journal_trans.trans_type_id' => [
+                JournalTrans::TRANS_TYPE_PO_RECEIVE,
+                JournalTrans::TRANS_TYPE_NONE_PR_RECEIVE
+            ]])
+            ->andWhere(['!=', 'journal_trans.status', JournalTrans::STATUS_CANCELLED]);
+
+        if ($lotNo !== null && $lotNo !== '') {
+            $receiveQuery->andWhere(['journal_trans_line.lot_no' => $lotNo]);
+        } else {
+            $receiveQuery->andWhere(['or', ['journal_trans_line.lot_no' => null], ['journal_trans_line.lot_no' => '']]);
+        }
+
+        $receiveLine = $receiveQuery->orderBy(['journal_trans.id' => SORT_DESC])->one();
+        if ($receiveLine) {
+            $info = self::resolveReceiveLineUnitPriceInfo($receiveLine);
+            if ($info['unit_price'] > 0) {
+                return self::$_unitPriceCache[$cacheKey] = $info;
+            }
+        }
+
+        // 2. Fallback: ใช้ cost_price หรือ sale_price ของสินค้า
+        if ($product) {
+            $fallbackPrice = $product->cost_price > 0 ? (float)$product->cost_price : ($product->sale_price > 0 ? (float)$product->sale_price : 0.0);
+            if ($fallbackPrice > 0) {
+                return self::$_unitPriceCache[$cacheKey] = [
+                    'unit_price' => $fallbackPrice,
+                    'original_price' => $fallbackPrice,
+                    'currency_code' => 'THB',
+                    'exchange_rate' => 1.0,
+                    'is_converted' => false,
+                ];
+            }
+        }
+
+        // 3. Fallback สุดท้าย: ค้นหารายการรับเข้าล่าสุดของสินค้านี้ (แปลงสกุลเงินให้ด้วยหากไม่ใช่ THB)
+        $latestReceive = JournalTransLine::find()
+            ->joinWith('journalTrans')
+            ->where(['journal_trans_line.product_id' => $productId])
+            ->andWhere(['journal_trans.trans_type_id' => [
+                JournalTrans::TRANS_TYPE_PO_RECEIVE,
+                JournalTrans::TRANS_TYPE_NONE_PR_RECEIVE
+            ]])
+            ->andWhere(['!=', 'journal_trans.status', JournalTrans::STATUS_CANCELLED])
+            ->orderBy(['journal_trans.id' => SORT_DESC])
+            ->one();
+
+        if ($latestReceive) {
+            $info = self::resolveReceiveLineUnitPriceInfo($latestReceive);
+            if ($info['unit_price'] > 0) {
+                return self::$_unitPriceCache[$cacheKey] = $info;
+            }
+        }
+
+        return self::$_unitPriceCache[$cacheKey] = [
+            'unit_price' => 0.0,
+            'original_price' => 0.0,
+            'currency_code' => 'THB',
+            'exchange_rate' => 1.0,
+            'is_converted' => false,
+        ];
+    }
+
+    /**
+     * คืนข้อมูลราคาต่อหน่วยเป็นเงินบาท (THB) ของ StockSum เรคคอร์ดปัจจุบัน
+     */
+    public function getUnitPriceInfo()
+    {
+        return self::getUnitPriceInfoFor($this->product_id, $this->lot_no, $this->product);
+    }
+
     /**
      * ดึงรายละเอียดสินค้าจาก JournalTransLine หรือ StockTrans ตาม lot_no
      * @param string $format 'html' หรือ 'text'
@@ -223,12 +505,17 @@ class StockSum extends ActiveRecord
      */
     public function getLotDescription($format = 'html')
     {
-        if (empty($this->lot_no)) {
+        return self::getLotDescriptionFor($this->product_id, $this->lot_no, $format);
+    }
+
+    public static function getLotDescriptionFor($productId, $lotNo, $format = 'html')
+    {
+        if (empty($lotNo)) {
             return '';
         }
 
         $lines = JournalTransLine::find()
-            ->where(['product_id' => $this->product_id, 'lot_no' => $this->lot_no])
+            ->where(['product_id' => $productId, 'lot_no' => $lotNo])
             ->all();
 
         $descriptions = [];
@@ -251,7 +538,7 @@ class StockSum extends ActiveRecord
 
         if (empty($descriptions)) {
             $trans = StockTrans::find()
-                ->where(['product_id' => $this->product_id, 'lot_no' => $this->lot_no])
+                ->where(['product_id' => $productId, 'lot_no' => $lotNo])
                 ->andWhere(['!=', 'remark', ''])
                 ->andWhere(['not', ['remark' => null]])
                 ->all();

@@ -55,6 +55,30 @@ $this->params['breadcrumbs'][] = $this->title;
                 }
             ],
             'qty',
+            [
+                'label' => 'ราคาต่อหน่วย (THB)',
+                'format' => 'raw',
+                'contentOptions' => ['class' => 'text-right'],
+                'headerOptions' => ['class' => 'text-right'],
+                'value' => function ($data) {
+                    $info = \backend\models\StockSum::getUnitPriceInfoFor($data->product_id, $data->lot_no, $data->product);
+                    $html = number_format($info['unit_price'], 2);
+                    if (!empty($info['is_converted'])) {
+                        $html .= '<div class="text-muted" style="font-size: 0.78em;">(' . number_format($info['original_price'], 2) . ' ' . Html::encode($info['currency_code']) . ' &times; ' . number_format($info['exchange_rate'], 4) . ')</div>';
+                    }
+                    return $html;
+                }
+            ],
+            [
+                'label' => 'มูลค่าคงเหลือ (THB)',
+                'format' => 'raw',
+                'contentOptions' => ['class' => 'text-right'],
+                'headerOptions' => ['class' => 'text-right'],
+                'value' => function ($data) {
+                    $info = \backend\models\StockSum::getUnitPriceInfoFor($data->product_id, $data->lot_no, $data->product);
+                    return number_format((float)$data->qty * (float)$info['unit_price'], 2);
+                }
+            ],
 
         ],
     ]); ?>
