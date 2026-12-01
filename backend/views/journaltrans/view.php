@@ -240,8 +240,16 @@ $model_doc = \common\models\JournalTransDoc::find()->where(['journal_trans_id' =
                             'format' => 'raw',
                             'value' => function ($line) {
                                 if ($line->product) {
-                                    return '<strong>' . Html::encode($line->product->code) . '</strong><br>' .
+                                    $html = '<strong>' . Html::encode($line->product->code) . '</strong><br>' .
                                         Html::encode($line->product->name);
+                                    if (!empty($line->lot_no)) {
+                                        $html .= '<div class="mt-1"><span class="badge badge-info bg-info text-white">Lot: ' . Html::encode($line->lot_no) . '</span></div>';
+                                    }
+                                    $lotDesc = !empty($line->remark) ? $line->remark : (!empty($line->lot_no) ? \backend\models\StockSum::getLotDescriptionFor($line->product_id, $line->lot_no, 'text') : '');
+                                    if (!empty($lotDesc)) {
+                                        $html .= '<div class="text-info small mt-1">' . Html::encode($lotDesc) . '</div>';
+                                    }
+                                    return $html;
                                 }
                                 return '<span class="text-danger">Product not found</span>';
                             },

@@ -595,13 +595,16 @@ class JournalTrans extends ActiveRecord
                 }
             } else {
                 // Canceling an OUT -> Adding back to the exact lots that were deducted
-                $stockTransList = StockTrans::find()
-                    ->where(['journal_trans_id' => $this->id, 'product_id' => $line->product_id, 'warehouse_id' => $line->warehouse_id, 'status' => 3])
-                    ->all();
+                $stCancelQuery = StockTrans::find()
+                    ->where(['journal_trans_id' => $this->id, 'product_id' => $line->product_id, 'warehouse_id' => $line->warehouse_id, 'status' => 3]);
+                if (!empty($line->lot_no)) {
+                    $stCancelQuery->andWhere(['lot_no' => $line->lot_no]);
+                }
+                $stockTransList = $stCancelQuery->all();
                 
                 if (empty($stockTransList)) {
                      // Fallback just in case
-                     StockSum::updateStock($line->product_id, $line->warehouse_id, $qtyToReverse, $reverseDirection, null);
+                     StockSum::updateStock($line->product_id, $line->warehouse_id, $qtyToReverse, $reverseDirection, !empty($line->lot_no) ? $line->lot_no : null);
                      
                      $stockTrans = new StockTrans();
                      $stockTrans->journal_trans_id = $this->id;
@@ -671,8 +674,12 @@ class JournalTrans extends ActiveRecord
 
             if ($qtyToUpdate > 0) {
                 if ($this->stock_type_id == self::STOCK_TYPE_OUT) {
-                    // OUT (Issue) - FIFO Deduction
-                    $deductions = StockSum::deductStockFIFO($line->product_id, $line->warehouse_id, $qtyToUpdate);
+                    // OUT (Issue) - หากระบุ Lot No. ให้ตัดตรง Lot นั้น หากไม่ระบุให้ตัดแบบ FIFO
+                    if (!empty($line->lot_no)) {
+                        $deductions = StockSum::deductStockByLot($line->product_id, $line->warehouse_id, $line->lot_no, $qtyToUpdate);
+                    } else {
+                        $deductions = StockSum::deductStockFIFO($line->product_id, $line->warehouse_id, $qtyToUpdate);
+                    }
                     foreach ($deductions as $deduction) {
                         $stockTrans = new StockTrans();
                         $stockTrans->journal_trans_id = $this->id;

@@ -111,6 +111,43 @@ class StockSum extends ActiveRecord
     }
 
     /**
+     * ตัดสต็อกตรงตาม Lot No. ที่ผู้ใช้ระบุ (Specific Lot Deduction)
+     * หาก Lot ที่ระบุไม่พอและยังมีจำนวนเหลือจะตัดที่ Lot นั้นให้ติดลบหรือครบตามยอดเบิก
+     * Returns array in same format as deductStockFIFO: [['lot_no' => 'xxx', 'qty' => 10]]
+     */
+    public static function deductStockByLot($productId, $warehouseId, $lotNo, $qtyToDeduct)
+    {
+        $lot = self::find()
+            ->where([
+                'product_id' => $productId,
+                'warehouse_id' => $warehouseId,
+                'lot_no' => $lotNo,
+            ])
+            ->one();
+
+        if (!$lot) {
+            $lot = new self();
+            $lot->product_id = $productId;
+            $lot->warehouse_id = $warehouseId;
+            $lot->lot_no = $lotNo;
+            $lot->qty = 0;
+            $lot->reserv_qty = 0;
+            $lot->created_at = date('Y-m-d H:i:s');
+        }
+
+        $lot->qty -= (float)$qtyToDeduct;
+        $lot->updated_at = date('Y-m-d H:i:s');
+        $lot->save(false);
+
+        self::updateProductStock($productId);
+
+        return [[
+            'lot_no' => $lotNo,
+            'qty' => (float)$qtyToDeduct,
+        ]];
+    }
+
+    /**
      * Deduct stock using FIFO logic based on lot_no (oldest first).
      * Returns an array of deductions: [['lot_no' => 'xxx', 'qty' => 10], ...]
      */
@@ -212,7 +249,9 @@ class StockSum extends ActiveRecord
         return true;
     }
     public function beforeSave($insert){
-        $this->company_id = (\Yii::$app->session->get('company_id') == 100 ? null : \Yii::$app->session->get('company_id'));
+        if (!\Yii::$app->request->isConsoleRequest && \Yii::$app->has('session')) {
+            $this->company_id = (\Yii::$app->session->get('company_id') == 100 ? null : \Yii::$app->session->get('company_id'));
+        }
         return true;
     }
 

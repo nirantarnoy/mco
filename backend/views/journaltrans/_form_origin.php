@@ -59,13 +59,14 @@ $autocompleteCSS = <<<CSS
     position: absolute;
     top: 100%;
     left: 0;
-    right: 0;
     z-index: 1050;
     background: white;
     border: 1px solid #ccc;
-    max-height: 200px;
+    max-height: 280px;
     overflow-y: auto;
-    width: 100%;
+    min-width: 420px;
+    max-width: 560px;
+    white-space: normal;
     display: none;
 }
 
@@ -170,12 +171,14 @@ $this->registerCssFile('https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.
 // URL สำหรับ AJAX
 $ajax_url = Url::to(['get-product-info']);
 $stock_url = Url::to(['get-product-stock']);
+$lot_url = Url::to(['get-product-lots']);
 
 // JavaScript สำหรับ autocomplete และ stock management
 $autocompleteJs = <<<JS
 // ตัวแปรเก็บข้อมูลสินค้า
 var productsData = [];
 var productStockData = {};
+var productLotData = {};
 var isProductsLoaded = false;
 
 // ฟังก์ชันโหลดข้อมูลสินค้า
@@ -199,7 +202,7 @@ function loadProductsData() {
 }
 
 // ฟังก์ชันโหลดข้อมูลสต็อกสินค้า
-function loadProductStock(productId, index) {
+function loadProductStock(productId, index, preselectWarehouseId, preselectLotNo) {
     $.ajax({
         url: '$stock_url',
         type: 'GET',
@@ -210,7 +213,7 @@ function loadProductStock(productId, index) {
         dataType: 'json',
         success: function(data) {
             productStockData[productId] = data;
-            updateWarehouseOptions(index, productId);
+            updateWarehouseOptions(index, productId, preselectWarehouseId, preselectLotNo);
         },
         error: function() {
             console.log('Error loading product stock data');
@@ -219,39 +222,125 @@ function loadProductStock(productId, index) {
     });
 }
 
+// ฟังก์ชันโหลดรายการ Lot และรายละเอียดสินค้าในคลังที่เลือก
+function loadProductLots(productId, warehouseId, index, preselectLotNo) {
+    var lotSelect = $('.lot-select[data-index="' + index + '"]');
+    var descPreview = $('.lot-desc-preview[data-index="' + index + '"]');
+
+    lotSelect.empty();
+    lotSelect.append('<option value="">-- ตัดอัตโนมัติ (FIFO) --</option>');
+    descPreview.text('').hide();
+
+    if (!productId || !warehouseId) {
+        return;
+    }
+
+    var cacheKey = productId + '_' + warehouseId;
+    var renderLots = function(lots) {
+        lotSelect.empty();
+        lotSelect.append('<option value="">-- ตัดอัตโนมัติ (FIFO) --</option>');
+        if (lots && lots.length > 0) {
+            lots.forEach(function(lot) {
+                if (lot.lot_no !== '') {
+                    var opt = $('<option>')
+                        .val(lot.lot_no)
+                        .text(lot.label)
+                        .attr('data-qty', lot.qty)
+                        .attr('data-price', lot.unit_price)
+                        .attr('data-desc', lot.description || '');
+                    lotSelect.append(opt);
+                }
+            });
+        }
+        if (preselectLotNo) {
+            lotSelect.val(preselectLotNo).trigger('change');
+        }
+    };
+
+    $.ajax({
+        url: '$lot_url',
+        type: 'GET',
+        data: {
+            product_id: productId,
+            warehouse_id: warehouseId
+        },
+        dataType: 'json',
+        success: function(data) {
+            productLotData[cacheKey] = data || [];
+            renderLots(productLotData[cacheKey]);
+        },
+        error: function() {
+            productLotData[cacheKey] = [];
+            renderLots([]);
+        }
+    });
+}
 
 // ฟังก์ชันอัพเดตตัวเลือกคลังสินค้า
-function updateWarehouseOptions(index, productId) {
+function updateWarehouseOptions(index, productId, preselectWarehouseId, preselectLotNo) {
     var warehouseSelect = $('.warehouse-select[data-index="' + index + '"]');
     var stockData = productStockData[productId] || [];
-    console.log('stockData:', stockData);
     // Clear current options
     warehouseSelect.empty();
     warehouseSelect.append('<option value="">-- เลือกคลัง --</option>');
     
+    var availableWarehouses = [];
     // Add warehouses that have this product in stock
     stockData.forEach(function(stock) {
         if (stock.qty > 0) {
-            var optionText = stock.warehouse_name + ' (คงเหลือ: ' + stock.qty + ' ' + stock.unit + ')';
-            console.log('optionText:', optionText);
+            var optionText = stock.warehouse_name + ' (คงเหลือ: ' + stock.qty + ' ' + (stock.unit || '') + ')';
             warehouseSelect.append('<option value="' + stock.warehouse_id + '" data-stock="' + stock.qty + '">' + optionText + '</option>');
+            availableWarehouses.push(stock);
         }
     });
     
     // Clear stock display
     $('.line-product-onhand[data-index="' + index + '"]').val('');
+
+    if (preselectWarehouseId) {
+        warehouseSelect.val(preselectWarehouseId);
+        var selOpt = warehouseSelect.find('option:selected');
+        if (selOpt.length && selOpt.val()) {
+            $('.line-product-onhand[data-index="' + index + '"]').val(selOpt.data('stock') || 0);
+            loadProductLots(productId, preselectWarehouseId, index, preselectLotNo);
+        }
+    } else if (availableWarehouses.length === 1) {
+        // ถ้ามีคลังที่มีสต็อกเพียงคลังเดียว เลือกให้อัตโนมัติแล้วโหลด Lot เลย
+        var onlyWhId = availableWarehouses[0].warehouse_id;
+        warehouseSelect.val(onlyWhId);
+        $('.line-product-onhand[data-index="' + index + '"]').val(availableWarehouses[0].qty || 0);
+        loadProductLots(productId, onlyWhId, index, preselectLotNo);
+    } else {
+        $('.lot-select[data-index="' + index + '"]').empty().append('<option value="">-- เลือกคลังก่อน --</option>');
+        $('.lot-desc-preview[data-index="' + index + '"]').text('').hide();
+    }
 }
 
-// ฟังก์ชันค้นหาสินค้า
+// ฟังก์ชันค้นหาสินค้า (รองรับทั้งรหัส, ชื่อสินค้า และรายละเอียดของ Lot)
 function searchProducts(query) {
     if (!query || query.length < 1) return [];
     
     query = query.toLowerCase();
-    return productsData.filter(function(product) {
-        return product.name.toLowerCase().includes(query) || 
-               product.code.toLowerCase().includes(query) ||
-               product.display.toLowerCase().includes(query);
-    }).slice(0, 10);
+    var matched = productsData.filter(function(product) {
+        var inBasic = (product.name && product.name.toLowerCase().includes(query)) ||
+                      (product.code && product.code.toLowerCase().includes(query)) ||
+                      (product.display && product.display.toLowerCase().includes(query));
+        var inLot = product.is_lot_item && (
+            (product.lot_description && product.lot_description.toLowerCase().includes(query)) ||
+            (product.lot_no && product.lot_no.toLowerCase().includes(query))
+        );
+        return inBasic || inLot;
+    });
+
+    // จัดลำดับ: ถ้าพิมพ์คำที่ตรงกับรายละเอียด Lot ให้นำรายการ Lot ที่ตรงขึ้นมาก่อน
+    matched.sort(function(a, b) {
+        var aLotMatch = a.is_lot_item && a.lot_description && a.lot_description.toLowerCase().includes(query) ? 1 : 0;
+        var bLotMatch = b.is_lot_item && b.lot_description && b.lot_description.toLowerCase().includes(query) ? 1 : 0;
+        if (aLotMatch !== bLotMatch) return bLotMatch - aLotMatch;
+        return (a.is_lot_item ? 1 : 0) - (b.is_lot_item ? 1 : 0);
+    });
+
+    return matched.slice(0, 15);
 }
 
 // ฟังก์ชันแสดงผลลัพธ์
@@ -267,8 +356,16 @@ function showAutocompleteResults(input, results) {
     }
     
     results.forEach(function(product) {
+        var html = '';
+        if (product.is_lot_item) {
+            var shortDesc = product.lot_description.length > 90 ? product.lot_description.substring(0, 90) + '...' : product.lot_description;
+            html = '<div><span class="badge badge-info bg-info text-white" style="font-size:10px;">Lot: ' + $('<div>').text(product.lot_no).html() + '</span> <strong>' + $('<div>').text(shortDesc).html() + '</strong></div>' +
+                   '<div class="product-code">' + $('<div>').text(product.code + ' - ' + product.name).html() + ' | คลัง: ' + $('<div>').text(product.warehouse_name).html() + ' (คงเหลือ: ' + product.lot_qty + ' ' + $('<div>').text(product.unit_name || '').html() + ')</div>';
+        } else {
+            html = '<div>' + $('<div>').text(product.name).html() + '</div><div class="product-code">' + $('<div>').text(product.code).html() + '</div>';
+        }
         var item = $('<div class="autocomplete-item">')
-            .html('<div>' + product.name + '</div><div class="product-code">' + product.code + '</div>')
+            .html(html)
             .data('product', product);
         dropdown.append(item);
     });
@@ -297,15 +394,19 @@ function selectProduct(input, product) {
     $('.line-unit-id[data-index="' + index + '"]').val(product.unit_id);
      
     $('.line-unit-name[data-index="' + index + '"]').val(product.unit_name);
-    
-    // โหลดข้อมูลสต็อกและอัพเดตคลังสินค้า
-    // alert(product.id);
-    loadProductStock(product.id, index);
-    
-    // ล้างค่าคลังสินค้าและจำนวน
+
+    // ล้างค่าเดิม
     $('.warehouse-select[data-index="' + index + '"]').val('');
     $('.line-product-onhand[data-index="' + index + '"]').val('');
     $('.qty-input[data-index="' + index + '"]').val('');
+    $('.line-remark-hidden[data-index="' + index + '"]').val(product.is_lot_item ? (product.lot_description || '') : '');
+    
+    // โหลดข้อมูลสต็อกและอัพเดตคลังสินค้า (ถ้าเลือกจากรายการ Lot ให้ pre-select คลังและ Lot ให้อัตโนมัติ)
+    if (product.is_lot_item && product.warehouse_id && product.lot_no) {
+        loadProductStock(product.id, index, product.warehouse_id, product.lot_no);
+    } else {
+        loadProductStock(product.id, index, null, null);
+    }
     
     // ซ่อน dropdown
     $('.autocomplete-dropdown[data-index="' + index + '"]').hide();
@@ -326,12 +427,11 @@ function validateQuantity(index) {
     alertDiv.hide();
     
     if (requestedQty > stockOnHand && stockOnHand > 0) {
-        alert('issue=' + qtyInput.val() +' stock=' + stockOnHand);
         qtyInput.addClass('stock-error');
         qtyInput.val(stockOnHand);
         
         alertDiv.removeClass('alert-warning').addClass('alert-danger');
-        alertDiv.html('จำนวนไม่เพียงพอ! ปรับเป็น ' + stockOnHand + ' แทน');
+        alertDiv.html('จำนวนเกินคงเหลือ! ปรับเป็น ' + stockOnHand + ' แทน');
         alertDiv.show();
         
         // Hide alert after 3 seconds
@@ -403,13 +503,55 @@ $(document).ready(function() {
     // Event การเลือกคลังสินค้า
     $(document).on('change', '.warehouse-select', function() {
         var index = $(this).attr('data-index');
+        var warehouseId = $(this).val();
+        var productId = $('.product-id-hidden[data-index="' + index + '"]').val();
         var selectedOption = $(this).find('option:selected');
         var stockQty = selectedOption.data('stock') || 0;
         
         $('.line-product-onhand[data-index="' + index + '"]').val(stockQty);
         
+        // โหลดรายการ Lot ของสินค้าในคลังที่เลือก
+        loadProductLots(productId, warehouseId, index, null);
+        
         // Clear quantity when warehouse changes
         $('.qty-input[data-index="' + index + '"]').val('');
+        calculateLineTotal(index);
+    });
+
+    // Event การเลือก Lot / รายละเอียดสินค้า
+    $(document).on('change', '.lot-select', function() {
+        var index = $(this).attr('data-index');
+        var selectedOpt = $(this).find('option:selected');
+        var lotNo = $(this).val();
+        var descPreview = $('.lot-desc-preview[data-index="' + index + '"]');
+
+        if (lotNo) {
+            var lotQty = parseFloat(selectedOpt.attr('data-qty')) || 0;
+            var lotPrice = parseFloat(selectedOpt.attr('data-price')) || 0;
+            var lotDesc = selectedOpt.attr('data-desc') || '';
+
+            $('.line-product-onhand[data-index="' + index + '"]').val(lotQty);
+            if (lotPrice > 0) {
+                $('.price-input[data-index="' + index + '"]').val(lotPrice.toFixed(2));
+            }
+            $('.line-remark-hidden[data-index="' + index + '"]').val(lotDesc);
+
+            if (lotDesc) {
+                descPreview.text(lotDesc).show();
+            } else {
+                descPreview.text('').hide();
+            }
+        } else {
+            // กลับไปใช้ยอดคงเหลือรวมของคลัง (FIFO)
+            var whOpt = $('.warehouse-select[data-index="' + index + '"] option:selected');
+            var whStock = whOpt.data('stock') || 0;
+            if (whStock > 0) {
+                $('.line-product-onhand[data-index="' + index + '"]').val(whStock);
+            }
+            $('.line-remark-hidden[data-index="' + index + '"]').val('');
+            descPreview.text('').hide();
+        }
+        validateQuantity(index);
         calculateLineTotal(index);
     });
     
@@ -486,6 +628,10 @@ $(document).ready(function() {
             var \$item = $(item);
             \$item.find('.product-autocomplete').val('');
             \$item.find('.product-id-hidden').val('');
+            \$item.find('.lot-select').empty().append('<option value="">-- ตัดอัตโนมัติ (FIFO) --</option>');
+            \$item.find('.line-remark-hidden').val('');
+            \$item.find('.lot-desc-preview').text('').hide();
+            \$item.find('.line-product-onhand').val('');
             \$item.find('input[type="number"]').val('');
             
             calculateGrandTotal();
@@ -514,12 +660,16 @@ $(document).ready(function() {
             \$item.find('.product-id-hidden').attr('data-index', index);
             \$item.find('.autocomplete-dropdown').attr('data-index', index);
             \$item.find('.warehouse-select').attr('data-index', index);
+            \$item.find('.lot-select').attr('data-index', index);
+            \$item.find('.line-remark-hidden').attr('data-index', index);
+            \$item.find('.lot-desc-preview').attr('data-index', index);
             \$item.find('.line-product-onhand').attr('data-index', index);
             \$item.find('.qty-input').attr('data-index', index);
             \$item.find('.price-input').attr('data-index', index);
             \$item.find('.line-unit-id').attr('data-index', index);
             \$item.find('.line-unit-name').attr('data-index', index);
             \$item.find('.line-total').attr('data-index', index);
+            \$item.find('.alert-message').attr('data-index', index);
         });
     }
     
@@ -772,7 +922,7 @@ $this->registerJs($calculationJs, \yii\web\View::POS_READY);
                 'widgetContainer' => 'dynamicform_wrapper',
                 'widgetBody' => '.container-items',
                 'widgetItem' => '.item',
-                'limit' => 10,
+                'limit' => 50,
                 'min' => 1,
                 'insertButton' => '.add-item',
                 'deleteButton' => '.remove-item',
@@ -781,6 +931,8 @@ $this->registerJs($calculationJs, \yii\web\View::POS_READY);
                 'formFields' => [
                     'product_id',
                     'warehouse_id',
+                    'lot_no',
+                    'remark',
                     'stock_onhand',
                     'qty',
                     'line_price',
@@ -793,14 +945,15 @@ $this->registerJs($calculationJs, \yii\web\View::POS_READY);
                 <table class="table table-bordered">
                     <thead class="table-light">
                     <tr>
-                        <th style="width: 50px;">ลำดับ</th>
-                        <th style="width: 200px;">สินค้า</th>
-                        <th style="width: 100px;">คลังจัดเก็บ</th>
-                        <th style="width: 120px;">ยอดคงเหลือ</th>
-                        <th style="width: 120px;">ยอดเบิก</th>
-                        <th style="width: 120px;">ราคาต่อหน่วย</th>
-                        <th style="width: 120px;">หน่วยนับ</th>
-                        <th style="width: 50px;">
+                        <th style="width: 45px;">ลำดับ</th>
+                        <th style="width: 220px;">สินค้า (ค้นหาได้จากรหัส/ชื่อ/รายละเอียด Lot)</th>
+                        <th style="width: 140px;">คลังจัดเก็บ</th>
+                        <th style="width: 240px;">Lot / รายละเอียดสินค้า</th>
+                        <th style="width: 95px;">ยอดคงเหลือ</th>
+                        <th style="width: 95px;">ยอดเบิก</th>
+                        <th style="width: 105px;">ราคาต่อหน่วย</th>
+                        <th style="width: 85px;">หน่วยนับ</th>
+                        <th style="width: 45px;">
                             <button type="button" class="btn btn-success btn-sm add-item">
                                 <i class="fas fa-plus"></i>
                             </button>
@@ -857,8 +1010,58 @@ $this->registerJs($calculationJs, \yii\web\View::POS_READY);
                                 )->label(false) ?>
                             </td>
                             <td>
+                                <?php
+                                $initLotOptions = [];
+                                $initLotOnHand = '';
+                                $initLotDesc = $journaltransline->remark ?? '';
+                                if (!empty($journaltransline->product_id) && !empty($journaltransline->warehouse_id)) {
+                                    $initLots = \backend\models\StockSum::find()
+                                        ->where(['product_id' => $journaltransline->product_id, 'warehouse_id' => $journaltransline->warehouse_id])
+                                        ->andWhere(['>', 'qty', 0])
+                                        ->orderBy(['created_at' => SORT_ASC, 'id' => SORT_ASC])
+                                        ->all();
+                                    $initTotalWhQty = 0;
+                                    foreach ($initLots as $il) {
+                                        $initTotalWhQty += (float)$il->qty;
+                                        if (!empty($il->lot_no)) {
+                                            $d = $il->getLotDescription('text');
+                                            $shortD = mb_strlen($d) > 65 ? (mb_substr($d, 0, 65) . '...') : $d;
+                                            $initLotOptions[$il->lot_no] = '[' . $il->lot_no . '] ' . ($shortD ? $shortD . ' ' : '') . '(คงเหลือ: ' . number_format((float)$il->qty, 2) . ')';
+                                            if ($journaltransline->lot_no === $il->lot_no) {
+                                                $initLotOnHand = (float)$il->qty;
+                                                if (empty($initLotDesc)) {
+                                                    $initLotDesc = $d;
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if ($initLotOnHand === '' && $initTotalWhQty > 0) {
+                                        $initLotOnHand = $initTotalWhQty;
+                                    }
+                                }
+                                if (!empty($journaltransline->lot_no) && !isset($initLotOptions[$journaltransline->lot_no])) {
+                                    $initLotOptions[$journaltransline->lot_no] = '[' . $journaltransline->lot_no . '] ' . ($initLotDesc ?: '');
+                                }
+                                ?>
+                                <?= $form->field($journaltransline, "[{$index}]lot_no")->dropDownList(
+                                    $initLotOptions,
+                                    [
+                                        'prompt' => '-- ตัดอัตโนมัติ (FIFO) --',
+                                        'class' => 'form-control lot-select',
+                                        'data-index' => $index,
+                                    ]
+                                )->label(false) ?>
+                                <?= Html::activeHiddenInput($journaltransline, "[{$index}]remark", [
+                                    'class' => 'line-remark-hidden',
+                                    'data-index' => $index,
+                                ]) ?>
+                                <div class="lot-desc-preview text-info small mt-1" data-index="<?= $index ?>" style="white-space: normal; line-height: 1.25; <?= !empty($initLotDesc) ? '' : 'display:none;' ?>">
+                                    <?= Html::encode($initLotDesc) ?>
+                                </div>
+                            </td>
+                            <td>
                                 <input type="text" class="form-control line-product-onhand" name="stock_qty"
-                                       readonly value="" data-index="<?= $index ?>">
+                                       readonly value="<?= Html::encode($initLotOnHand) ?>" data-index="<?= $index ?>">
                             </td>
                             <td>
                                 <div class="stock-alert" style="position: relative;">

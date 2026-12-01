@@ -117,14 +117,23 @@ class JournaltransController extends BaseController
                             $journalTransLine->journal_trans_id = $model->id;
                             $journalTransLine->status = 0;
 
-                            // หากเป็นรายการคืน และยังไม่มีราคา ให้ดึงราคาจากรายการเบิกต้นฉบับ
+                            // หากเป็นรายการคืน และยังไม่มีราคาหรือ lot_no ให้ดึงจากรายการเบิกต้นฉบับ
                             if (!empty($model->return_for_trans_id)) {
-                                if (empty($journalTransLine->sale_price) || floatval($journalTransLine->sale_price) <= 0) {
-                                    $refLine = JournalTransLine::find()
-                                        ->where(['journal_trans_id' => $model->return_for_trans_id, 'product_id' => $journalTransLine->product_id])
-                                        ->andWhere(['!=', 'status', JournalTransLine::STATUS_CANCELLED])
-                                        ->one();
-                                    if ($refLine) {
+                                $refQuery = JournalTransLine::find()
+                                    ->where(['journal_trans_id' => $model->return_for_trans_id, 'product_id' => $journalTransLine->product_id])
+                                    ->andWhere(['!=', 'status', JournalTransLine::STATUS_CANCELLED]);
+                                if (!empty($journalTransLine->lot_no)) {
+                                    $refQuery->andWhere(['lot_no' => $journalTransLine->lot_no]);
+                                }
+                                $refLine = $refQuery->one();
+                                if ($refLine) {
+                                    if (empty($journalTransLine->lot_no) && !empty($refLine->lot_no)) {
+                                        $journalTransLine->lot_no = $refLine->lot_no;
+                                    }
+                                    if (empty($journalTransLine->remark) && !empty($refLine->remark)) {
+                                        $journalTransLine->remark = $refLine->remark;
+                                    }
+                                    if (empty($journalTransLine->sale_price) || floatval($journalTransLine->sale_price) <= 0) {
                                         $journalTransLine->sale_price = $refLine->sale_price;
                                         if (empty($journalTransLine->line_price) || floatval($journalTransLine->line_price) <= 0) {
                                             $unitP = floatval($refLine->sale_price) > 0 ? floatval($refLine->sale_price) : (floatval($refLine->line_price) / max(1, floatval($refLine->qty)));
@@ -171,8 +180,14 @@ class JournaltransController extends BaseController
                 ->andWhere(['status' => 1])
                 ->all();
 
+            $unitMap = \yii\helpers\ArrayHelper::map(\backend\models\Unit::find()->all(), 'id', 'name');
+            $warehouseMap = \yii\helpers\ArrayHelper::map(\common\models\Warehouse::find()->where(['status' => 1])->all(), 'id', 'name');
+            $productMap = [];
+
             $result = [];
             foreach ($products as $product) {
+                $productMap[$product->id] = $product;
+                $unitName = $unitMap[$product->unit_id] ?? '';
                 $result[] = [
                     'id' => $product->id,
                     'name' => $product->name,
@@ -180,8 +195,78 @@ class JournaltransController extends BaseController
                     'price' => $product->sale_price ?? 0,
                     'display' => $product->code . ($product->name ? ' (' . $product->name . ')' : ''),
                     'unit_id' => $product->unit_id,
-                    'unit_name' => \backend\models\Unit::findName($product->unit_id),
+                    'unit_name' => $unitName,
+                    'is_lot_item' => false,
+                    'lot_no' => '',
+                    'lot_description' => '',
+                    'warehouse_id' => '',
+                    'warehouse_name' => '',
+                    'lot_qty' => 0,
                 ];
+            }
+
+            // เพิ่มรายการเฉพาะ Lot ที่มีคงเหลือ (> 0) และมีรายละเอียดสินค้า เพื่อให้ค้นหาจากรายละเอียด Lot ได้โดยตรง
+            if (!empty($productMap)) {
+                $stockLots = StockSum::find()
+                    ->where(['product_id' => array_keys($productMap)])
+                    ->andWhere(['>', 'qty', 0])
+                    ->andWhere(['not', ['lot_no' => null]])
+                    ->andWhere(['!=', 'lot_no', ''])
+                    ->orderBy(['created_at' => SORT_ASC, 'id' => SORT_ASC])
+                    ->all();
+
+                // ดึง remark ของ journal_trans_line ทีเดียวเพื่อลด query
+                $lotNos = array_unique(array_map(function($s) { return $s->lot_no; }, $stockLots));
+                $lotDescMap = [];
+                if (!empty($lotNos)) {
+                    $jtlRows = (new \yii\db\Query())
+                        ->select(['product_id', 'lot_no', 'remark', 'qty'])
+                        ->from('journal_trans_line')
+                        ->where(['lot_no' => $lotNos])
+                        ->andWhere(['not', ['remark' => null]])
+                        ->andWhere(['!=', 'remark', ''])
+                        ->all();
+                    foreach ($jtlRows as $row) {
+                        $k = $row['product_id'] . '_' . $row['lot_no'];
+                        $clean = preg_replace('/^NPR Detail #\d+\s*\|\s*/i', '', trim($row['remark']));
+                        if ($clean !== '') {
+                            if (!isset($lotDescMap[$k])) {
+                                $lotDescMap[$k] = [];
+                            }
+                            if (!in_array($clean, $lotDescMap[$k])) {
+                                $lotDescMap[$k][] = $clean;
+                            }
+                        }
+                    }
+                }
+
+                foreach ($stockLots as $sl) {
+                    $k = $sl->product_id . '_' . $sl->lot_no;
+                    $descList = $lotDescMap[$k] ?? [];
+                    if (empty($descList)) {
+                        continue;
+                    }
+                    $lotDesc = implode(' | ', $descList);
+                    $prod = $productMap[$sl->product_id];
+                    $whName = $warehouseMap[$sl->warehouse_id] ?? '';
+                    $unitName = $unitMap[$prod->unit_id] ?? '';
+
+                    $result[] = [
+                        'id' => $prod->id,
+                        'name' => $prod->name,
+                        'code' => $prod->code ?? '',
+                        'price' => $prod->sale_price ?? 0,
+                        'display' => $prod->code . ($prod->name ? ' (' . $prod->name . ')' : ''),
+                        'unit_id' => $prod->unit_id,
+                        'unit_name' => $unitName,
+                        'is_lot_item' => true,
+                        'lot_no' => $sl->lot_no,
+                        'lot_description' => $lotDesc,
+                        'warehouse_id' => $sl->warehouse_id,
+                        'warehouse_name' => $whName,
+                        'lot_qty' => (float)$sl->qty,
+                    ];
+                }
             }
 
             return $result;
@@ -237,6 +322,72 @@ class JournaltransController extends BaseController
     }
 
     /**
+     * ดึงรายการ Lot คงเหลือพร้อมรายละเอียดสินค้าและราคาต่อหน่วย (THB) ตาม product_id และ warehouse_id
+     */
+    public function actionGetProductLots()
+    {
+        \Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
+
+        $productId = \Yii::$app->request->get('product_id');
+        $warehouseId = \Yii::$app->request->get('warehouse_id');
+
+        if (!$productId) {
+            return [];
+        }
+
+        $product = \backend\models\Product::findOne($productId);
+        $unitName = $product ? \backend\models\Unit::findName($product->unit_id) : '';
+        $warehouseMap = \yii\helpers\ArrayHelper::map(\common\models\Warehouse::find()->where(['status' => 1])->all(), 'id', 'name');
+
+        $query = StockSum::find()
+            ->where(['product_id' => $productId])
+            ->andWhere(['>', 'qty', 0])
+            ->orderBy(['created_at' => SORT_ASC, 'id' => SORT_ASC]);
+
+        if (!empty($warehouseId)) {
+            $query->andWhere(['warehouse_id' => $warehouseId]);
+        }
+
+        $lots = $query->all();
+        $result = [];
+        foreach ($lots as $lot) {
+            $desc = $lot->getLotDescription('text');
+            $priceInfo = StockSum::getUnitPriceInfoFor($productId, $lot->lot_no, $product);
+            $unitPrice = (float)$priceInfo['unit_price'];
+            $lotCode = !empty($lot->lot_no) ? $lot->lot_no : '';
+            $whName = $warehouseMap[$lot->warehouse_id] ?? '';
+
+            $labelParts = [];
+            if ($lotCode !== '') {
+                $labelParts[] = '[' . $lotCode . ']';
+            } else {
+                $labelParts[] = '[ไม่ระบุ Lot]';
+            }
+            if (!empty($desc)) {
+                $shortDesc = mb_strlen($desc) > 85 ? (mb_substr($desc, 0, 85) . '...') : $desc;
+                $labelParts[] = $shortDesc;
+            }
+            $labelParts[] = '(คงเหลือ: ' . number_format((float)$lot->qty, 2) . ($unitName ? ' ' . $unitName : '') . ')';
+            if ($unitPrice > 0) {
+                $labelParts[] = '[' . number_format($unitPrice, 2) . ' บ.]';
+            }
+
+            $result[] = [
+                'lot_no' => $lotCode,
+                'warehouse_id' => (int)$lot->warehouse_id,
+                'warehouse_name' => $whName,
+                'qty' => (float)$lot->qty,
+                'unit_name' => $unitName,
+                'unit_price' => round($unitPrice, 2),
+                'description' => $desc,
+                'label' => implode(' ', $labelParts),
+            ];
+        }
+
+        return $result;
+    }
+
+    /**
      * Get transaction lines for return transactions (AJAX)
      * @return array
      */
@@ -278,6 +429,8 @@ class JournaltransController extends BaseController
                 'unit_name' => $line->product->unit->name ?? '',
                 'sale_price' => $line->sale_price,
                 'line_price' => $line->line_price,
+                'lot_no' => $line->lot_no,
+                'remark' => $line->remark,
             ];
         }
 
@@ -357,14 +510,23 @@ class JournaltransController extends BaseController
                             $journalTransLine->journal_trans_id = $model->id;
                             $journalTransLine->status = 0;
 
-                            // หากเป็นรายการคืน และยังไม่มีราคา ให้ดึงราคาจากรายการเบิกต้นฉบับ
+                            // หากเป็นรายการคืน และยังไม่มีราคาหรือ lot_no ให้ดึงจากรายการเบิกต้นฉบับ
                             if (!empty($model->return_for_trans_id)) {
-                                if (empty($journalTransLine->sale_price) || floatval($journalTransLine->sale_price) <= 0) {
-                                    $refLine = JournalTransLine::find()
-                                        ->where(['journal_trans_id' => $model->return_for_trans_id, 'product_id' => $journalTransLine->product_id])
-                                        ->andWhere(['!=', 'status', JournalTransLine::STATUS_CANCELLED])
-                                        ->one();
-                                    if ($refLine) {
+                                $refQuery = JournalTransLine::find()
+                                    ->where(['journal_trans_id' => $model->return_for_trans_id, 'product_id' => $journalTransLine->product_id])
+                                    ->andWhere(['!=', 'status', JournalTransLine::STATUS_CANCELLED]);
+                                if (!empty($journalTransLine->lot_no)) {
+                                    $refQuery->andWhere(['lot_no' => $journalTransLine->lot_no]);
+                                }
+                                $refLine = $refQuery->one();
+                                if ($refLine) {
+                                    if (empty($journalTransLine->lot_no) && !empty($refLine->lot_no)) {
+                                        $journalTransLine->lot_no = $refLine->lot_no;
+                                    }
+                                    if (empty($journalTransLine->remark) && !empty($refLine->remark)) {
+                                        $journalTransLine->remark = $refLine->remark;
+                                    }
+                                    if (empty($journalTransLine->sale_price) || floatval($journalTransLine->sale_price) <= 0) {
                                         $journalTransLine->sale_price = $refLine->sale_price;
                                         if (empty($journalTransLine->line_price) || floatval($journalTransLine->line_price) <= 0) {
                                             $unitP = floatval($refLine->sale_price) > 0 ? floatval($refLine->sale_price) : (floatval($refLine->line_price) / max(1, floatval($refLine->qty)));
@@ -446,14 +608,23 @@ class JournaltransController extends BaseController
                             $journalTransLine->journal_trans_id = $model->id;
                             $journalTransLine->status = 0;
 
-                            // หากเป็นรายการคืน และยังไม่มีราคา ให้ดึงราคาจากรายการเบิกต้นฉบับ
+                            // หากเป็นรายการคืน และยังไม่มีราคาหรือ lot_no ให้ดึงจากรายการเบิกต้นฉบับ
                             if (!empty($model->return_for_trans_id)) {
-                                if (empty($journalTransLine->sale_price) || floatval($journalTransLine->sale_price) <= 0) {
-                                    $refLine = JournalTransLine::find()
-                                        ->where(['journal_trans_id' => $model->return_for_trans_id, 'product_id' => $journalTransLine->product_id])
-                                        ->andWhere(['!=', 'status', JournalTransLine::STATUS_CANCELLED])
-                                        ->one();
-                                    if ($refLine) {
+                                $refQuery = JournalTransLine::find()
+                                    ->where(['journal_trans_id' => $model->return_for_trans_id, 'product_id' => $journalTransLine->product_id])
+                                    ->andWhere(['!=', 'status', JournalTransLine::STATUS_CANCELLED]);
+                                if (!empty($journalTransLine->lot_no)) {
+                                    $refQuery->andWhere(['lot_no' => $journalTransLine->lot_no]);
+                                }
+                                $refLine = $refQuery->one();
+                                if ($refLine) {
+                                    if (empty($journalTransLine->lot_no) && !empty($refLine->lot_no)) {
+                                        $journalTransLine->lot_no = $refLine->lot_no;
+                                    }
+                                    if (empty($journalTransLine->remark) && !empty($refLine->remark)) {
+                                        $journalTransLine->remark = $refLine->remark;
+                                    }
+                                    if (empty($journalTransLine->sale_price) || floatval($journalTransLine->sale_price) <= 0) {
                                         $journalTransLine->sale_price = $refLine->sale_price;
                                         if (empty($journalTransLine->line_price) || floatval($journalTransLine->line_price) <= 0) {
                                             $unitP = floatval($refLine->sale_price) > 0 ? floatval($refLine->sale_price) : (floatval($refLine->line_price) / max(1, floatval($refLine->qty)));
