@@ -406,9 +406,16 @@ class RecallController extends BaseController
                 $model = PreAdvance::findOne($id);
                 if ($model && $model->is_recall == 1) {
                     $oldApproveBy = $model->approved_by;
+                    $recallReason = $model->recall_reason;
                     $model->approved_by = null;
                     $model->approved_at = null;
+                    $model->checked_by = null;
+                    $model->checked_at = null;
                     $model->is_recall = 0;
+                    $model->status = PreAdvance::STATUS_RETURNED;
+                    $model->reject_reason = !empty($recallReason) ? ('อนุมัติ Recall: ' . $recallReason) : 'อนุมัติ Recall ดึงกลับมาแก้ไข';
+                    $model->rejected_by = Yii::$app->user->id;
+                    $model->rejected_at = date('Y-m-d H:i:s');
                     if ($model->save(false)) {
                         \backend\models\ActionLogModel::logModelAction('APPROVE_RECALL', $model, ['previous_approved_by' => $oldApproveBy, 'approved_recall_by' => Yii::$app->user->id], \backend\models\ActionLogModel::STATUS_SUCCESS, 'อนุมัติการ Recall เอกสาร Pre-Advance ' . $model->pre_advance_no);
                         Yii::$app->session->setFlash('success', 'อนุมัติ Recall Pre-Advance ' . $model->pre_advance_no . ' เรียบร้อยแล้ว');

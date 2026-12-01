@@ -336,7 +336,11 @@ $this->params['breadcrumbs'][] = $this->title;
                 'contentOptions' => ['style' => 'text-align: center;'],
                 'value' => function ($model) {
                     $seqData = $model->getDocumentSequenceData();
-                    return '<div class="mb-1"><span class="badge bg-info">' . $seqData['latest'] . '</span></div>' .
+                    $badgeClass = 'bg-info';
+                    if (!empty($seqData['latest_status']) && $seqData['latest_status'] == 2) {
+                        $badgeClass = ($model->approve_status == \backend\models\Purch::APPROVE_STATUS_REJECTED) ? 'bg-danger' : 'bg-warning text-dark';
+                    }
+                    return '<div class="mb-1"><span class="badge ' . $badgeClass . '">' . $seqData['latest'] . '</span></div>' .
                            '<button type="button" class="btn btn-xs btn-outline-secondary" onclick="showSeqModal(this)" data-html="' . htmlspecialchars($seqData['html'], ENT_QUOTES, 'UTF-8') . '"><i class="fas fa-list"></i> ลำดับ</button>';
                 },
             ],

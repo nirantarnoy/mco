@@ -14,7 +14,18 @@ $this->params['breadcrumbs'][] = $this->title;
     try {
         \backend\models\PreAdvance::ensureRejectColumns();
         $returnedPaQuery = \backend\models\PreAdvance::find()
-            ->where(['status' => \backend\models\PreAdvance::STATUS_RETURNED]);
+            ->where([
+                'or',
+                ['status' => \backend\models\PreAdvance::STATUS_RETURNED],
+                [
+                    'and',
+                    ['approved_by' => null],
+                    ['checked_by' => null],
+                    ['!=', 'status', \backend\models\PreAdvance::STATUS_REJECTED],
+                    ['!=', 'status', \backend\models\PreAdvance::STATUS_CANCELLED],
+                    ['or', ['not', ['rejected_at' => null]], ['and', ['not', ['reject_reason' => null]], ['!=', 'reject_reason', '']]],
+                ],
+            ]);
         if (!$isAdmin) {
             $returnedPaQuery->andWhere(['created_by' => $currentUserId]);
         }
@@ -126,7 +137,11 @@ $this->params['breadcrumbs'][] = $this->title;
                 'contentOptions' => ['style' => 'text-align: center;'],
                 'value' => function ($model) {
                     $seqData = $model->getDocumentSequenceData();
-                    return '<div class="mb-1"><span class="badge badge-info">' . $seqData['latest'] . '</span></div>' .
+                    $badgeClass = 'badge-info';
+                    if (!empty($seqData['latest_status']) && $seqData['latest_status'] == 2) {
+                        $badgeClass = ($model->status == \backend\models\PreAdvance::STATUS_REJECTED) ? 'badge-danger bg-danger' : 'badge-warning bg-warning text-dark';
+                    }
+                    return '<div class="mb-1"><span class="badge ' . $badgeClass . '">' . $seqData['latest'] . '</span></div>' .
                            '<button type="button" class="btn btn-xs btn-outline-secondary" onclick="showSeqModal(this)" data-html="' . htmlspecialchars($seqData['html'], ENT_QUOTES, 'UTF-8') . '"><i class="fas fa-list"></i> ลำดับ</button>';
                 },
             ],
@@ -137,13 +152,18 @@ $this->params['breadcrumbs'][] = $this->title;
                     if ($model->is_recall == 1) {
                         return '<span class="badge badge-warning bg-warning text-dark"><i class="fas fa-undo-alt"></i> ขอ Recall</span>';
                     } elseif ($model->status == \backend\models\PreAdvance::STATUS_REJECTED) {
-                        return '<span class="badge badge-danger bg-danger"><i class="fas fa-ban"></i> ไม่อนุมัติ</span>';
+                        $reason = !empty($model->reject_reason) ? ' title="' . Html::encode($model->reject_reason) . '"' : '';
+                        return '<span class="badge badge-danger bg-danger"' . $reason . '><i class="fas fa-ban"></i> ไม่อนุมัติ (Reject)</span>';
                     } elseif ($model->status == \backend\models\PreAdvance::STATUS_RETURNED) {
-                        return '<span class="badge badge-warning bg-warning text-dark"><i class="fas fa-undo"></i> ส่งกลับแก้ไข</span>';
+                        $reason = !empty($model->reject_reason) ? ' title="' . Html::encode($model->reject_reason) . '"' : '';
+                        return '<span class="badge badge-warning bg-warning text-dark"' . $reason . '><i class="fas fa-undo"></i> ส่งกลับแก้ไข (Reject)</span>';
                     } elseif (!empty($model->approved_by)) {
                         return '<span class="badge badge-success">อนุมัติแล้ว</span>';
                     } elseif (!empty($model->checked_by)) {
                         return '<span class="badge badge-info">ตรวจสอบแล้ว</span>';
+                    } elseif (!empty($model->rejected_at) || !empty($model->reject_reason)) {
+                        $reason = !empty($model->reject_reason) ? ' title="' . Html::encode($model->reject_reason) . '"' : '';
+                        return '<span class="badge badge-danger bg-danger"' . $reason . '><i class="fas fa-undo"></i> ถูกตีกลับ (Reject)</span>';
                     } else {
                         return '<span class="badge badge-warning">รอตรวจสอบ</span>';
                     }

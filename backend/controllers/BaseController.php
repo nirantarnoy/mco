@@ -65,6 +65,23 @@ class BaseController extends Controller
             if ($controllerName == 'driverwagereport') {
                 return parent::beforeAction($action);
             }
+
+            // อนุโลมสิทธิ์ Reject / Return / Approve / Unapprove สำหรับผู้มีสิทธิ์อนุมัติของโมดูลนั้นๆ
+            if ($controllerName == 'preadvance' && in_array($actionName, ['approve', 'unapprove', 'reject', 'return', 'approverecall', 'rejectrecall'])) {
+                if (\backend\controllers\PreAdvanceController::canApprovePreAdvance(Yii::$app->user->id)) {
+                    return parent::beforeAction($action);
+                }
+            }
+            if ($controllerName == 'purch' && in_array($actionName, ['return', 'reject'])) {
+                if (Yii::$app->user->can('purch/approve') || Yii::$app->user->can('purch/reject') || \backend\models\User::isUserAdmin()) {
+                    return parent::beforeAction($action);
+                }
+            }
+            if ($controllerName == 'purchasemaster' && in_array($actionName, ['return', 'reject'])) {
+                if (Yii::$app->user->can('purchasemaster/approve') || Yii::$app->user->can('purchasemaster/reject') || \backend\models\User::isUserAdmin()) {
+                    return parent::beforeAction($action);
+                }
+            }
             
             throw new ForbiddenHttpException('คุณไม่ได้รับอนุญาตให้ใช้ส่วนนี้ (' . $permissionName . ')');
         }

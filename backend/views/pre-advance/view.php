@@ -33,12 +33,16 @@ $this->params['breadcrumbs'][] = $this->title;
                         'method' => 'post',
                     ],
                 ]) ?>
-                <button type="button" class="btn btn-warning" data-toggle="modal" data-target="#return-modal" data-bs-toggle="modal" data-bs-target="#return-modal">
-                    <i class="fas fa-undo"></i> ส่งกลับแก้ไข
-                </button>
-                <button type="button" class="btn btn-danger" data-toggle="modal" data-target="#reject-modal" data-bs-toggle="modal" data-bs-target="#reject-modal">
-                    <i class="fas fa-ban"></i> ไม่อนุมัติ
-                </button>
+                <?php if ($model->status != \backend\models\PreAdvance::STATUS_RETURNED): ?>
+                    <button type="button" class="btn btn-warning" data-toggle="modal" data-target="#return-modal" data-bs-toggle="modal" data-bs-target="#return-modal">
+                        <i class="fas fa-undo"></i> ส่งกลับแก้ไข
+                    </button>
+                <?php endif; ?>
+                <?php if ($model->status != \backend\models\PreAdvance::STATUS_REJECTED): ?>
+                    <button type="button" class="btn btn-danger" data-toggle="modal" data-target="#reject-modal" data-bs-toggle="modal" data-bs-target="#reject-modal">
+                        <i class="fas fa-ban"></i> ไม่อนุมัติ
+                    </button>
+                <?php endif; ?>
             <?php else: ?>
                 <?= Html::a('ยกเลิกอนุมัติ', ['unapprove', 'id' => $model->id], [
                     'class' => 'btn btn-secondary',
@@ -47,6 +51,12 @@ $this->params['breadcrumbs'][] = $this->title;
                         'method' => 'post',
                     ],
                 ]) ?>
+                <button type="button" class="btn btn-warning" data-toggle="modal" data-target="#return-modal" data-bs-toggle="modal" data-bs-target="#return-modal">
+                    <i class="fas fa-undo"></i> ส่งกลับแก้ไข
+                </button>
+                <button type="button" class="btn btn-danger" data-toggle="modal" data-target="#reject-modal" data-bs-toggle="modal" data-bs-target="#reject-modal">
+                    <i class="fas fa-ban"></i> ไม่อนุมัติ
+                </button>
             <?php endif; ?>
         <?php endif; ?>
 
@@ -92,9 +102,9 @@ $this->params['breadcrumbs'][] = $this->title;
         </div>
     <?php endif; ?>
 
-    <?php if ($model->status == \backend\models\PreAdvance::STATUS_RETURNED): ?>
+    <?php if ($model->status == \backend\models\PreAdvance::STATUS_RETURNED || (empty($model->approved_by) && empty($model->checked_by) && $model->status != \backend\models\PreAdvance::STATUS_REJECTED && (!empty($model->rejected_at) || !empty($model->reject_reason)))): ?>
         <div class="alert alert-warning border border-warning shadow-sm">
-            <h5><i class="fas fa-undo"></i> รายการนี้ถูกส่งกลับเพื่อแก้ไข</h5>
+            <h5><i class="fas fa-undo"></i> รายการนี้ถูกส่งกลับเพื่อแก้ไข (Reject)</h5>
             <?php if (!empty($model->rejected_by)): ?>
                 <p class="mb-1"><strong>ผู้ดำเนินการ:</strong> <?= \backend\models\User::findEmployeeNameByUserId($model->rejected_by) ?> (วันที่: <?= $model->rejected_at ? date('d/m/Y H:i:s', strtotime($model->rejected_at)) : '-' ?>)</p>
             <?php endif; ?>
@@ -104,7 +114,7 @@ $this->params['breadcrumbs'][] = $this->title;
         </div>
     <?php elseif ($model->status == \backend\models\PreAdvance::STATUS_REJECTED): ?>
         <div class="alert alert-danger border border-danger shadow-sm">
-            <h5><i class="fas fa-ban"></i> รายการนี้ถูกไม่อนุมัติ (ยกเลิก)</h5>
+            <h5><i class="fas fa-ban"></i> รายการนี้ถูกไม่อนุมัติ (Reject / ยกเลิก)</h5>
             <?php if (!empty($model->rejected_by)): ?>
                 <p class="mb-1"><strong>ผู้ดำเนินการ:</strong> <?= \backend\models\User::findEmployeeNameByUserId($model->rejected_by) ?> (วันที่: <?= $model->rejected_at ? date('d/m/Y H:i:s', strtotime($model->rejected_at)) : '-' ?>)</p>
             <?php endif; ?>
@@ -119,6 +129,27 @@ $this->params['breadcrumbs'][] = $this->title;
         'attributes' => [
             'id',
             'pre_advance_no',
+            [
+                'label' => 'สถานะเอกสาร',
+                'format' => 'raw',
+                'value' => function($model) {
+                    if ($model->is_recall == 1) {
+                        return '<span class="badge badge-warning bg-warning text-dark"><i class="fas fa-undo-alt"></i> ขอ Recall</span>';
+                    } elseif ($model->status == \backend\models\PreAdvance::STATUS_REJECTED) {
+                        return '<span class="badge badge-danger bg-danger"><i class="fas fa-ban"></i> ไม่อนุมัติ (Reject)</span>';
+                    } elseif ($model->status == \backend\models\PreAdvance::STATUS_RETURNED) {
+                        return '<span class="badge badge-warning bg-warning text-dark"><i class="fas fa-undo"></i> ส่งกลับแก้ไข (Reject)</span>';
+                    } elseif (!empty($model->approved_by)) {
+                        return '<span class="badge badge-success">อนุมัติแล้ว</span>';
+                    } elseif (!empty($model->checked_by)) {
+                        return '<span class="badge badge-info">ตรวจสอบแล้ว</span>';
+                    } elseif (!empty($model->rejected_at) || !empty($model->reject_reason)) {
+                        return '<span class="badge badge-danger bg-danger"><i class="fas fa-undo"></i> ถูกตีกลับ (Reject)</span>';
+                    } else {
+                        return '<span class="badge badge-warning">รอตรวจสอบ</span>';
+                    }
+                }
+            ],
             'trans_date',
             [
                 'attribute' => 'vendor_id',

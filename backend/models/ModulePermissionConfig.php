@@ -203,6 +203,7 @@ class ModulePermissionConfig
                 'routes_manage' => [
                     'purch/approve',
                     'purch/reject',
+                    'purch/return',
                 ],
             ],
             'appr_purch_none_pr' => [
@@ -212,6 +213,8 @@ class ModulePermissionConfig
                 'routes_view' => [],
                 'routes_manage' => [
                     'purchasemaster/approve',
+                    'purchasemaster/reject',
+                    'purchasemaster/return',
                 ],
             ],
             'appr_petty_cash' => [
@@ -234,9 +237,11 @@ class ModulePermissionConfig
                     'preadvance/approve',
                     'preadvance/unapprove',
                     'preadvance/reject',
+                    'preadvance/return',
                     'pre-advance/approve',
                     'pre-advance/unapprove',
                     'pre-advance/reject',
+                    'pre-advance/return',
                     'pre_advance_approver',
                 ],
             ],

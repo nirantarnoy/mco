@@ -162,6 +162,9 @@ class PreAdvanceController extends BaseController
             try {
                 if ($model->status == PreAdvance::STATUS_RETURNED || $model->status == PreAdvance::STATUS_REJECTED) {
                     $model->status = PreAdvance::STATUS_ACTIVE;
+                    $model->reject_reason = null;
+                    $model->rejected_by = null;
+                    $model->rejected_at = null;
                 }
                 if ($model->save()) {
                     $this->savePreAdvanceLines($model);
@@ -266,6 +269,11 @@ class PreAdvanceController extends BaseController
         $now = date('Y-m-d H:i:s');
 
         // บันทึกทั้งตรวจสอบและอนุมัติพร้อมกันในคลิกเดียว
+        $model->status = PreAdvance::STATUS_ACTIVE;
+        $model->is_recall = 0;
+        $model->reject_reason = null;
+        $model->rejected_by = null;
+        $model->rejected_at = null;
         if (empty($model->checked_by)) {
             $model->checked_by = $userId;
             $model->checked_at = $now;
@@ -309,6 +317,7 @@ class PreAdvanceController extends BaseController
         }
 
         $model->status = PreAdvance::STATUS_REJECTED;
+        $model->is_recall = 0;
         $model->reject_reason = $rejectReason;
         $model->rejected_by = $userId;
         $model->rejected_at = date('Y-m-d H:i:s');
@@ -355,6 +364,7 @@ class PreAdvanceController extends BaseController
         }
 
         $model->status = PreAdvance::STATUS_RETURNED;
+        $model->is_recall = 0;
         $model->reject_reason = $rejectReason;
         $model->rejected_by = $userId;
         $model->rejected_at = date('Y-m-d H:i:s');
@@ -392,11 +402,24 @@ class PreAdvanceController extends BaseController
             throw new \yii\web\ForbiddenHttpException('คุณไม่มีสิทธิ์ในการยกเลิกอนุมัติเอกสาร Payment Advance (อิงตาม Permission Matrix)');
         }
 
+        $oldApproveBy = $model->approved_by;
+        $oldApproveAt = $model->approved_at;
         $model->approved_by = null;
         $model->approved_at = null;
         $model->checked_by = null;
         $model->checked_at = null;
+        $model->is_recall = 0;
         if ($model->save(false)) {
+            \backend\models\ActionLogModel::logModelAction(
+                'UNAPPROVE',
+                $model,
+                [
+                    'previous_approved_by' => $oldApproveBy,
+                    'previous_approved_at' => $oldApproveAt,
+                ],
+                \backend\models\ActionLogModel::STATUS_SUCCESS,
+                'ยกเลิกการตรวจสอบและอนุมัติ Payment Advance'
+            );
             Yii::$app->session->setFlash('success', 'ยกเลิกการตรวจสอบและอนุมัติแล้ว');
         }
         return $this->redirect(['view', 'id' => $model->id]);
@@ -471,7 +494,13 @@ class PreAdvanceController extends BaseController
 
         $model->approved_by = null;
         $model->approved_at = null;
+        $model->checked_by = null;
+        $model->checked_at = null;
         $model->is_recall = 0; // ปลดล็อคกลับมาให้สามารถแก้ไข/อัปเดตได้
+        $model->status = PreAdvance::STATUS_RETURNED;
+        $model->reject_reason = !empty($recallReason) ? ('อนุมัติ Recall: ' . $recallReason) : 'อนุมัติ Recall ดึงกลับมาแก้ไข';
+        $model->rejected_by = Yii::$app->user->id;
+        $model->rejected_at = date('Y-m-d H:i:s');
 
         if ($model->save(false)) {
             \backend\models\ActionLogModel::logModelAction(

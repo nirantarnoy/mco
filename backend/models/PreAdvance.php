@@ -191,6 +191,8 @@ class PreAdvance extends ActiveRecord
             $steps[] = ['name' => 'ไม่อนุมัติ', 'status' => 2, 'date' => $this->rejected_at ? date('d/m/Y H:i', strtotime($this->rejected_at)) : ''];
         } else if ($this->status == self::STATUS_RETURNED) {
             $steps[] = ['name' => 'ส่งกลับแก้ไข', 'status' => 2, 'date' => $this->rejected_at ? date('d/m/Y H:i', strtotime($this->rejected_at)) : ''];
+        } else if (empty($this->approved_by) && empty($this->checked_by) && (!empty($this->rejected_at) || !empty($this->reject_reason))) {
+            $steps[] = ['name' => 'ถูกตีกลับ (Reject)', 'status' => 2, 'date' => $this->rejected_at ? date('d/m/Y H:i', strtotime($this->rejected_at)) : ''];
         } else {
             if ($this->checked_at) {
                 $steps[] = ['name' => 'ตรวจสอบแล้ว', 'status' => 1, 'date' => date('d/m/Y H:i', strtotime($this->checked_at))];
@@ -232,16 +234,21 @@ class PreAdvance extends ActiveRecord
 
         $html = '<ul class="list-unstyled mb-0 text-start px-2 py-1">';
         $latest = 'สร้างใบเบิก';
+        $latestStatus = 1;
         foreach ($steps as $s) {
             $icon = $s['status'] == 1 ? '<i class="fas fa-check-circle text-success me-2"></i>' : ($s['status'] == 2 ? '<i class="fas fa-times-circle text-danger me-2"></i>' : '<i class="far fa-circle text-muted me-2"></i>');
             $textClass = $s['status'] == 1 ? 'text-success fw-bold' : ($s['status'] == 2 ? 'text-danger fw-bold' : 'text-muted');
             $html .= '<li class="mb-2 ' . $textClass . '">' . $icon . $s['name'] . ($s['date'] ? ' <small class="text-secondary ms-1">('.$s['date'].')</small>' : '') . '</li>';
-            if ($s['status'] == 1) $latest = $s['name'];
+            if ($s['status'] == 1 || $s['status'] == 2) {
+                $latest = $s['name'];
+                $latestStatus = $s['status'];
+            }
         }
         $html .= '</ul>';
 
         return [
             'latest' => $latest,
+            'latest_status' => $latestStatus,
             'html' => $html
         ];
     }

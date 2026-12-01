@@ -59,7 +59,18 @@ $this->registerJsFile('https://code.highcharts.com/modules/exporting.js', ['depe
     try {
         \backend\models\PreAdvance::ensureRejectColumns();
         $dashPaQuery = \backend\models\PreAdvance::find()
-            ->where(['status' => \backend\models\PreAdvance::STATUS_RETURNED]);
+            ->where([
+                'or',
+                ['status' => \backend\models\PreAdvance::STATUS_RETURNED],
+                [
+                    'and',
+                    ['approved_by' => null],
+                    ['checked_by' => null],
+                    ['!=', 'status', \backend\models\PreAdvance::STATUS_REJECTED],
+                    ['!=', 'status', \backend\models\PreAdvance::STATUS_CANCELLED],
+                    ['or', ['not', ['rejected_at' => null]], ['and', ['not', ['reject_reason' => null]], ['!=', 'reject_reason', '']]],
+                ],
+            ]);
         if (!$isAdmin) {
             $dashPaQuery->andWhere(['created_by' => $currentUserId]);
         }
