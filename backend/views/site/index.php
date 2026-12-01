@@ -28,34 +28,37 @@ $this->registerJsFile('https://code.highcharts.com/modules/exporting.js', ['depe
     $dashPos = [];
     $dashPms = [];
     $dashPas = [];
+    $twoDaysAgo = date('Y-m-d H:i:s', strtotime('-2 days'));
 
-    // 1. PO returned
+    // 1. PO returned (ล่าสุด 2 วัน)
     try {
         \backend\models\Purch::ensureRejectColumns();
         $dashPoQuery = \backend\models\Purch::find()
-            ->where(['approve_status' => \backend\models\Purch::APPROVE_STATUS_RETURNED]);
+            ->where(['approve_status' => \backend\models\Purch::APPROVE_STATUS_RETURNED])
+            ->andWhere(['>=', 'rejected_at', $twoDaysAgo]);
         if (!$isAdmin) {
             $dashPoQuery->andWhere(['created_by' => $currentUserId]);
         }
-        $dashPos = $dashPoQuery->orderBy(['id' => SORT_DESC])->all();
+        $dashPos = $dashPoQuery->orderBy(['rejected_at' => SORT_DESC, 'id' => SORT_DESC])->all();
     } catch (\Exception $e) {
         \Yii::error('Dashboard PO returned query error: ' . $e->getMessage());
     }
 
-    // 2. NPR returned
+    // 2. NPR returned (ล่าสุด 2 วัน)
     try {
         \backend\models\PurchaseMaster::ensureRejectColumns();
         $dashPmQuery = \backend\models\PurchaseMaster::find()
-            ->where(['approve_status' => \backend\models\PurchaseMaster::APPROVE_STATUS_RETURNED]);
+            ->where(['approve_status' => \backend\models\PurchaseMaster::APPROVE_STATUS_RETURNED])
+            ->andWhere(['>=', 'rejected_at', $twoDaysAgo]);
         if (!$isAdmin) {
             $dashPmQuery->andWhere(['created_by' => $currentUserId]);
         }
-        $dashPms = $dashPmQuery->orderBy(['id' => SORT_DESC])->all();
+        $dashPms = $dashPmQuery->orderBy(['rejected_at' => SORT_DESC, 'id' => SORT_DESC])->all();
     } catch (\Exception $e) {
         \Yii::error('Dashboard NPR returned query error: ' . $e->getMessage());
     }
 
-    // 3. PA returned
+    // 3. PA returned (ล่าสุด 2 วัน)
     try {
         \backend\models\PreAdvance::ensureRejectColumns();
         $dashPaQuery = \backend\models\PreAdvance::find()
@@ -70,11 +73,12 @@ $this->registerJsFile('https://code.highcharts.com/modules/exporting.js', ['depe
                     ['!=', 'status', \backend\models\PreAdvance::STATUS_CANCELLED],
                     ['or', ['not', ['rejected_at' => null]], ['and', ['not', ['reject_reason' => null]], ['!=', 'reject_reason', '']]],
                 ],
-            ]);
+            ])
+            ->andWhere(['>=', 'rejected_at', $twoDaysAgo]);
         if (!$isAdmin) {
             $dashPaQuery->andWhere(['created_by' => $currentUserId]);
         }
-        $dashPas = $dashPaQuery->orderBy(['id' => SORT_DESC])->all();
+        $dashPas = $dashPaQuery->orderBy(['rejected_at' => SORT_DESC, 'id' => SORT_DESC])->all();
     } catch (\Exception $e) {
         \Yii::error('Dashboard PA returned query error: ' . $e->getMessage());
     }
@@ -92,6 +96,7 @@ $this->registerJsFile('https://code.highcharts.com/modules/exporting.js', ['depe
                 <h5 class="alert-heading mb-0 font-weight-bold fw-bold text-dark">
                     <?= $isAdmin ? 'มีรายการเอกสารที่ถูกส่งกลับแก้ไข' : 'คุณมีรายการเอกสารที่ถูกส่งกลับแก้ไข' ?> 
                     <span class="badge badge-danger bg-danger text-white"><?= $totalReturned ?> รายการ</span>
+                    <small class="text-muted font-weight-normal" style="font-size: 0.85rem;">(ล่าสุด 2 วัน)</small>
                 </h5>
             </div>
             <small class="text-muted"><i class="fas fa-info-circle"></i> กรุณาตรวจสอบรายละเอียดที่ต้องปรับปรุงและกดปุ่มแก้ไขเพื่อส่งอนุมัติใหม่</small>
