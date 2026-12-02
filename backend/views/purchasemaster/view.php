@@ -20,13 +20,11 @@ $this->params['breadcrumbs'][] = $this->title;
                 <?php if ($model->status != \backend\models\PurchaseMaster::STATUS_CANCELLED): ?>
                     <?php if ($model->approve_status == \backend\models\PurchaseMaster::APPROVE_STATUS_PENDING || $model->approve_status == \backend\models\PurchaseMaster::APPROVE_STATUS_RETURNED): ?>
                         <?php if (\Yii::$app->user->can('purchasemaster/approve') || \backend\models\User::isUserAdmin()): ?>
-                            <?= Html::a('<i class="fas fa-check"></i> อนุมัติ', ['approve', 'id' => $model->id], [
-                                'class' => 'btn btn-success btn-sm',
-                                'data' => [
-                                    'confirm' => 'คุณแน่ใจหรือไม่ที่จะอนุมัติใบซื้อนี้?',
-                                    'method' => 'post',
-                                ],
-                            ]) ?>
+                            <?= Html::beginForm(['approve', 'id' => $model->id], 'post', ['style' => 'display:inline;', 'onsubmit' => "return confirm('คุณแน่ใจหรือไม่ที่จะอนุมัติใบซื้อนี้?');"]) ?>
+                                <button type="submit" class="btn btn-success btn-sm">
+                                    <i class="fas fa-check"></i> อนุมัติ
+                                </button>
+                            <?= Html::endForm() ?>
                         <?php endif; ?>
                         <?php if (\Yii::$app->user->can('purchasemaster/reject') || \Yii::$app->user->can('purchasemaster/approve') || \backend\models\User::isUserAdmin()): ?>
                             <button type="button" class="btn btn-warning btn-sm" data-toggle="modal" data-target="#return-modal" data-bs-toggle="modal" data-bs-target="#return-modal">
@@ -46,13 +44,11 @@ $this->params['breadcrumbs'][] = $this->title;
                     <?php endif; ?>
                     <?php if ($model->is_recall == 1): ?>
                         <?php if (\Yii::$app->user->can('purchasemaster/approve') || \backend\models\User::isUserAdmin()): ?>
-                            <?= Html::a('<i class="fas fa-check"></i> อนุมัติ Recall', ['approve-recall', 'id' => $model->id], [
-                                'class' => 'btn btn-success btn-sm',
-                                'data' => [
-                                    'confirm' => 'ยืนยันการอนุมัติ Recall? เอกสารนี้จะถูกปลดสถานะอนุมัติและสามารถแก้ไขได้',
-                                    'method' => 'post',
-                                ],
-                            ]) ?>
+                            <?= Html::beginForm(['approve-recall', 'id' => $model->id], 'post', ['style' => 'display:inline;', 'onsubmit' => "return confirm('ยืนยันการอนุมัติ Recall? เอกสารนี้จะถูกปลดสถานะอนุมัติและสามารถแก้ไขได้');"]) ?>
+                                <button type="submit" class="btn btn-success btn-sm">
+                                    <i class="fas fa-check"></i> อนุมัติ Recall
+                                </button>
+                            <?= Html::endForm() ?>
                             <button type="button" class="btn btn-danger btn-sm" data-toggle="modal" data-target="#reject-recall-modal" data-bs-toggle="modal" data-bs-target="#reject-recall-modal">
                                 <i class="fas fa-times"></i> ปฏิเสธ Recall
                             </button>
@@ -822,16 +818,20 @@ $this->params['breadcrumbs'][] = $this->title;
 
 </div>
 
-<script>
+<?php
+$viewDiffUrl = \yii\helpers\Url::to(['view-diff']);
+$this->registerJs(<<<JS
 $(document).on('click', '.btn-view-diff', function() {
     var id = $(this).data('id');
     $('#diff-modal-content').html('<div class="text-center p-3"><i class="fas fa-spinner fa-spin"></i> กำลังโหลดข้อมูล...</div>');
     $('#diff-modal').modal('show');
     
-    $.get('<?= \yii\helpers\Url::to(['view-diff']) ?>', {id: id}, function(data) {
+    $.get('{$viewDiffUrl}', {id: id}, function(data) {
         $('#diff-modal-content').html(data);
     }).fail(function() {
         $('#diff-modal-content').html('<div class="alert alert-danger">เกิดข้อผิดพลาดในการโหลดข้อมูล</div>');
     });
 });
-</script>
+JS
+);
+?>

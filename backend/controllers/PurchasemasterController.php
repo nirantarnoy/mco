@@ -45,7 +45,7 @@ class PurchasemasterController extends BaseController
                     'class' => VerbFilter::class,
                     'actions' => [
                         'delete' => ['POST'],
-                        'approve' => ['POST'],
+                        'approve' => ['GET', 'POST'],
                         'reject' => ['POST'],
                         'return' => ['POST'],
                     ],
