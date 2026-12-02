@@ -63,16 +63,16 @@ class Product extends \common\models\Product
                 ],
                 'value' => function ($event) {
                     if ($this->is_common == 1) {
-                        return null;
+                        return 0;
                     }
                     if (is_array($this->company_list) && !empty($this->company_list)) {
                         return (int)reset($this->company_list);
                     }
                     if (isset(Yii::$app->session) && Yii::$app->session->has('company_id')) {
                         $cId = Yii::$app->session->get('company_id');
-                        return $cId == 100 ? null : (int)$cId;
+                        return $cId == 100 ? 0 : (int)$cId;
                     }
-                    return null;
+                    return 0;
                 },
             ],
          

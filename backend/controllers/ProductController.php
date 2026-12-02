@@ -1229,7 +1229,7 @@ class ProductController extends BaseController
                 WHERE 1=1";
         $params = [];
         if ($company_id !== null) {
-            $sql .= " AND p.company_id = :company_id";
+            $sql .= " AND (p.is_common = 1 OR p.company_id = :company_id OR p.id IN (SELECT product_id FROM product_company WHERE company_id = :company_id))";
             $params[':company_id'] = $company_id;
         }
         if (!empty($from_code)) {
