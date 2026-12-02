@@ -373,7 +373,19 @@ class PurchasemasterController extends BaseController
         if ($this->request->isPost) {
             $transaction = Yii::$app->db->beginTransaction();
             try {
+                $oldSupcod = $model->supcod;
                 if ($model->load($this->request->post())) {
+                    // ป้องกัน supcod หายกรณีแก้ไข/Revise เอกสารเก่าที่ผู้ขายไม่ได้อยู่ในลิสต์บริษัทปัจจุบัน
+                    if (empty($model->supcod) && !empty($model->supnam)) {
+                        if (!empty($oldSupcod)) {
+                            $model->supcod = $oldSupcod;
+                        } else {
+                            $resolvedVendor = $model->getVendor();
+                            if ($resolvedVendor) {
+                                $model->supcod = (string)$resolvedVendor->id;
+                            }
+                        }
+                    }
 
                     // บันทึก Master
                     if ($model->save()) {
@@ -565,7 +577,19 @@ class PurchasemasterController extends BaseController
         if ($this->request->isPost) {
             $transaction = Yii::$app->db->beginTransaction();
             try {
+                $oldSupcod = $model->supcod;
                 if ($model->load($this->request->post())) {
+                    // ป้องกัน supcod หายกรณีแก้ไข/Revise เอกสารเก่าที่ผู้ขายไม่ได้อยู่ในลิสต์บริษัทปัจจุบัน
+                    if (empty($model->supcod) && !empty($model->supnam)) {
+                        if (!empty($oldSupcod)) {
+                            $model->supcod = $oldSupcod;
+                        } else {
+                            $resolvedVendor = $model->getVendor();
+                            if ($resolvedVendor) {
+                                $model->supcod = (string)$resolvedVendor->id;
+                            }
+                        }
+                    }
                     $deposit_date = \Yii::$app->request->post('deposit_date');
                     $receive_date = \Yii::$app->request->post('deposit_receive_date');
                     $deposit_amount = \Yii::$app->request->post('deposit_amount');

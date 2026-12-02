@@ -231,6 +231,7 @@ $step = isset($step) ? (int)$step : 1;
                     $vat_percent = 0;
                     $wht_percent = 0;
                     $pa = null;
+                    $none_pr = null;
 
                     if ($ref->ref_type == \backend\models\PaymentVoucherRef::REF_TYPE_PO) {
                         $po = \backend\models\Purch::findOne($ref->ref_id);
@@ -277,6 +278,7 @@ $step = isset($step) ? (int)$step : 1;
                     $line_wht = 0;
                     $has_line_vat = false;
                     $has_line_wht = false;
+                    $whtAccountCodes = ['2132-01', '2132-02', '2132-03', '2132-04', '2132-05', '2132-06', '2138-00', '2138-01', '2138-02', '2138-03', '2138-04'];
 
                     if (!empty($model->paymentVoucherLines)) {
                         foreach ($model->paymentVoucherLines as $pvLine) {
@@ -290,18 +292,26 @@ $step = isset($step) ? (int)$step : 1;
                             }
 
                             if ($isMatch) {
-                                $isVat = ($pvLine->account_code === '1154-00' || 
-                                          stripos($pvLine->description, 'ภาษีซื้อ') !== false || 
-                                          stripos($pvLine->description, 'vat') !== false || 
-                                          stripos($pvLine->description, 'ภาษีมูลค่าเพิ่ม') !== false);
+                                // ตัดช่องว่างทุกชนิดรวมถึง Non-breaking space (\xC2\xA0) ที่อาจติดมาจากผังบัญชี
+                                $cleanDesc = preg_replace('/[\s\x{00A0}]+/u', '', (string)$pvLine->description);
+                                $accCode = trim((string)$pvLine->account_code);
+
+                                $isVat = ($accCode === '1154-00' ||
+                                          $accCode === '1155-00' ||
+                                          mb_stripos($cleanDesc, 'ภาษีซื้อ') !== false ||
+                                          mb_stripos($cleanDesc, 'vat') !== false ||
+                                          mb_stripos($cleanDesc, 'ภาษีมูลค่าเพิ่ม') !== false);
                                 if ($isVat && $pvLine->debit > 0) {
                                     $line_vat += (float)$pvLine->debit;
                                     $has_line_vat = true;
                                 }
 
-                                $isWht = (stripos($pvLine->description, 'ภาษีหัก ณ ที่จ่าย') !== false || 
-                                          stripos($pvLine->description, 'หัก ณ ที่จ่าย') !== false || 
-                                          stripos($pvLine->description, 'wht') !== false);
+                                $isWht = (in_array($accCode, $whtAccountCodes, true) ||
+                                          mb_stripos($cleanDesc, 'ภาษีหักณที่จ่าย') !== false ||
+                                          mb_stripos($cleanDesc, 'หักณที่จ่าย') !== false ||
+                                          mb_stripos($cleanDesc, 'ภงด.') !== false ||
+                                          mb_stripos($cleanDesc, 'ภ.ง.ด.') !== false ||
+                                          mb_stripos($cleanDesc, 'wht') !== false);
                                 if ($isWht && $pvLine->credit > 0) {
                                     $line_wht += (float)$pvLine->credit;
                                     $has_line_wht = true;
@@ -359,6 +369,13 @@ $step = isset($step) ? (int)$step : 1;
                     if ($has_line_vat || $has_line_wht) {
                         $vat = $has_line_vat ? $line_vat : 0;
                         $wth = $has_line_wht ? $line_wht : 0;
+                        $before_vat = $total - $vat + $wth;
+                        $total = $before_vat + $vat - $wth;
+                    } elseif ($none_pr && (float)$none_pr->total_amount > 0 && (float)$none_pr->vatpr0 > 0) {
+                        // ใช้ยอด VAT และ WHT จริงจากเอกสาร None PR (รองรับหัก ณ ที่จ่ายรายบรรทัด / ยกเว้น VAT)
+                        $ratio = $total / (float)$none_pr->total_amount;
+                        $vat = round((float)$none_pr->vat_amount * $ratio, 2);
+                        $wth = round((float)$none_pr->tax_amount * $ratio, 2);
                         $before_vat = $total - $vat + $wth;
                         $total = $before_vat + $vat - $wth;
                     } else {

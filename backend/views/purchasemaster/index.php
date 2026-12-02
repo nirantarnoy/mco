@@ -231,13 +231,21 @@ $this->params['breadcrumbs'][] = $this->title;
                     [
                         'attribute' => 'supcod',
                         'value' => function ($model) {
-                            return \backend\models\Vendor::findCode($model->supcod);
+                            $vendor = $model->getVendor();
+                            if ($vendor && !empty($vendor->code)) {
+                                return $vendor->code;
+                            }
+                            return $model->supcod ?: '';
                         }
                     ],
                     [
                         'attribute' => 'supnam',
                         'value' => function ($model) {
-                            return \backend\models\Vendor::findName($model->supcod);
+                            $vendor = $model->getVendor();
+                            if ($vendor && !empty($vendor->name)) {
+                                return $vendor->name;
+                            }
+                            return $model->supnam ?: '';
                         }
                     ],
                     [

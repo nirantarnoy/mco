@@ -389,8 +389,17 @@ $this->registerJs($autocompleteJs);
 
 
 
+                        <?php
+                        $allowedVendorData = ArrayHelper::map(\backend\models\Vendor::getAllowedVendors($model->company_id)->all(), 'id', 'name');
+                        if (!empty($model->vendor_id) && !isset($allowedVendorData[$model->vendor_id])) {
+                            $currentVendor = \backend\models\Vendor::findOne($model->vendor_id);
+                            if ($currentVendor) {
+                                $allowedVendorData[$currentVendor->id] = $currentVendor->name;
+                            }
+                        }
+                        ?>
                         <?= $form->field($model, 'vendor_id')->widget(Select2::className(), [
-                            'data' => ArrayHelper::map(\backend\models\Vendor::getAllowedVendors($model->company_id)->all(), 'id', 'name'),
+                            'data' => $allowedVendorData,
                             'options' => ['placeholder' => 'เลือกผู้จําหน่าย', 'id' => 'purch-vendor_id'],
                             'pluginOptions' => [
                                 'allowClear' => true

@@ -154,7 +154,7 @@ $(document).on('click', '.btn-add-row', function() {
 $(document).on('click', '.btn-remove-row', function() {
     $(this).closest('tr').remove();
     updateRowNumbers();
-    calculateTotal();
+    calculateTotal(true);
 });
 
 function updateRowNumbers() {
@@ -171,7 +171,7 @@ $(document).on('input', '.qty-input, .price-input', function() {
     var amount = qty * price;
     
     row.find('.amount-input').val(amount.toFixed(2));
-    calculateTotal();
+    calculateTotal(true);
 });
 
 $(document).on('blur', '.qty-input', function() {
@@ -280,7 +280,11 @@ $(document).on('change', '.has-vat-checkbox, .line-tax-percent', function() {
     calculateTotal(false);
 });
 
-$(document).on('input', '#purchasemaster-disc, #purchasemaster-vat_percent', function() {
+$(document).on('input', '#purchasemaster-disc', function() {
+    calculateTotal(true);
+});
+
+$(document).on('input', '#purchasemaster-vat_percent', function() {
     calculateTotal(false);
 });
 
@@ -512,10 +516,22 @@ JS
                             <div class="form-group row mb-2">
                                 <label class="col-sm-4 col-form-label">รหัสผู้จำหน่าย</label>
                                 <div class="col-sm-8">
+                                    <?php
+                                    $allowedVendorList = \yii\helpers\ArrayHelper::map(\backend\models\Vendor::getAllowedVendors($model->company_id)->all(), 'id', function($v) {
+                                        return $v->code . ' ' . $v->name;
+                                    });
+                                    $resolvedVendor = $model->getVendor();
+                                    if ($resolvedVendor) {
+                                        if (!isset($allowedVendorList[$resolvedVendor->id])) {
+                                            $allowedVendorList[$resolvedVendor->id] = $resolvedVendor->code . ' ' . $resolvedVendor->name;
+                                        }
+                                        if (empty($model->supcod) || !is_numeric($model->supcod)) {
+                                            $model->supcod = (string)$resolvedVendor->id;
+                                        }
+                                    }
+                                    ?>
                                     <?= $form->field($model, 'supcod')->widget(\kartik\select2\Select2::className(),[
-                                        'data'=>\yii\helpers\ArrayHelper::map(\backend\models\Vendor::getAllowedVendors($model->company_id)->all(),'id', function($model){
-                                            return $model->code . ' ' . $model->name;
-                                        }),
+                                        'data' => $allowedVendorList,
                                         'options'=>['placeholder'=>'เลือกรหัสผู้ขาย'],
                                         'pluginOptions' => ['allowClear' => true]
                                     ])->label(false) ?>

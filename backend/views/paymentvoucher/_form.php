@@ -22,6 +22,7 @@ $getPrByVendorUrl = Url::to(['get-pr-by-vendor']);
 $getPoByVendorUrl = Url::to(['get-po-by-vendor']);
 $getNonePrByVendorUrl = Url::to(['get-none-pr-by-vendor']);
 $removeAttachmentUrl = Url::to(['remove-attachment']);
+$currentPvId = $model->isNewRecord ? '' : (string)$model->id;
 
 $chart_of_accounts = \backend\models\ChartOfAccount::find()->where(['status' => 1])->all();
 $account_options = '<option value="">-- เลือก --</option>';
@@ -163,7 +164,7 @@ function pullMultipleData() {
     $.ajax({
         url: '{$pullMultipleUrl}',
         type: 'POST',
-        data: {pr_ids: pr_ids, po_ids: po_ids, none_pr_ids: none_pr_ids},
+        data: {pr_ids: pr_ids, po_ids: po_ids, none_pr_ids: none_pr_ids, pv_id: '{$currentPvId}'},
         success: function(res) {
             if(res.success) {
                 $('#paymentvoucher-amount').val(res.amount);
@@ -498,9 +499,9 @@ $this->registerCssFile('https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.
                                 'url' => Url::to(['get-pre-advance-by-vendor']),
                                 'dataType' => 'json',
                                 'delay' => 250,
-                                'data' => new JsExpression('function(params) { return {q:params.term}; }'),
+                                'data' => new JsExpression('function(params) { return {q:params.term, pv_id: "' . $currentPvId . '"}; }'),
                                 'processResults' => new JsExpression('function(data) { return {results: data.results}; }'),
-                                'cache' => true
+                                'cache' => false
                             ],
                         ],
                     ]) ?>
@@ -527,9 +528,9 @@ $this->registerCssFile('https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.
                                 'url' => $getPoByVendorUrl,
                                 'dataType' => 'json',
                                 'delay' => 250,
-                                'data' => new JsExpression('function(params) { return {q:params.term, vendor_id: $("#vendor-select").val()}; }'),
+                                'data' => new JsExpression('function(params) { return {q:params.term, vendor_id: $("#vendor-select").val(), pv_id: "' . $currentPvId . '"}; }'),
                                 'processResults' => new JsExpression('function(data) { return {results: data.results}; }'),
-                                'cache' => true
+                                'cache' => false
                             ],
                         ],
                     ]) ?>
@@ -553,9 +554,9 @@ $this->registerCssFile('https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.
                                 'url' => $getNonePrByVendorUrl,
                                 'dataType' => 'json',
                                 'delay' => 250,
-                                'data' => new JsExpression('function(params) { return {q:params.term, vendor_id: $("#vendor-select").val()}; }'),
+                                'data' => new JsExpression('function(params) { return {q:params.term, vendor_id: $("#vendor-select").val(), pv_id: "' . $currentPvId . '"}; }'),
                                 'processResults' => new JsExpression('function(data) { return {results: data.results}; }'),
-                                'cache' => true
+                                'cache' => false
                             ],
                         ],
                     ]) ?>

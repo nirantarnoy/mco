@@ -105,6 +105,20 @@ class PurchaseMaster extends \yii\db\ActiveRecord
             ['supcod', function ($attribute, $params) {
                 if (!empty($this->supcod) && !empty($this->company_id)) {
                     $vendor = is_numeric($this->supcod) ? \backend\models\Vendor::findOne($this->supcod) : \backend\models\Vendor::findOne(['code' => $this->supcod]);
+                    // อนุญาตผู้ขายเดิมของเอกสารกรณีแก้ไขเอกสารเก่าที่บันทึกไว้ก่อนตั้งค่าจำกัดบริษัท
+                    if (!$this->isNewRecord) {
+                        if (!$this->isAttributeChanged('supcod')) {
+                            return;
+                        }
+                        $oldSupcod = $this->getOldAttribute('supcod');
+                        if (empty($oldSupcod) && $vendor) {
+                            $sameName = !empty($this->supnam) && trim($vendor->name) === trim($this->supnam);
+                            $sameTax = !empty($this->taxid) && !empty($vendor->taxid) && preg_replace('/[^0-9]/', '', $vendor->taxid) === preg_replace('/[^0-9]/', '', $this->taxid);
+                            if ($sameName || $sameTax) {
+                                return;
+                            }
+                        }
+                    }
                     if ($vendor && !$vendor->isAllowedForCompany($this->company_id)) {
                         $this->addError($attribute, 'ผู้ขายที่เลือกไม่มีสิทธิ์ใช้งานในบริษัทนี้');
                     }

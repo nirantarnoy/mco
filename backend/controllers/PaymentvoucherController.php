@@ -305,9 +305,10 @@ class PaymentvoucherController extends BaseController
     /**
      * ดึงรายการ Pre-Advance ตาม Vendor (ที่ยังไม่จ่ายครบ)
      */
-    public function actionGetPreAdvanceByVendor($vendor_id = null, $q = null)
+    public function actionGetPreAdvanceByVendor($vendor_id = null, $q = null, $pv_id = null)
     {
         Yii::$app->response->format = Response::FORMAT_JSON;
+        $excludePvId = (!empty($pv_id) && is_numeric($pv_id)) ? (int)$pv_id : null;
         
         $query = \backend\models\PreAdvance::find()
             ->where(['!=', 'status', \backend\models\PreAdvance::STATUS_CANCELLED])
@@ -331,7 +332,7 @@ class PaymentvoucherController extends BaseController
         $result = [];
         foreach ($prs as $pr) {
             // คำนวณยอดที่จ่ายไปแล้ว
-            $paidAmount = $this->getPaidAmount(\backend\models\PaymentVoucher::REF_TYPE_PRE_ADVANCE, $pr->id);
+            $paidAmount = $this->getPaidAmount(\backend\models\PaymentVoucher::REF_TYPE_PRE_ADVANCE, $pr->id, $excludePvId);
             
             $remaining = $pr->amount - $paidAmount;
             
@@ -361,9 +362,10 @@ class PaymentvoucherController extends BaseController
     /**
      * ดึงรายการ PO ตาม Vendor (ที่ยังไม่จ่ายครบ)
      */
-    public function actionGetPoByVendor($vendor_id = null, $q = null)
+    public function actionGetPoByVendor($vendor_id = null, $q = null, $pv_id = null)
     {
         Yii::$app->response->format = Response::FORMAT_JSON;
+        $excludePvId = (!empty($pv_id) && is_numeric($pv_id)) ? (int)$pv_id : null;
         
         $query = Purch::find()
             ->where(['approve_status' => 1])
@@ -398,7 +400,7 @@ class PaymentvoucherController extends BaseController
             $po_target_payment = $po->net_amount;
             
             // คำนวณยอดที่จ่ายไปแล้ว
-            $paidAmount = $this->getPaidAmount(\backend\models\PaymentVoucherRef::REF_TYPE_PO, $po->id);
+            $paidAmount = $this->getPaidAmount(\backend\models\PaymentVoucherRef::REF_TYPE_PO, $po->id, $excludePvId);
             
             $remaining = $po_target_payment - $paidAmount;
             
@@ -440,18 +442,23 @@ class PaymentvoucherController extends BaseController
     /**
      * ดึงรายการ None PR ตาม Vendor (ที่ยังไม่จ่ายครบ)
      */
-    public function actionGetNonePrByVendor($vendor_id = null, $q = null)
+    public function actionGetNonePrByVendor($vendor_id = null, $q = null, $pv_id = null)
     {
         Yii::$app->response->format = Response::FORMAT_JSON;
+        $excludePvId = (!empty($pv_id) && is_numeric($pv_id)) ? (int)$pv_id : null;
         
         $vendorCode = null;
         $vendorIdInt = null;
+        $vendorName = null;
+        $vendorTaxId = null;
         if ($vendor_id && $vendor_id !== 'null' && $vendor_id !== '') {
             if (is_numeric($vendor_id)) {
                 $vModel = \backend\models\Vendor::findOne($vendor_id);
                 if ($vModel) {
                     $vendorIdInt = (int)$vModel->id;
                     $vendorCode = $vModel->code;
+                    $vendorName = trim((string)$vModel->name);
+                    $vendorTaxId = trim((string)$vModel->taxid);
                 } else {
                     $vendorIdInt = (int)$vendor_id;
                     $vendorCode = (string)$vendor_id;
@@ -461,6 +468,8 @@ class PaymentvoucherController extends BaseController
                 if ($vModel) {
                     $vendorIdInt = (int)$vModel->id;
                     $vendorCode = $vModel->code;
+                    $vendorName = trim((string)$vModel->name);
+                    $vendorTaxId = trim((string)$vModel->taxid);
                 } else {
                     $vendorCode = (string)$vendor_id;
                 }
@@ -472,10 +481,21 @@ class PaymentvoucherController extends BaseController
             ->andWhere(['status' => \backend\models\PurchaseMaster::STATUS_ACTIVE])
             ->andWhere(['>', 'total_amount', 0]);
             
-        if ($vendorCode || $vendorIdInt) {
+        if ($vendorCode || $vendorIdInt || $vendorName) {
             $conds = ['or'];
             if ($vendorCode) $conds[] = ['supcod' => $vendorCode];
-            if ($vendorIdInt) $conds[] = ['supcod' => $vendorIdInt];
+            if ($vendorIdInt) $conds[] = ['supcod' => (string)$vendorIdInt];
+            if ($vendorName) {
+                $conds[] = ['supnam' => $vendorName];
+                $conds[] = ['like', 'supnam', $vendorName];
+            }
+            if ($vendorTaxId) {
+                $conds[] = [
+                    'and',
+                    ['or', ['supcod' => ''], ['supcod' => null]],
+                    ['taxid' => $vendorTaxId],
+                ];
+            }
             $query->andWhere($conds);
         }
         
@@ -494,18 +514,10 @@ class PaymentvoucherController extends BaseController
         
         $result = [];
         foreach ($none_prs as $none_pr) {
-            $vat_percent = 0;
-            $wht_percent = 0;
-            if ($none_pr->vat_percent > 0) {
-                $vat_percent = $none_pr->vat_percent;
-            }
-            if ($none_pr->tax_percent > 0) {
-                $wht_percent = $none_pr->tax_percent;
-            }
             $none_pr_target_payment = $none_pr->total_amount;
             
             // คำนวณยอดที่จ่ายไปแล้ว
-            $paidAmount = $this->getPaidAmount(\backend\models\PaymentVoucherRef::REF_TYPE_NONE_PR, $none_pr->id);
+            $paidAmount = $this->getPaidAmount(\backend\models\PaymentVoucherRef::REF_TYPE_NONE_PR, $none_pr->id, $excludePvId);
             
             $remaining = $none_pr_target_payment - $paidAmount;
             
@@ -518,10 +530,18 @@ class PaymentvoucherController extends BaseController
                     ->andWhere(['pv.status' => \backend\models\PaymentVoucher::STATUS_DRAFT])
                     ->exists();
                 $pv_suffix = $has_draft_pv ? ' [สร้าง PV แล้ว - ยังไม่จ่าย]' : '';
+                $rev_suffix = (!empty($none_pr->rev) && (int)$none_pr->rev > 0) ? ' rev.' . (int)$none_pr->rev : '';
+                $displayVendorName = $none_pr->supnam;
+                if (empty($displayVendorName)) {
+                    $v = $none_pr->getVendor();
+                    if ($v) {
+                        $displayVendorName = $v->name;
+                    }
+                }
                 
                 $result[] = [
                     'id' => $none_pr->id,
-                    'text' => $none_pr->docnum . ' (คงเหลือ: ' . number_format($remaining, 2) . ( !empty($none_pr->supnam) ? ' - ' . $none_pr->supnam : '' ) . ')' . $pv_suffix,
+                    'text' => $none_pr->docnum . $rev_suffix . ' (คงเหลือ: ' . number_format($remaining, 2) . ( !empty($displayVendorName) ? ' - ' . $displayVendorName : '' ) . ')' . $pv_suffix,
                     'total_amount' => $none_pr->total_amount,
                     'paid_amount' => $paidAmount,
                     'remaining' => $remaining,
@@ -542,6 +562,8 @@ class PaymentvoucherController extends BaseController
         $pr_ids_raw = Yii::$app->request->post('pr_ids', []);
         $po_ids_raw = Yii::$app->request->post('po_ids', []);
         $none_pr_ids_raw = Yii::$app->request->post('none_pr_ids', []);
+        $pv_id_raw = Yii::$app->request->post('pv_id', null);
+        $excludePvId = (!empty($pv_id_raw) && is_numeric($pv_id_raw)) ? (int)$pv_id_raw : null;
         
         $pr_ids = is_string($pr_ids_raw) ? (json_decode($pr_ids_raw, true) ?: []) : $pr_ids_raw;
         $po_ids = is_string($po_ids_raw) ? (json_decode($po_ids_raw, true) ?: []) : $po_ids_raw;
@@ -554,13 +576,14 @@ class PaymentvoucherController extends BaseController
         $total_wht = 0;
         $paid_for_items = [];
         $vendor_id = null;
+        $vendor_name = null;
         $foreign_pos = [];
         
         // ดึงข้อมูลจาก Pre-Advance
         foreach ($pr_ids as $pr_id) {
             $pr = \backend\models\PreAdvance::findOne($pr_id);
             if ($pr) {
-                $paidAmount = $this->getPaidAmount(\backend\models\PaymentVoucher::REF_TYPE_PRE_ADVANCE, $pr->id);
+                $paidAmount = $this->getPaidAmount(\backend\models\PaymentVoucher::REF_TYPE_PRE_ADVANCE, $pr->id, $excludePvId);
                 
                 $remaining = $pr->amount - $paidAmount;
                 $total_amount += $remaining;
@@ -606,7 +629,7 @@ class PaymentvoucherController extends BaseController
                 
                 $po_target_payment = $po->net_amount;
                 
-                $paidAmount = $this->getPaidAmount(\backend\models\PaymentVoucherRef::REF_TYPE_PO, $po->id);
+                $paidAmount = $this->getPaidAmount(\backend\models\PaymentVoucherRef::REF_TYPE_PO, $po->id, $excludePvId);
                 
                 $remaining = $po_target_payment - $paidAmount;
                 
@@ -638,6 +661,11 @@ class PaymentvoucherController extends BaseController
                     }
                     $po_vat = $po_before_vat * ($vat_percent / 100);
                     $po_wht = $po_before_vat * ($wht_percent / 100);
+                    if ($po_wht <= 0 && (float)$po->whd_tax_amount > 0 && $po_target_payment > 0) {
+                        $ratioPo = $remaining / $po_target_payment;
+                        $po_wht = (float)$po->whd_tax_amount * $ratioPo;
+                        $po_before_vat = $remaining - $po_vat + $po_wht;
+                    }
                     
                     $total_before_vat += $po_before_vat;
                     $total_vat += $po_vat;
@@ -650,10 +678,12 @@ class PaymentvoucherController extends BaseController
         foreach ($none_pr_ids as $none_pr_id) {
             $none_pr = \backend\models\PurchaseMaster::findOne($none_pr_id);
             if ($none_pr) {
-                $paid_for_items[] = 'None PR: ' . $none_pr->docnum;
+                $rev_label = (!empty($none_pr->rev) && (int)$none_pr->rev > 0) ? ' rev.' . (int)$none_pr->rev : '';
+                $paid_for_items[] = 'None PR: ' . $none_pr->docnum . $rev_label;
                 if (!$vendor_id) {
-                    $vendor_id = $none_pr->supcod;
-                    $vendor_name = $none_pr->supnam;
+                    $resolvedVendor = $none_pr->getVendor();
+                    $vendor_id = $resolvedVendor ? $resolvedVendor->id : $none_pr->supcod;
+                    $vendor_name = $none_pr->supnam ?: ($resolvedVendor ? $resolvedVendor->name : null);
                 }
                 $vat_percent = 0;
                 $wht_percent = 0;
@@ -664,23 +694,35 @@ class PaymentvoucherController extends BaseController
                     $wht_percent = $none_pr->tax_percent;
                 }
                 
-                $none_pr_target_payment = $none_pr->total_amount;
+                $none_pr_target_payment = (float)$none_pr->total_amount;
                 
-                $paidAmount = $this->getPaidAmount(\backend\models\PaymentVoucherRef::REF_TYPE_NONE_PR, $none_pr->id);
+                $paidAmount = $this->getPaidAmount(\backend\models\PaymentVoucherRef::REF_TYPE_NONE_PR, $none_pr->id, $excludePvId);
                 
                 $remaining = $none_pr_target_payment - $paidAmount;
                 
                 if ($remaining > 0) {
                     $total_amount += $remaining;
-                    
-                    $multiplier2 = 1 + ($vat_percent / 100) - ($wht_percent / 100);
-                    if ($multiplier2 > 0) {
-                        $none_pr_before_vat = $remaining / $multiplier2;
+
+                    // ใช้ยอดจริงที่บันทึกไว้ใน None PR ก่อน (รองรับทั้งกรณีหัก ณ ที่จ่ายรายบรรทัด / ยกเว้น VAT บางรายการ / กรอกยอดเอง)
+                    $stored_before_vat = (float)$none_pr->vatpr0;
+                    $stored_vat = (float)$none_pr->vat_amount;
+                    $stored_wht = (float)$none_pr->tax_amount;
+                    $ratio = ($none_pr_target_payment > 0) ? ($remaining / $none_pr_target_payment) : 1;
+
+                    if ($stored_before_vat > 0 && abs(($stored_before_vat + $stored_vat - $stored_wht) - $none_pr_target_payment) < 0.1) {
+                        $none_pr_before_vat = $stored_before_vat * $ratio;
+                        $none_pr_vat = $stored_vat * $ratio;
+                        $none_pr_wht = $stored_wht * $ratio;
                     } else {
-                        $none_pr_before_vat = $remaining;
+                        $multiplier2 = 1 + ($vat_percent / 100) - ($wht_percent / 100);
+                        if ($multiplier2 > 0) {
+                            $none_pr_before_vat = $remaining / $multiplier2;
+                        } else {
+                            $none_pr_before_vat = $remaining;
+                        }
+                        $none_pr_vat = $none_pr_before_vat * ($vat_percent / 100);
+                        $none_pr_wht = $none_pr_before_vat * ($wht_percent / 100);
                     }
-                    $none_pr_vat = $none_pr_before_vat * ($vat_percent / 100);
-                    $none_pr_wht = $none_pr_before_vat * ($wht_percent / 100);
                     
                     $total_before_vat += $none_pr_before_vat;
                     $total_vat += $none_pr_vat;

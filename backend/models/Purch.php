@@ -122,6 +122,10 @@ class Purch extends ActiveRecord
             [['is_vat','is_deposit','rev'],'integer'],
             ['vendor_id', function ($attribute, $params) {
                 if (!empty($this->vendor_id) && !empty($this->company_id)) {
+                    // อนุญาตผู้ขายเดิมของเอกสารกรณีแก้ไขเอกสารเก่าที่บันทึกไว้ก่อนตั้งค่าจำกัดบริษัท
+                    if (!$this->isNewRecord && !$this->isAttributeChanged('vendor_id')) {
+                        return;
+                    }
                     $vendor = \backend\models\Vendor::findOne($this->vendor_id);
                     if ($vendor && !$vendor->isAllowedForCompany($this->company_id)) {
                         $this->addError($attribute, 'ผู้ขายที่เลือกไม่มีสิทธิ์ใช้งานในบริษัทนี้');
