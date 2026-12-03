@@ -252,42 +252,66 @@ $this->params['breadcrumbs'][] = $this->title;
                         'label' => 'เอกสารแนบ',
                         'format' => 'raw',
                         'value' => function($model) {
-                            $html = '';
-                            
-                            // 1. ใบกำกับ/ใบเสร็จ (doc_type_id = 2)
-                            $hasInvoice = \common\models\PurchNonePrDoc::find()
-                                ->where(['purchase_master_id' => $model->id, 'doc_type_id' => 2])
-                                ->exists();
-                            if ($hasInvoice) {
-                                $html .= '<span class="badge badge-info mr-1" style="margin-bottom:2px;">ใบกำกับ/ใบเสร็จ</span><br/>';
+                            $badges = [];
+                            $seenKeys = [];
+
+                            $docs = \common\models\PurchNonePrDoc::find()
+                                ->where(['purchase_master_id' => $model->id])
+                                ->orderBy(['doc_type_id' => SORT_ASC, 'id' => SORT_ASC])
+                                ->all();
+
+                            $badgeStyles = [
+                                1 => 'badge-primary',
+                                2 => 'badge-info',
+                                3 => 'badge-warning text-dark',
+                            ];
+
+                            foreach ($docs as $doc) {
+                                $typeId = (int)$doc->doc_type_id;
+                                $label = \backend\helpers\PurchNonePrDocType::getTypeById($typeId);
+                                if ($typeId === 2) {
+                                    $label = 'ใบแจ้งหนี้ / ใบกำกับภาษี / ใบเสร็จ';
+                                }
+                                $desc = trim((string)$doc->type_description);
+                                if ($typeId === 3 && $desc !== '') {
+                                    $label = 'เอกสารอื่นๆ (' . $desc . ')';
+                                }
+                                $dedupKey = $typeId . '|' . $label;
+                                if (isset($seenKeys[$dedupKey])) {
+                                    continue;
+                                }
+                                $seenKeys[$dedupKey] = true;
+                                $cls = $badgeStyles[$typeId] ?? 'badge-secondary';
+                                $badges[] = '<span class="badge ' . $cls . ' mr-1" style="margin-bottom:2px;" title="' . Html::encode($label) . '">' . Html::encode($label) . '</span>';
                             }
-                            
-                            // 2. สลิป/เอกสารจ่ายเงิน (doc_type_id = 3)
-                            $hasSlip = \common\models\PurchNonePrDoc::find()
-                                ->where(['purchase_master_id' => $model->id, 'doc_type_id' => 3])
-                                ->exists();
-                            if ($hasSlip) {
-                                $html .= '<span class="badge badge-warning mr-1" style="margin-bottom:2px;">สลิป</span><br/>';
-                            }
-                            
-                            // 3. มัดจำ
+
+                            // เอกสารมัดจำ / รับมัดจำคืน
                             $deposit = \backend\models\PurchNonePrDeposit::find()
                                 ->where(['purchase_master_id' => $model->id])
                                 ->one();
-                            $hasDeposit = false;
                             if ($deposit) {
-                                $depositLine = \backend\models\PurchNonePrDepositLine::find()
+                                $depositLines = \backend\models\PurchNonePrDepositLine::find()
                                     ->where(['purch_none_pr_deposit_id' => $deposit->id])
-                                    ->one();
-                                if ($depositLine && (!empty($depositLine->deposit_doc) || !empty($depositLine->receive_doc))) {
-                                    $hasDeposit = true;
+                                    ->all();
+                                $hasDepositDoc = false;
+                                $hasReceiveDoc = false;
+                                foreach ($depositLines as $dLine) {
+                                    if (!empty($dLine->deposit_doc)) {
+                                        $hasDepositDoc = true;
+                                    }
+                                    if (!empty($dLine->receive_doc)) {
+                                        $hasReceiveDoc = true;
+                                    }
+                                }
+                                if ($hasDepositDoc) {
+                                    $badges[] = '<span class="badge badge-secondary mr-1" style="margin-bottom:2px;">มัดจำ</span>';
+                                }
+                                if ($hasReceiveDoc) {
+                                    $badges[] = '<span class="badge badge-dark mr-1" style="margin-bottom:2px;">รับมัดจำคืน</span>';
                                 }
                             }
-                            if ($hasDeposit) {
-                                $html .= '<span class="badge badge-secondary mr-1" style="margin-bottom:2px;">มัดจำ</span><br/>';
-                            }
 
-                            return $html !== '' ? $html : '<span class="text-muted">-</span>';
+                            return !empty($badges) ? implode('<br/>', $badges) : '<span class="text-muted">-</span>';
                         }
                     ],
                     [

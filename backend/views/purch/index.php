@@ -309,15 +309,27 @@ $this->params['breadcrumbs'][] = $this->title;
                 'format' => 'raw',
                 'value' => function ($model) {
                     $docs = $model->getAttachedDocuments();
-                    $html = '';
-                    if ($docs['acknowledge']) $html .= '<span class="badge bg-primary me-1" title="ใบตอบรับ">ตอบรับ</span>';
-                    if ($docs['invoice']) $html .= '<span class="badge bg-info me-1" title="ใบแจ้งหนี้">แจ้งหนี้</span>';
-                    if ($docs['slip']) $html .= '<span class="badge bg-success me-1" title="สลิปโอนเงิน">สลิป</span>';
-                    if ($docs['deposit']) $html .= '<span class="badge bg-warning me-1" title="มัดจำ">มัดจำ</span>';
-                    if ($docs['deposit_return']) $html .= '<span class="badge bg-secondary me-1" title="รับมัดจำคืน">คืนมัดจำ</span>';
-                    if ($docs['vendor_bill']) $html .= '<span class="badge bg-dark me-1" title="วางบิล">วางบิล</span>';
-                    
-                    return $html ?: '<span class="text-muted">-</span>';
+                    $badges = [];
+                    $badgeStyles = [
+                        1 => 'bg-primary',
+                        2 => 'bg-info text-dark',
+                        3 => 'bg-success',
+                        4 => 'bg-warning text-dark',
+                        5 => 'text-white',
+                    ];
+
+                    foreach ($docs['doc_types'] as $typeId) {
+                        $label = \backend\helpers\PurchDocType::getTypeById($typeId);
+                        $cls = $badgeStyles[$typeId] ?? 'bg-secondary';
+                        $extraStyle = ($typeId === 5) ? 'background-color: #6f42c1;' : '';
+                        $badges[] = '<span class="badge ' . $cls . ' me-1 mb-1" style="' . $extraStyle . '" title="' . Html::encode($label) . '">' . Html::encode($label) . '</span>';
+                    }
+
+                    if ($docs['deposit']) $badges[] = '<span class="badge bg-secondary me-1 mb-1" title="มัดจำ">มัดจำ</span>';
+                    if ($docs['deposit_return']) $badges[] = '<span class="badge bg-dark me-1 mb-1" title="รับมัดจำคืน">รับมัดจำคืน</span>';
+                    if ($docs['vendor_bill']) $badges[] = '<span class="badge bg-dark me-1 mb-1" title="ใบวางบิล">ใบวางบิล</span>';
+
+                    return !empty($badges) ? implode('<br/>', $badges) : '<span class="text-muted">-</span>';
                 },
             ],
             [

@@ -558,19 +558,36 @@ class Purch extends ActiveRecord
         $docs = [
             'acknowledge' => false,
             'invoice' => false,
+            'tax_invoice' => false,
             'slip' => false,
+            'billing' => false,
+            'receipt' => false,
             'deposit' => false,
             'deposit_return' => false,
             'vendor_bill' => false,
+            'doc_types' => [],
         ];
 
-        // Check PurchDoc
+        // Check PurchDoc (ตาม PurchDocType: 1=Po Acknowledge, 2=ใบกำกับภาษี, 3=เอกสารจ่ายเงิน, 4=ใบแจ้งหนี้/ใบวางบิล, 5=ใบเสร็จรับเงิน)
         $purchDocs = $this->purchDocs;
         foreach ($purchDocs as $doc) {
-            if ($doc->doc_type_id == 1) $docs['acknowledge'] = true;
-            if ($doc->doc_type_id == 2) $docs['invoice'] = true;
-            if ($doc->doc_type_id == 3) $docs['slip'] = true;
+            $typeId = (int)$doc->doc_type_id;
+            if ($typeId > 0 && !in_array($typeId, $docs['doc_types'], true)) {
+                $docs['doc_types'][] = $typeId;
+            }
+            if ($typeId === 1) $docs['acknowledge'] = true;
+            if ($typeId === 2) {
+                $docs['invoice'] = true;
+                $docs['tax_invoice'] = true;
+            }
+            if ($typeId === 3) $docs['slip'] = true;
+            if ($typeId === 4) {
+                $docs['billing'] = true;
+                $docs['invoice'] = true;
+            }
+            if ($typeId === 5) $docs['receipt'] = true;
         }
+        sort($docs['doc_types']);
 
         // Check Deposit
         foreach ($this->purchDeposits as $deposit) {
@@ -651,8 +668,10 @@ class Purch extends ActiveRecord
         // 4. เอกสารแนบ
         $docs = $this->getAttachedDocuments();
         $attached = [];
-        if ($docs['acknowledge']) $attached[] = 'ตอบรับ';
-        if ($docs['invoice']) $attached[] = 'แจ้งหนี้';
+        if ($docs['acknowledge']) $attached[] = 'PO Acknowledge';
+        if (!empty($docs['billing'])) $attached[] = 'ใบแจ้งหนี้/วางบิล';
+        if (!empty($docs['tax_invoice'])) $attached[] = 'ใบกำกับภาษี';
+        if (!empty($docs['receipt'])) $attached[] = 'ใบเสร็จรับเงิน';
         if ($docs['vendor_bill']) $attached[] = 'วางบิล';
         if ($docs['deposit']) $attached[] = 'มัดจำ';
         if (!empty($attached)) {

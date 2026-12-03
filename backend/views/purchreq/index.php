@@ -158,11 +158,32 @@ $this->params['breadcrumbs'][] = $this->title;
                 'contentOptions' => ['style' => 'text-align: center;'],
                 'format' => 'raw',
                 'value' => function ($model) {
-                    $docs = $model->getAttachedDocuments();
-                    $html = '';
-                    if ($docs['has_doc']) $html .= '<span class="badge bg-primary me-1" title="มีเอกสารแนบ">มีเอกสาร</span>';
-                    
-                    return $html ?: '<span class="text-muted">-</span>';
+                    $reqDocs = $model->purchReqDocs;
+                    if (empty($reqDocs)) {
+                        return '<span class="text-muted">-</span>';
+                    }
+                    $badges = [];
+                    $notes = [];
+                    $fileNames = [];
+                    foreach ($reqDocs as $doc) {
+                        if (!empty($doc->doc_name)) {
+                            $fileNames[] = $doc->doc_name;
+                        }
+                        $note = trim((string)$doc->note);
+                        if ($note !== '' && !in_array($note, $notes, true)) {
+                            $notes[] = $note;
+                        }
+                    }
+                    if (!empty($notes)) {
+                        foreach ($notes as $n) {
+                            $badges[] = '<span class="badge bg-primary me-1 mb-1" title="' . Html::encode($n) . '">' . Html::encode($n) . '</span>';
+                        }
+                    } else {
+                        $count = count($reqDocs);
+                        $title = implode(', ', $fileNames);
+                        $badges[] = '<span class="badge bg-primary me-1 mb-1" title="' . Html::encode($title) . '">เอกสารแนบ (' . $count . ' ไฟล์)</span>';
+                    }
+                    return implode('<br/>', $badges);
                 },
             ],
             [
