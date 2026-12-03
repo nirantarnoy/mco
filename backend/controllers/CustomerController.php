@@ -40,6 +40,12 @@ class CustomerController extends BaseController
         );
     }
 
+    public function beforeAction($action)
+    {
+        \common\models\CustomerDoc::ensureTable();
+        return parent::beforeAction($action);
+    }
+
     /**
      * Lists all Customer models.
      *

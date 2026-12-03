@@ -243,13 +243,13 @@ class Customer extends \common\models\Customer
     {
         if (parent::beforeSave($insert)) {
             if ($this->is_common == 1) {
-                $this->company_id = null;
+                $this->company_id = 0;
             } else {
                 if (is_array($this->company_list) && !empty($this->company_list)) {
-                    $this->company_id = reset($this->company_list);
+                    $this->company_id = (int)reset($this->company_list);
                 } else {
                     $sessionCompany = (Yii::$app->has('session') && Yii::$app->session) ? Yii::$app->session->get('company_id') : null;
-                    $this->company_id = ($sessionCompany == 100 ? null : $sessionCompany);
+                    $this->company_id = ($sessionCompany == 100 || empty($sessionCompany)) ? 0 : (int)$sessionCompany;
                 }
             }
             return true;
