@@ -49,8 +49,15 @@ $this->params['breadcrumbs'][] = $this->title;
         </div>
     </div>
     <br />
-    <?php Pjax::begin(); ?>
+    <?php Pjax::begin(['id' => 'customer-pjax']); ?>
     <?php echo $this->render('_search', ['model' => $searchModel,'viewstatus'=>null]); ?>
+    <div id="div-customer-bulk-btn" style="padding: 10px 0; display: none;">
+        <?= Html::button('<i class="fa fa-globe"></i> บันทึกให้ใช้งานได้ทุกบริษัท', [
+            'class' => 'btn btn-success',
+            'id' => 'bulk-customer-common-btn',
+            'data-url' => Url::to(['bulk-set-common']),
+        ]) ?>
+    </div>
     <?= GridView::widget([
         'dataProvider' => $dataProvider,
         // 'filterModel' => $searchModel,
@@ -61,10 +68,15 @@ $this->params['breadcrumbs'][] = $this->title;
         //    'bordered' => true,
         //     'striped' => false,
         //    'hover' => true,
-        'id' => 'product-grid',
+        'id' => 'customer-grid',
         //'tableOptions' => ['class' => 'table table-hover'],
         'emptyText' => '<div style="color: red;text-align: center;"> <b>ไม่พบรายการไดๆ</b> <span> เพิ่มรายการโดยการคลิกที่ปุ่ม </span><span class="text-success">"สร้างใหม่"</span></div>',
         'columns' => [
+            [
+                'class' => 'yii\grid\CheckboxColumn',
+                'headerOptions' => ['style' => 'width: 40px; text-align: center;'],
+                'contentOptions' => ['style' => 'text-align: center;'],
+            ],
             [
                 'class' => 'yii\grid\SerialColumn',
                 'headerOptions' => ['style' => 'text-align: center'],
@@ -192,3 +204,61 @@ $this->params['breadcrumbs'][] = $this->title;
         <button class="btn btn-success">Import</button>
     </form>
 </div>
+<?php
+$this->registerJs(<<<JS
+function toggleCustomerBulkBtn() {
+    var selected = $('#customer-grid').yiiGridView('getSelectedRows');
+    if (selected.length > 0) {
+        $('#div-customer-bulk-btn').show();
+        $('#bulk-customer-common-btn').html('<i class="fa fa-globe"></i> บันทึกให้ใช้งานได้ทุกบริษัท (' + selected.length + ' รายการ)');
+    } else {
+        $('#div-customer-bulk-btn').hide();
+        $('#bulk-customer-common-btn').html('<i class="fa fa-globe"></i> บันทึกให้ใช้งานได้ทุกบริษัท');
+    }
+}
+
+function bindCustomerCheckboxEvent() {
+    $('#customer-grid').off('change', 'input[name="selection[]"]').on('change', 'input[name="selection[]"]', function () {
+        toggleCustomerBulkBtn();
+    });
+    $('#customer-grid').off('change', 'input[name="selection_all"]').on('change', 'input[name="selection_all"]', function () {
+        setTimeout(toggleCustomerBulkBtn, 50);
+    });
+}
+
+$(document).ready(function () {
+    bindCustomerCheckboxEvent();
+    toggleCustomerBulkBtn();
+});
+
+$(document).on('pjax:end', function () {
+    bindCustomerCheckboxEvent();
+    toggleCustomerBulkBtn();
+});
+
+$(document).on('click', '#bulk-customer-common-btn', function () {
+    var keys = $('#customer-grid').yiiGridView('getSelectedRows');
+    if (keys.length === 0) {
+        alert('กรุณาเลือกรายการอย่างน้อย 1 รายการ');
+        return;
+    }
+    if (confirm('ยืนยันบันทึกให้ลูกค้าที่เลือกจำนวน ' + keys.length + ' รายการ สามารถใช้งานได้ทุกบริษัท?')) {
+        var btn = $(this);
+        btn.prop('disabled', true);
+        $.post(btn.data('url'), {ids: keys}, function (res) {
+            btn.prop('disabled', false);
+            if (res && res.success) {
+                alert(res.message || 'บันทึกสำเร็จ');
+                $.pjax.reload({container: '#customer-pjax'});
+            } else {
+                alert((res && res.message) ? res.message : 'เกิดข้อผิดพลาดในการบันทึก');
+            }
+        }).fail(function () {
+            btn.prop('disabled', false);
+            alert('เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์');
+        });
+    }
+});
+JS
+);
+?>

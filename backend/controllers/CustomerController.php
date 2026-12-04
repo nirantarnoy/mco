@@ -47,6 +47,40 @@ class CustomerController extends BaseController
     }
 
     /**
+     * Bulk update selected customers to be common across all companies
+     */
+    public function actionBulkSetCommon()
+    {
+        \Yii::$app->response->format = Response::FORMAT_JSON;
+        $ids = \Yii::$app->request->post('ids', []);
+        if (!is_array($ids) || empty($ids)) {
+            return ['success' => false, 'message' => 'กรุณาเลือกรายการอย่างน้อย 1 รายการ'];
+        }
+        $cleanIds = array_values(array_filter(array_map('intval', $ids)));
+        if (empty($cleanIds)) {
+            return ['success' => false, 'message' => 'ไม่พบรหัสรายการที่ถูกต้อง'];
+        }
+
+        $userId = (\Yii::$app->user && !\Yii::$app->user->isGuest) ? \Yii::$app->user->id : 1;
+        $updated = Customer::updateAll(
+            [
+                'is_common' => 1,
+                'company_id' => 0,
+                'updated_at' => time(),
+                'updated_by' => $userId,
+            ],
+            ['id' => $cleanIds]
+        );
+        \common\models\CustomerCompany::deleteAll(['customer_id' => $cleanIds]);
+
+        return [
+            'success' => true,
+            'count' => $updated,
+            'message' => 'บันทึกให้ใช้งานได้ทุกบริษัทเรียบร้อยแล้ว (' . count($cleanIds) . ' รายการ)',
+        ];
+    }
+
+    /**
      * Lists all Customer models.
      *
      * @return string
