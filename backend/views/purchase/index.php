@@ -63,7 +63,9 @@ $isUpdate = isset($isUpdate) ? $isUpdate : false;
                     </div>
                     <div class="col-md-3">
                         <?= $form->field($model, 'supcod')->widget(\kartik\select2\Select2::className(),[
-                            'data'=>\yii\helpers\ArrayHelper::map(\backend\models\Vendor::find()->all(),'id','name'),
+                            'data'=>\yii\helpers\ArrayHelper::map(\backend\models\Vendor::find()->all(),'id', function($v) {
+                                return trim((!empty($v->code) ? $v->code . ' ' : '') . $v->name);
+                            }),
                             'options'=>[
                                 'placeholder'=>'--เลือกรหัสผู้จำหน่าย--'
                             ],

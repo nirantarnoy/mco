@@ -434,7 +434,9 @@ $this->registerJs($autocompleteJs, \yii\web\View::POS_READY);
                     ]) ?>
 
                     <?= $form->field($model, 'customer_id')->widget(Select2::className(), [
-                        'data' => ArrayHelper::map(\backend\models\Customer::getAllowedCustomers($model->company_id)->all(), 'id', 'name'),
+                        'data' => ArrayHelper::map(\backend\models\Customer::getAllowedCustomers($model->company_id)->all(), 'id', function($c) {
+                            return trim((!empty($c->code) ? $c->code . ' ' : '') . $c->name);
+                        }),
                         'options' => ['placeholder' => 'เลือกลูกค้า'],
                         'pluginOptions' => [
                             'allowClear' => true

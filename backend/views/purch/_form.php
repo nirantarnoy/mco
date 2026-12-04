@@ -390,11 +390,13 @@ $this->registerJs($autocompleteJs);
 
 
                         <?php
-                        $allowedVendorData = ArrayHelper::map(\backend\models\Vendor::getAllowedVendors($model->company_id)->all(), 'id', 'name');
+                        $allowedVendorData = ArrayHelper::map(\backend\models\Vendor::getAllowedVendors($model->company_id)->all(), 'id', function($v) {
+                            return trim((!empty($v->code) ? $v->code . ' ' : '') . $v->name);
+                        });
                         if (!empty($model->vendor_id) && !isset($allowedVendorData[$model->vendor_id])) {
                             $currentVendor = \backend\models\Vendor::findOne($model->vendor_id);
                             if ($currentVendor) {
-                                $allowedVendorData[$currentVendor->id] = $currentVendor->name;
+                                $allowedVendorData[$currentVendor->id] = trim((!empty($currentVendor->code) ? $currentVendor->code . ' ' : '') . $currentVendor->name);
                             }
                         }
                         ?>

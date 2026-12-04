@@ -50,7 +50,9 @@ $this->params['breadcrumbs'][] = $this->title;
                                 <?= \kartik\select2\Select2::widget([
                                     'name' => 'vendor_id',
                                     'value' => $vendor_id,
-                                    'data' => \yii\helpers\ArrayHelper::map(\backend\models\Vendor::find()->all(), 'id', 'name'),
+                                    'data' => \yii\helpers\ArrayHelper::map(\backend\models\Vendor::find()->all(), 'id', function($v) {
+                                        return trim((!empty($v->code) ? $v->code . ' ' : '') . $v->name);
+                                    }),
                                     'options' => ['placeholder' => 'เลือกผู้ขาย...'],
                                     'pluginOptions' => [
                                         'allowClear' => true

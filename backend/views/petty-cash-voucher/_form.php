@@ -208,7 +208,9 @@ $this->registerCssFile('https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.
                     ]) ?>
 
                     <?= $form->field($model, 'vendor_id')->widget(\kartik\select2\Select2::className(), [
-                        'data' => \yii\helpers\ArrayHelper::map(\backend\models\Vendor::find()->all(), 'id', 'name'),
+                        'data' => \yii\helpers\ArrayHelper::map(\backend\models\Vendor::find()->all(), 'id', function($v) {
+                            return trim((!empty($v->code) ? $v->code . ' ' : '') . $v->name);
+                        }),
                         'options' => [
                             'placeholder' => '--เลือกผู้จำหน่าย--',
                         ],

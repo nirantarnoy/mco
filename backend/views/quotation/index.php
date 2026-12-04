@@ -153,7 +153,9 @@ $this->params['breadcrumbs'][] = $this->title;
                 'filter' => Select2::widget([
                     'model' => $searchModel,
                     'attribute' => 'customer_id',
-                    'data' => ArrayHelper::map(\backend\models\Customer::getAllowedCustomers()->all(), 'id', 'name'),
+                    'data' => ArrayHelper::map(\backend\models\Customer::getAllowedCustomers()->all(), 'id', function($c) {
+                        return trim((!empty($c->code) ? $c->code . ' ' : '') . $c->name);
+                    }),
                     'options' => ['placeholder' => 'เลือกลูกค้า'],
                     'pluginOptions' => [
                         'allowClear' => true

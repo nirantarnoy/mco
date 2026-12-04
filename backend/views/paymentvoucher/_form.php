@@ -457,7 +457,9 @@ $this->registerCssFile('https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.
             <div class="row mb-3">
                 <div class="col-md-3">
                     <?= $form->field($model, 'vendor_id')->widget(Select2::className(), [
-                        'data' => ArrayHelper::map(\backend\models\Vendor::find()->all(), 'id', 'name'),
+                        'data' => ArrayHelper::map(\backend\models\Vendor::find()->all(), 'id', function($v) {
+                            return trim((!empty($v->code) ? $v->code . ' ' : '') . $v->name);
+                        }),
                         'options' => ['placeholder' => 'เลือก Vendor...', 'id' => 'vendor-select'],
                         'pluginOptions' => ['allowClear' => true],
                         'pluginEvents' => [
