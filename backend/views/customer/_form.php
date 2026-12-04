@@ -26,8 +26,24 @@ if (empty($district_chk) && !empty($model->district_name)) {
 }
 
 $province_data = \backend\models\Province::find()->orderBy(['PROVINCE_NAME' => SORT_ASC])->all();
-$city_data = !empty($province_chk) ? \backend\models\Amphur::find()->where(['PROVINCE_ID' => $province_chk])->orderBy(['AMPHUR_NAME' => SORT_ASC])->all() : [];
-$district_data = !empty($city_chk) ? \backend\models\District::find()->where(['AMPHUR_ID' => $city_chk])->orderBy(['DISTRICT_NAME' => SORT_ASC])->all() : [];
+$city_data_raw = !empty($province_chk) ? \backend\models\Amphur::find()->where(['PROVINCE_ID' => $province_chk])->orderBy(['AMPHUR_NAME' => SORT_ASC, 'AMPHUR_ID' => SORT_ASC])->all() : [];
+$city_data = [];
+$seenCity = [];
+foreach ($city_data_raw as $cItem) {
+    $cName = preg_replace('/\s+/u', ' ', trim((string)$cItem->AMPHUR_NAME));
+    if ($cName === '' || isset($seenCity[$cName])) continue;
+    $seenCity[$cName] = true;
+    $city_data[] = $cItem;
+}
+$district_data_raw = !empty($city_chk) ? \backend\models\District::find()->where(['AMPHUR_ID' => $city_chk])->orderBy(['DISTRICT_NAME' => SORT_ASC, 'DISTRICT_ID' => SORT_ASC])->all() : [];
+$district_data = [];
+$seenDist = [];
+foreach ($district_data_raw as $dItem) {
+    $dName = preg_replace('/\s+/u', ' ', trim((string)$dItem->DISTRICT_NAME));
+    if ($dName === '' || isset($seenDist[$dName])) continue;
+    $seenDist[$dName] = true;
+    $district_data[] = $dItem;
+}
 
 $address_chk = \backend\models\AddressInfo::find()->where(['party_id' => $model->id, 'party_type_id' => 2])->one();
 $model_doc = \common\models\CustomerDoc::find()->where(['customer_id' => $model->id])->all();

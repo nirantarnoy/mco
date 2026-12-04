@@ -425,7 +425,17 @@ class VendorController extends BaseController
     public function actionShowcity($id)
     {
         $id = (int)$id;
-        $models = \common\models\Amphur::find()->where(['PROVINCE_ID' => $id])->orderBy(['AMPHUR_NAME' => SORT_ASC])->all();
+        $rawModels = \common\models\Amphur::find()->where(['PROVINCE_ID' => $id])->orderBy(['AMPHUR_NAME' => SORT_ASC, 'AMPHUR_ID' => SORT_ASC])->all();
+        $models = [];
+        $seenNames = [];
+        foreach ($rawModels as $val) {
+            $cleanName = preg_replace('/\s+/u', ' ', trim((string)$val->AMPHUR_NAME));
+            if ($cleanName === '' || isset($seenNames[$cleanName])) {
+                continue;
+            }
+            $seenNames[$cleanName] = true;
+            $models[] = $val;
+        }
 
         if (\Yii::$app->request->isAjax && \Yii::$app->request->get('format') === 'json') {
             \Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
@@ -453,7 +463,17 @@ class VendorController extends BaseController
     public function actionShowdistrict($id)
     {
         $id = (int)$id;
-        $models = \common\models\District::find()->where(['AMPHUR_ID' => $id])->orderBy(['DISTRICT_NAME' => SORT_ASC])->all();
+        $rawModels = \common\models\District::find()->where(['AMPHUR_ID' => $id])->orderBy(['DISTRICT_NAME' => SORT_ASC, 'DISTRICT_ID' => SORT_ASC])->all();
+        $models = [];
+        $seenNames = [];
+        foreach ($rawModels as $val) {
+            $cleanName = preg_replace('/\s+/u', ' ', trim((string)$val->DISTRICT_NAME));
+            if ($cleanName === '' || isset($seenNames[$cleanName])) {
+                continue;
+            }
+            $seenNames[$cleanName] = true;
+            $models[] = $val;
+        }
 
         if (\Yii::$app->request->isAjax && \Yii::$app->request->get('format') === 'json') {
             \Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
