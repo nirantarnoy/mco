@@ -1216,6 +1216,37 @@ class ProductController extends BaseController
         return $product_code;
     }
 
+    public function actionBulkSetCommon()
+    {
+        \Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
+        $ids = \Yii::$app->request->post('ids', []);
+        if (!is_array($ids) || empty($ids)) {
+            return ['success' => false, 'message' => 'กรุณาเลือกรายการอย่างน้อย 1 รายการ'];
+        }
+        $cleanIds = array_values(array_filter(array_map('intval', $ids)));
+        if (empty($cleanIds)) {
+            return ['success' => false, 'message' => 'ไม่พบรหัสรายการที่ถูกต้อง'];
+        }
+
+        $userId = (\Yii::$app->user && !\Yii::$app->user->isGuest) ? \Yii::$app->user->id : 1;
+        $updated = \backend\models\Product::updateAll(
+            [
+                'is_common' => 1,
+                'company_id' => 0,
+                'updated_at' => time(),
+                'updated_by' => $userId,
+            ],
+            ['id' => $cleanIds]
+        );
+        \common\models\ProductCompany::deleteAll(['product_id' => $cleanIds]);
+
+        return [
+            'success' => true,
+            'count' => $updated,
+            'message' => 'บันทึกให้ใช้งานได้ทุกบริษัทเรียบร้อยแล้ว (' . count($cleanIds) . ' รายการ)',
+        ];
+    }
+
     public function actionExportExpress()
     {
         $from_code = \Yii::$app->request->post('from_code');

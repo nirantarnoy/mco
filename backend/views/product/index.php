@@ -69,6 +69,12 @@ $this->params['breadcrumbs'][] = $this->title;
                 'id' => 'bulk-delete-btn',
                 'data-url' => Url::to(['bulk-delete']),
             ]); ?>
+            <?php echo Html::button('<i class="fa fa-globe"></i> บันทึกให้ใช้งานได้ทุกบริษัท', [
+                'class' => 'btn btn-success',
+                'id' => 'bulk-product-common-btn',
+                'style' => 'margin-left: 6px;',
+                'data-url' => Url::to(['bulk-set-common']),
+            ]); ?>
             <?= Html::submitButton('Add To Print Tag', [
                 'class' => 'btn btn-primary',
                 'id' => 'print-tag-btn',
@@ -344,11 +350,13 @@ function toggleDeleteButton() {
     if (selected.length > 0) {
         $('#div-delete-btn').show();
         $("#bulk-delete-btn").text("ลบ " + selected.length + " รายการ");
+        $("#bulk-product-common-btn").html('<i class="fa fa-globe"></i> บันทึกให้ใช้งานได้ทุกบริษัท (' + selected.length + ' รายการ)');
         
        //   $('#print-tag-btn').show();
     } else {
         $('#div-delete-btn').hide();
         $("#bulk-delete-btn").text("ลบ");
+        $("#bulk-product-common-btn").html('<i class="fa fa-globe"></i> บันทึกให้ใช้งานได้ทุกบริษัท');
         
        //  $('#print-tag-btn').hide();
     }
@@ -409,6 +417,30 @@ $(document).on('click', '#bulk-delete-btn', function() {
     if (confirm('คุณแน่ใจว่าต้องการลบรายการที่เลือก?')) {
         $.post($(this).data('url'), {ids: keys}, function(response) {
             $.pjax.reload({container: '#p0'}); // หรือ container id จริงของ PJAX
+        });
+    }
+});
+
+$(document).on('click', '#bulk-product-common-btn', function() {
+    var keys = $('#product-grid').yiiGridView('getSelectedRows');
+    if (keys.length === 0) {
+        alert('กรุณาเลือกรายการอย่างน้อย 1 รายการ');
+        return;
+    }
+    if (confirm('ยืนยันบันทึกให้สินค้าที่เลือกจำนวน ' + keys.length + ' รายการ สามารถใช้งานได้ทุกบริษัท?')) {
+        var btn = $(this);
+        btn.prop('disabled', true);
+        $.post(btn.data('url'), {ids: keys}, function(res) {
+            btn.prop('disabled', false);
+            if (res && res.success) {
+                alert(res.message || 'บันทึกสำเร็จ');
+                $.pjax.reload({container: '#p0'});
+            } else {
+                alert((res && res.message) ? res.message : 'เกิดข้อผิดพลาดในการบันทึก');
+            }
+        }).fail(function() {
+            btn.prop('disabled', false);
+            alert('เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์');
         });
     }
 });
