@@ -282,7 +282,7 @@ class Invoice extends ActiveRecord
                 ->andWhere(['r.invoice_type' => self::TYPE_RECEIPT])
                 ->sum('h.amount') ?: 0;
             
-            // 2. Fallback for direct parent-child relation (Tax Invoice -> Receipt)
+            // 2. Fallback for direct parent-child relation (Tax Invoice -> Receipt) or 2-hop (Tax Invoice -> Bill Placement -> Receipt)
             if ($receipt_amount == 0) {
                 $receipt_ids = InvoiceRelation::find()
                     ->alias('rel')
@@ -292,6 +292,18 @@ class Invoice extends ActiveRecord
                     ->andWhere(['r.invoice_type' => self::TYPE_RECEIPT])
                     ->select('r.id')
                     ->column();
+
+                if (empty($receipt_ids)) {
+                    $receipt_ids = InvoiceRelation::find()
+                        ->alias('r1')
+                        ->innerJoin('invoice_relations r2', 'r1.child_invoice_id = r2.parent_invoice_id')
+                        ->innerJoin('invoices r', 'r2.child_invoice_id = r.id')
+                        ->where(['r1.parent_invoice_id' => $this->id])
+                        ->andWhere(['r.status' => self::STATUS_ACTIVE])
+                        ->andWhere(['r.invoice_type' => self::TYPE_RECEIPT])
+                        ->select('r.id')
+                        ->column();
+                }
                 
                 if (!empty($receipt_ids)) {
                     $receipt_amount = self::find()->where(['id' => $receipt_ids])->sum('total_amount') ?: 0;
@@ -307,7 +319,7 @@ class Invoice extends ActiveRecord
                     ->column();
                 
                 if (!empty($parent_ids)) {
-                    // Find all receipts that share the same parents
+                    // Find all receipts that share the same parents and are NOT already linked to another tax invoice
                     $sibling_receipt_ids = InvoiceRelation::find()
                         ->alias('rel')
                         ->innerJoin('invoices r', 'rel.child_invoice_id = r.id')
@@ -316,21 +328,53 @@ class Invoice extends ActiveRecord
                         ->andWhere(['r.invoice_type' => self::TYPE_RECEIPT])
                         ->select('r.id')
                         ->column();
-                        
+
                     if (!empty($sibling_receipt_ids)) {
-                        $receipt_amount = self::find()->where(['id' => $sibling_receipt_ids])->sum('total_amount') ?: 0;
+                        $valid_sibling_ids = [];
+                        foreach ($sibling_receipt_ids as $rid) {
+                            $linkedOtherInv = InvoicePaymentHistory::find()
+                                ->where(['receipt_id' => $rid])
+                                ->andWhere(['!=', 'invoice_id', $this->id])
+                                ->exists();
+                            if (!$linkedOtherInv) {
+                                $valid_sibling_ids[] = $rid;
+                            }
+                        }
+                        if (!empty($valid_sibling_ids)) {
+                            $receipt_amount = self::find()->where(['id' => $valid_sibling_ids])->sum('total_amount') ?: 0;
+                        }
                     }
                 }
             }
 
-            // 4. Fallback for PO Number (when documents are created manually without direct link)
-            if ($receipt_amount == 0 && !empty($this->po_number)) {
+            // 4. Fallback for manual/unlinked receipts (ป้องกันไม่ให้ดึงใบเสร็จที่ผูกกับใบกำกับใบอื่นใน PO เดียวกันมาแสดงผิด)
+            if ($receipt_amount == 0 && !empty($this->invoice_number)) {
                 $receipt_amount = self::find()
-                    ->where(['po_number' => $this->po_number])
-                    ->andWhere(['customer_id' => $this->customer_id]) // ensure it's the same customer
+                    ->where(['po_number' => $this->invoice_number])
+                    ->andWhere(['customer_id' => $this->customer_id])
                     ->andWhere(['invoice_type' => self::TYPE_RECEIPT])
                     ->andWhere(['status' => self::STATUS_ACTIVE])
                     ->sum('total_amount') ?: 0;
+            }
+
+            if ($receipt_amount == 0 && !empty($this->po_number)) {
+                $candidateReceipts = self::find()
+                    ->alias('r')
+                    ->leftJoin('invoice_relations rel', 'rel.child_invoice_id = r.id')
+                    ->leftJoin('invoice_payment_history h', 'h.receipt_id = r.id')
+                    ->where(['r.po_number' => $this->po_number])
+                    ->andWhere(['r.customer_id' => $this->customer_id])
+                    ->andWhere(['r.invoice_type' => self::TYPE_RECEIPT])
+                    ->andWhere(['r.status' => self::STATUS_ACTIVE])
+                    ->andWhere(['rel.id' => null])
+                    ->andWhere(['h.id' => null])
+                    ->all();
+
+                foreach ($candidateReceipts as $cand) {
+                    if (abs((float)$cand->total_amount - (float)$this->total_amount) < 0.1) {
+                        $receipt_amount += (float)$cand->total_amount;
+                    }
+                }
             }
 
             if ($receipt_amount > 0) {
