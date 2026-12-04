@@ -42,15 +42,16 @@ use yii\helpers\Html; ?>
             margin: 0 !important;
             padding: 0 !important;
             font-family: 'THSarabunPSK' !important;
-            font-size: 15px !important;
+            font-size: 18px !important;
             color: #000 !important;
         }
 
         .receipt-container {
             box-shadow: none !important;
             margin: 0 !important;
-            padding: 8px !important;
+            padding: 4px !important;
             max-width: 100% !important;
+            page-break-inside: avoid;
         }
     }
 
@@ -69,15 +70,13 @@ use yii\helpers\Html; ?>
         padding: 5px;
         box-shadow: 0 2px 15px rgba(0, 0, 0, 0.1);
         font-family: 'THSarabunPSK', Arial, sans-serif;
-        font-size: 15px;
-        line-height: 1.15;
+        font-size: 18px;
+        line-height: 1.1;
     }
 
     @media screen {
         .receipt-container {
             min-height: 148mm;
-            max-height: 148mm;
-            overflow: auto;
         }
     }
 
@@ -169,8 +168,8 @@ use yii\helpers\Html; ?>
     }
 
     .receipt-company-address {
-        font-size: 14px;
-        line-height: 1.15;
+        font-size: 16px;
+        line-height: 1.1;
         color: #333;
         font-weight: 700;
         word-break: normal;
@@ -180,16 +179,17 @@ use yii\helpers\Html; ?>
 
     .receipt-row {
         display: flex;
-        margin-bottom: 2px;
+        margin-bottom: 1px;
     }
 
     .receipt-col {
         flex: 1;
-        padding: 2px;
+        padding: 1px 2px;
     }
 
     .receipt-title {
-        font-size: 24px;
+        font-size: 26px;
+        line-height: 1.05;
         font-weight: 800;
         text-align: center;
         color: #0066CC;
@@ -206,13 +206,14 @@ use yii\helpers\Html; ?>
         width: 100%;
         border-collapse: collapse;
         margin-bottom: 2px;
-        font-size: 15px;
+        font-size: 18px;
+        line-height: 1.08;
         border: 1px solid #000;
     }
 
     .receipt-details-table td {
         border: 1px solid #000;
-        padding: 3px 5px;
+        padding: 2px 5px;
         vertical-align: middle;
     }
 
@@ -235,14 +236,15 @@ use yii\helpers\Html; ?>
         width: 100%;
         border-collapse: collapse;
         margin-bottom: 2px;
-        font-size: 15px;
+        font-size: 18px;
+        line-height: 1.08;
         border: 1px solid #000;
     }
 
     .receipt-items-table th,
     .receipt-items-table td {
         border: 1px solid #000;
-        padding: 3px 5px;
+        padding: 2px 5px;
         text-align: center;
         vertical-align: middle;
     }
@@ -252,13 +254,14 @@ use yii\helpers\Html; ?>
         color: black;
         font-weight: 800;
         height: 24px;
-        font-size: 14px;
+        font-size: 16px;
+        line-height: 1.05;
         text-transform: uppercase;
         letter-spacing: 0.3px;
     }
 
     .receipt-items-table td {
-        height: 18px;
+        height: 20px;
         font-weight: 800;
     }
 
@@ -270,6 +273,8 @@ use yii\helpers\Html; ?>
     .receipt-items-table tfoot td {
         background-color: #fff;
         font-weight: 700;
+        font-size: 17px;
+        line-height: 1.05;
     }
 
     .receipt-text-left {
@@ -282,10 +287,10 @@ use yii\helpers\Html; ?>
 
     /* Footer Note */
     .receipt-footer-note {
-        font-size: 13px;
+        font-size: 15px;
         text-align: left;
-        margin: 2px 0;
-        line-height: 1.25;
+        margin: 1px 0;
+        line-height: 1.12;
         color: #555;
     }
 
@@ -293,37 +298,38 @@ use yii\helpers\Html; ?>
     .receipt-payment-signature-table {
         width: 100%;
         border-collapse: collapse;
-        font-size: 13px;
+        font-size: 14px;
+        line-height: 1.08;
         border: 1px solid #000;
     }
 
     .receipt-payment-signature-table td {
         border: 1px solid #000;
-        padding: 3px;
+        padding: 3px 5px;
         vertical-align: top;
     }
 
     .receipt-checkbox {
-        width: 12px;
-        height: 12px;
+        width: 13px;
+        height: 13px;
         border: 1.5px solid #333;
         display: inline-block;
-        margin-right: 5px;
+        margin-right: 3px;
         vertical-align: middle;
         border-radius: 2px;
     }
 
     .receipt-signature-line {
         border-bottom: 1.5px solid #333;
-        height: 40px;
-        margin-bottom: 4px;
+        height: 28px;
+        margin-bottom: 3px;
     }
 
     /* Form Code */
     .receipt-form-code {
         text-align: right;
-        font-size: 12px;
-        margin-top: 2px;
+        font-size: 13px;
+        margin-top: 1px;
         color: #666;
         font-style: italic;
     }
@@ -337,7 +343,7 @@ use yii\helpers\Html; ?>
     .receipt-summary-highlight {
         background: linear-gradient(135deg, #fff9c4 0%, #fff59d 100%);
         font-weight: 800;
-        font-size: 15px;
+        font-size: 19px !important;
     }
 </style>
 
@@ -590,7 +596,7 @@ if (isset($totalModel->total_amount_text) && !empty($totalModel->total_amount_te
 }
 $textEng = \backend\helpers\NumberToText::convert($printTotal);
 
-$itemsPerPage = 12;
+$itemsPerPage = 7;
 $chunks = array_chunk($displayItems, $itemsPerPage);
 if (empty($chunks)) $chunks = [[]];
 
@@ -602,34 +608,34 @@ foreach ($chunks as $pageIndex => $chunk):
 ?>
 <div class="receipt-container" style="<?= $totalPages > 1 ? 'page-break-after: always;' : '' ?>">
     <!-- Header Section -->
-    <div class="receipt-header-section" style="display: flex; align-items: center; justify-content: space-between; min-height: 100px; position: relative;">
+    <div class="receipt-header-section" style="display: flex; align-items: center; justify-content: space-between; min-height: 70px; position: relative;">
         <?php if ($totalPages > 1): ?>
             <div style="position: absolute; top: 0; right: 0; font-size: 16px; font-weight: bold; color: #d32f2f;">
                 Page <?= $pageNumber ?> / <?= $totalPages ?>
             </div>
         <?php endif; ?>
-        <div class="receipt-logo-section" style="min-width: 180px;">
-            <img id="companyLogo" src="<?= $isAricatDefault ? '../../backend/web/uploads/logo/aricat.png' : '../../backend/web/uploads/logo/mco_logo_2.png' ?>" style="max-width: 190px;" alt="">
+        <div class="receipt-logo-section" style="min-width: 150px; margin-right: 8px;">
+            <img id="companyLogo" src="<?= $isAricatDefault ? '../../backend/web/uploads/logo/aricat.png' : '../../backend/web/uploads/logo/mco_logo_2.png' ?>" style="max-width: 160px; max-height: 68px;" alt="">
         </div>
-        <div class="receipt-company-info" style="flex: 1; text-align: left; padding-left: 80px;">
-            <div class="receipt-company-name-thai" id="companyNameThai" style="text-decoration: none; font-size: 28px; text-align: left;">บริษัท <span id="companyNameThaiText"><?= $isAricatDefault ? 'นำคนต่างด้าวมาทำงานในประเทศ อริแคท(ประเทศไทย)' : 'เอ็ม. ซี. โอ.' ?></span> จำกัด (สำนักงานใหญ่)</div>
-            <div class="receipt-company-name-eng" id="companyNameEng" style="font-size: 22px; margin-top: -5px;"><?= $isAricatDefault ? 'ARICAT (THAILAND) CO., LTD.' : 'M.C.O. COMPANY LIMITED' ?></div>
-            <div class="receipt-company-address" id="addressThai" style="font-size: 13px; line-height: 1.2;">
+        <div class="receipt-company-info" style="flex: 1; text-align: left; padding-left: 15px; margin: 0;">
+            <div class="receipt-company-name-thai" id="companyNameThai" style="text-decoration: none; font-size: 30px; line-height: 1.05; text-align: left;">บริษัท <span id="companyNameThaiText"><?= $isAricatDefault ? 'นำคนต่างด้าวมาทำงานในประเทศ อริแคท(ประเทศไทย)' : 'เอ็ม. ซี. โอ.' ?></span> จำกัด (สำนักงานใหญ่)</div>
+            <div class="receipt-company-name-eng" id="companyNameEng" style="font-size: 23px; line-height: 1.05; margin-top: -2px;"><?= $isAricatDefault ? 'ARICAT (THAILAND) CO., LTD.' : 'M.C.O. COMPANY LIMITED' ?></div>
+            <div class="receipt-company-address" id="addressThai" style="font-size: 16px; line-height: 1.1;">
                 <?= $isAricatDefault ? '50/5 หมู่ที่ 4 ตำบลห้วยกะปิ อำเภอเมืองชลบุรี จังหวัดชลบุรี 20000 โทร. 061 - 9784489' : '8/18 ถ.เกาะกลอย ต.เชิงเนิน อ.เมือง จ.ระยอง 21000 โทร 66-(0)3887-5258-59 แฟกซ์ 66-(0)3861-9559' ?>
             </div>
         </div>
-        <div class="tax-info" style="min-width: 180px; text-align: right; font-weight: bold; font-size: 16px;">
+        <div class="tax-info" style="min-width: 165px; text-align: right; font-weight: bold; font-size: 18px;">
             TAXID: <?= $isAricatDefault ? '0215557000320' : '0215543000985' ?>
         </div>
     </div>
 
     <!-- Title and Receipt Info -->
     <div class="receipt-row receipt-compact-row">
-        <div class="receipt-col" style="text-align: left; padding-left: 10px;">
-            <strong id="taxIdLabel" style="font-size: 12px; margin-top: 10px; display: inline-block;">(สำนักงานใหญ่)</strong>
+        <div class="receipt-col" style="text-align: left; padding-left: 8px;">
+            <strong id="taxIdLabel" style="font-size: 15px; margin-top: 4px; display: inline-block;">(สำนักงานใหญ่)</strong>
         </div>
         <div class="receipt-col">
-            <div class="receipt-title" style="<?= $isAricatDefault ? 'background-color: #C58900; color: #fff; padding: 6px 15px; border-radius: 4px;' : '' ?>">ใบเสร็จรับเงิน<br>RECEIPT</div>
+            <div class="receipt-title" style="<?= $isAricatDefault ? 'background-color: #C58900; color: #fff; padding: 4px 12px; border-radius: 4px;' : '' ?>">ใบเสร็จรับเงิน<br>RECEIPT</div>
         </div>
         <div class="receipt-col"></div>
     </div>
@@ -642,7 +648,7 @@ foreach ($chunks as $pageIndex => $chunk):
             <td class="receipt-label-cell" style="width: 12%; border-right: none;">วันที่<br>DATE</td>
             <td class="receipt-data-cell" style="width: 22%;"><?= date('d/m/Y', strtotime($model->invoice_date)) ?></td>
             <td class="receipt-label-cell" style="width: 10%; border-right: none;">เลขที่<br>NO</td>
-            <td class="receipt-data-cell" style="width: 22%;"><?= Html::encode($model->invoice_number) ?></td>
+            <td class="receipt-data-cell" style="width: 25%;"><?= Html::encode($model->invoice_number) ?></td>
         </tr>
         <tr>
             <td class="receipt-label-cell" rowspan="2" style="border-right: none;">ขายให้<br>SALE TO</td>
@@ -757,7 +763,7 @@ foreach ($chunks as $pageIndex => $chunk):
                 <td class="receipt-text-right" style="border: 1px solid #000; border-top: none;"><strong style="font-weight: 800;"><?= number_format($printVat, 2) ?></strong></td>
             </tr>
             <tr>
-                <td colspan="3" class="receipt-summary-highlight" style="border: none; padding: 6px;">
+                <td colspan="3" class="receipt-summary-highlight" style="border: none; padding: 4px 6px;">
                     <strong id="amountText" data-th="<?= Html::encode($textThai) ?>" data-en="<?= Html::encode($textEng) ?>">
                         <?= Html::encode($textThai) ?>
                     </strong>
@@ -771,51 +777,51 @@ foreach ($chunks as $pageIndex => $chunk):
     <!-- Payment and Signature Section -->
     <table class="receipt-payment-signature-table" style="<?= !$isLastPage ? 'visibility: hidden;' : '' ?>">
         <tr>
-            <td style="width: 40%; padding: 15px 8px; vertical-align: middle;">
-                <div style="display: flex; align-items: center; gap: 8px;">
-                    <strong style="font-size: 11px; white-space: nowrap;">ชำระโดย PAID BY</strong>
-                    <div style="display: flex; align-items: center; gap: 4px;">
-                        <span class="receipt-checkbox"></span> <strong style="font-size: 11px;">เงินสด CASH</strong>
+            <td style="width: 44%; padding: 6px 6px; vertical-align: middle;">
+                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: nowrap;">
+                    <strong style="font-size: 14px; white-space: nowrap;">ชำระโดย PAID BY</strong>
+                    <div style="display: flex; align-items: center; gap: 2px; white-space: nowrap;">
+                        <span class="receipt-checkbox"></span> <strong style="font-size: 14px;">เงินสด CASH</strong>
                     </div>
-                    <div style="display: flex; align-items: center; gap: 4px;">
-                        <span class="receipt-checkbox"></span> <strong style="font-size: 11px;">เช็ค CHEQUE</strong>
+                    <div style="display: flex; align-items: center; gap: 2px; white-space: nowrap;">
+                        <span class="receipt-checkbox"></span> <strong style="font-size: 14px;">เช็ค CHEQUE</strong>
                     </div>
-                    <div style="display: flex; align-items: center; gap: 4px;">
-                        <span class="receipt-checkbox"></span> <strong style="font-size: 11px;">เงินโอน TRANSFER</strong>
+                    <div style="display: flex; align-items: center; gap: 2px; white-space: nowrap;">
+                        <span class="receipt-checkbox"></span> <strong style="font-size: 14px;">เงินโอน TRANSFER</strong>
                     </div>
                 </div>
             </td>
-            <td colspan="2" style="padding: 15px 8px; vertical-align: middle; font-size: 11px;">
-                <div style="display: flex; align-items: center; gap: 15px;">
-                    <div style="display: flex; align-items: baseline; flex: 1.2;">
+            <td colspan="2" style="padding: 6px 6px; vertical-align: middle; font-size: 14px;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <div style="display: flex; align-items: baseline; flex: 1.1;">
                         <strong style="white-space: nowrap;">ธนาคาร BANK:</strong>
-                        <div style="flex-grow: 1; border-bottom: 1px solid #000; margin-left: 8px; height: 14px;"></div>
+                        <div style="flex-grow: 1; border-bottom: 1px solid #000; margin-left: 5px; height: 14px;"></div>
                     </div>
-                    <div style="display: flex; align-items: baseline; flex: 1;">
+                    <div style="display: flex; align-items: baseline; flex: 1.1;">
                         <strong style="white-space: nowrap;">เลขที่เช็ค CHEQUE NO.:</strong>
-                        <div style="flex-grow: 1; border-bottom: 1px solid #000; margin-left: 8px; height: 14px;"></div>
+                        <div style="flex-grow: 1; border-bottom: 1px solid #000; margin-left: 5px; height: 14px;"></div>
                     </div>
-                    <div style="display: flex; align-items: baseline; flex: 1;">
+                    <div style="display: flex; align-items: baseline; flex: 0.9;">
                         <strong style="white-space: nowrap;">ลงวันที่ DATE:</strong>
-                        <div style="flex-grow: 1; border-bottom: 1px solid #000; margin-left: 8px; height: 14px;"></div>
+                        <div style="flex-grow: 1; border-bottom: 1px solid #000; margin-left: 5px; height: 14px;"></div>
                     </div>
                 </div>
             </td>
         </tr>
         <tr>
-            <td style="text-align: center; width: 35%; padding: 10px; height: 100px; vertical-align: bottom;">
+            <td style="text-align: center; width: 35%; padding: 5px 8px; height: 66px; vertical-align: bottom;">
                 <div class="receipt-signature-line"></div>
-                <strong style="font-size: 10px;">จำนวนเงิน / AMOUNT</strong>
+                <strong style="font-size: 14px;">จำนวนเงิน / AMOUNT</strong>
             </td>
-            <td style="text-align: center; width: 32.5%; padding: 10px; height: 100px; vertical-align: bottom;">
+            <td style="text-align: center; width: 32.5%; padding: 5px 8px; height: 66px; vertical-align: bottom;">
                 <div class="receipt-signature-line"></div>
-                <strong style="font-size: 10px;">ผู้รับเงิน / COLLECTOR</strong><br>
-                <strong style="font-size: 10px;">วันที่ / DATE</strong>
+                <strong style="font-size: 14px;">ผู้รับเงิน / COLLECTOR</strong><br>
+                <strong style="font-size: 14px;">วันที่ / DATE</strong>
             </td>
-            <td style="text-align: center; width: 32.5%; padding: 10px; height: 100px; vertical-align: bottom;">
+            <td style="text-align: center; width: 32.5%; padding: 5px 8px; height: 66px; vertical-align: bottom;">
                 <div class="receipt-signature-line"></div>
-                <strong style="font-size: 10px;">ผู้จัดการ / ผู้มีอำนาจลงนาม</strong><br>
-                <strong style="font-size: 10px;">MANAGER / AUTHORIZED SIGNATURE</strong>
+                <strong style="font-size: 14px;">ผู้จัดการ / ผู้มีอำนาจลงนาม</strong><br>
+                <strong style="font-size: 14px;">MANAGER / AUTHORIZED SIGNATURE</strong>
             </td>
         </tr>
     </table>
