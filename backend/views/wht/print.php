@@ -189,7 +189,13 @@ $desc_text = $model->wht_desc == 'อื่นๆ' || $model->wht_desc == 'อ�
             ?>
             <b>ผู้ถูกหักภาษี ณ ที่จ่าย:</b><br>
             ชื่อ: <b><?= $model->vendor ? Html::encode($model->vendor->name) . Html::encode($vendorBranch) : '-' ?></b><br>
-            ที่อยู่: <b><?= $model->vendor ? Html::encode(\backend\models\Vendor::findFullAddress($model->vendor_id)) : '-' ?></b><br>
+            ที่อยู่: <b><?php
+                $vendorAddr = $model->vendor ? \backend\models\Vendor::findFullAddress($model->vendor_id) : '';
+                if (empty($vendorAddr) && $model->vendor && !empty($model->vendor->full_address)) {
+                    $vendorAddr = trim($model->vendor->full_address);
+                }
+                echo !empty($vendorAddr) ? Html::encode($vendorAddr) : '-';
+            ?></b><br>
             เลขประจำตัวผู้เสียภาษีอากร: <b><?= $model->vendor ? Html::encode($model->vendor->taxid) : '-' ?></b>
         </div>
 

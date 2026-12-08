@@ -224,7 +224,7 @@ class AddressHelper
             return '';
         }
 
-        return self::formatFullAddress([
+        $formatted = self::formatFullAddress([
             'home_number' => $customer->home_number ?? '',
             'aisle' => $customer->aisle ?? '',
             'street' => $customer->street ?? '',
@@ -233,6 +233,12 @@ class AddressHelper
             'province_name' => $customer->province_name ?? '',
             'zipcode' => $customer->zipcode ?? '',
         ]);
+
+        if (!empty($formatted)) {
+            return $formatted;
+        }
+
+        return isset($customer->full_address) ? trim((string)$customer->full_address) : '';
     }
 
     /**
@@ -246,7 +252,7 @@ class AddressHelper
             return '';
         }
 
-        return self::formatFullAddress([
+        $formatted = self::formatFullAddress([
             'home_number' => $vendor->home_number ?? '',
             'aisle' => $vendor->aisle ?? '',
             'street' => $vendor->street ?? '',
@@ -255,5 +261,11 @@ class AddressHelper
             'province_name' => $vendor->province_name ?? '',
             'zipcode' => $vendor->zipcode ?? '',
         ]);
+
+        if (!empty($formatted)) {
+            return $formatted;
+        }
+
+        return isset($vendor->full_address) ? trim((string)$vendor->full_address) : '';
     }
 }
