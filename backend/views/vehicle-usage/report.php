@@ -16,335 +16,410 @@ use yii\helpers\Url;
 /** @var array $byVehicle */
 /** @var array $byDriver */
 
-$this->title = 'รายงานสรุปการใช้รถ';
+$this->title = 'รายงานสรุปการใช้รถยนต์';
+$this->params['breadcrumbs'][] = $this->title;
+
 $tabs = [
-    'date' => ['label' => 'ตามวันที่', 'icon' => 'fa-calendar-days'],
-    'job' => ['label' => 'ตาม Job', 'icon' => 'fa-briefcase'],
-    'vehicle' => ['label' => 'ตามรถ', 'icon' => 'fa-car'],
-    'driver' => ['label' => 'ตามพนักงาน', 'icon' => 'fa-users'],
+    'date' => ['label' => 'สรุปตามวันที่', 'icon' => 'fas fa-calendar-alt'],
+    'job' => ['label' => 'สรุปตาม Job (ต้นทุน)', 'icon' => 'fas fa-briefcase'],
+    'vehicle' => ['label' => 'สรุปตามทะเบียนรถ', 'icon' => 'fas fa-car'],
+    'driver' => ['label' => 'สรุปตามพนักงาน', 'icon' => 'fas fa-users'],
 ];
 ?>
+<style>
+@media print {
+    .no-print, .main-sidebar, .main-header, .main-footer, .content-header { display: none !important; }
+    .content-wrapper { margin-left: 0 !important; }
+    .card { border: none !important; box-shadow: none !important; }
+}
+.vu-table thead th {
+    background-color: #343a40;
+    color: #fff;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+.vu-subtotal-row {
+    background-color: #eef2f7 !important;
+    font-weight: 700;
+}
+.vu-grand-row {
+    background-color: #212529 !important;
+    color: #fff !important;
+    font-weight: 700;
+}
+</style>
 
-<div class="space-y-4">
-    <!-- Report Type Tabs -->
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-1.5 grid grid-cols-4 gap-1">
-        <?php foreach ($tabs as $tKey => $tInfo): ?>
-            <a href="<?= Url::to(['vehicle-usage/report', 'tab' => $tKey, 'date_from' => $date_from, 'date_to' => $date_to, 'vehicle_id' => $vehicle_id, 'job_no' => $job_no]) ?>"
-               class="flex flex-col sm:flex-row items-center justify-center gap-1 py-2 px-2 rounded-xl text-[11px] sm:text-xs font-semibold transition <?= $tab === $tKey ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100' ?>">
-                <i class="fa-solid <?= $tInfo['icon'] ?>"></i>
-                <span><?= $tInfo['label'] ?></span>
+<div class="vehicle-usage-report">
+    <!-- Tabs + Quick Links -->
+    <div class="d-flex justify-content-between align-items-center flex-wrap mb-3 no-print">
+        <ul class="nav nav-pills">
+            <?php foreach ($tabs as $tKey => $tInfo): ?>
+                <li class="nav-item mr-1">
+                    <a class="nav-link <?= $tab === $tKey ? 'active' : 'bg-white border' ?>"
+                       href="<?= Url::to(['vehicle-usage/report', 'tab' => $tKey, 'date_from' => $date_from, 'date_to' => $date_to, 'vehicle_id' => $vehicle_id, 'job_no' => $job_no]) ?>">
+                        <i class="<?= $tInfo['icon'] ?> mr-1"></i> <?= $tInfo['label'] ?>
+                    </a>
+                </li>
+            <?php endforeach; ?>
+        </ul>
+        <div class="mt-2 mt-md-0">
+            <a href="<?= Url::to(['vehicle-usage/form']) ?>" class="btn btn-primary btn-sm">
+                <i class="fas fa-mobile-alt mr-1"></i> ไปหน้าบันทึกใช้รถ (Mobile)
             </a>
-        <?php endforeach; ?>
+            <button type="button" onclick="window.print()" class="btn btn-secondary btn-sm">
+                <i class="fas fa-print mr-1"></i> พิมพ์รายงาน
+            </button>
+        </div>
     </div>
 
     <!-- Filter Card -->
-    <form method="get" class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-3.5 space-y-2.5">
-        <input type="hidden" name="r" value="vehicle-usage/report">
-        <input type="hidden" name="tab" value="<?= Html::encode($tab) ?>">
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <div>
-                <label class="block text-[11px] font-medium text-slate-500 mb-1">จากวันที่</label>
-                <input type="date" name="date_from" value="<?= Html::encode($date_from) ?>"
-                       class="w-full h-10 px-2.5 rounded-xl border border-slate-300 bg-slate-50 text-xs sm:text-sm outline-none focus:border-blue-500">
-            </div>
-            <div>
-                <label class="block text-[11px] font-medium text-slate-500 mb-1">ถึงวันที่</label>
-                <input type="date" name="date_to" value="<?= Html::encode($date_to) ?>"
-                       class="w-full h-10 px-2.5 rounded-xl border border-slate-300 bg-slate-50 text-xs sm:text-sm outline-none focus:border-blue-500">
-            </div>
-            <div>
-                <label class="block text-[11px] font-medium text-slate-500 mb-1">ทะเบียนรถ</label>
-                <select name="vehicle_id" class="w-full h-10 px-2.5 rounded-xl border border-slate-300 bg-slate-50 text-xs sm:text-sm outline-none focus:border-blue-500">
-                    <option value="">ทุกคัน</option>
-                    <?php foreach ($vehicles as $v): ?>
-                        <option value="<?= $v->id ?>" <?= $vehicle_id == $v->id ? 'selected' : '' ?>><?= Html::encode($v->license_plate) ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-            <div>
-                <label class="block text-[11px] font-medium text-slate-500 mb-1">Job ID</label>
-                <input type="text" name="job_no" value="<?= Html::encode($job_no ?? '') ?>" placeholder="เช่น RY-QT..."
-                       class="w-full h-10 px-2.5 rounded-xl border border-slate-300 bg-slate-50 text-xs sm:text-sm outline-none focus:border-blue-500">
-            </div>
-        </div>
-        <div class="flex items-center gap-2">
-            <button type="submit" class="flex-1 h-10 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition">
-                <i class="fa-solid fa-filter"></i> แสดงรายงาน
-            </button>
-            <button type="button" onclick="window.print()" class="h-10 px-3.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-medium flex items-center gap-1.5 transition">
-                <i class="fa-solid fa-print"></i> พิมพ์
-            </button>
-        </div>
-    </form>
-
-    <!-- KPI Summary Strip -->
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-        <div class="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-sm">
-            <div class="text-[11px] text-slate-500">ระยะทางรวม</div>
-            <div class="text-lg font-bold text-blue-700"><?= number_format($grandTotal['distance'], 1) ?> <span class="text-xs font-normal text-slate-400">กม.</span></div>
-        </div>
-        <div class="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-sm">
-            <div class="text-[11px] text-slate-500">ค่าใช้จ่ายรถ</div>
-            <div class="text-lg font-bold text-emerald-700"><?= number_format($grandTotal['fuel_cost'], 2) ?> <span class="text-xs font-normal text-slate-400">฿</span></div>
-        </div>
-        <div class="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-sm">
-            <div class="text-[11px] text-slate-500">ค่าจ้างรวม</div>
-            <div class="text-lg font-bold text-indigo-700"><?= number_format($grandTotal['daily_rate'], 2) ?> <span class="text-xs font-normal text-slate-400">฿</span></div>
-        </div>
-        <div class="bg-gradient-to-br from-slate-900 to-blue-950 text-white rounded-2xl p-3 shadow-sm">
-            <div class="text-[11px] text-slate-300">ค่าใช้จ่ายรวม</div>
-            <div class="text-lg font-bold text-amber-400"><?= number_format($grandTotal['total_cost'], 2) ?> <span class="text-xs font-normal text-slate-300">฿</span></div>
+    <div class="card shadow-sm mb-3 no-print">
+        <div class="card-body py-3">
+            <form method="get" class="mb-0">
+                <input type="hidden" name="r" value="vehicle-usage/report">
+                <input type="hidden" name="tab" value="<?= Html::encode($tab) ?>">
+                <div class="row align-items-end">
+                    <div class="col-md-2 col-6 mb-2 mb-md-0">
+                        <label class="small font-weight-bold mb-1">จากวันที่</label>
+                        <input type="date" name="date_from" value="<?= Html::encode($date_from) ?>" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-2 col-6 mb-2 mb-md-0">
+                        <label class="small font-weight-bold mb-1">ถึงวันที่</label>
+                        <input type="date" name="date_to" value="<?= Html::encode($date_to) ?>" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-3 col-6 mb-2 mb-md-0">
+                        <label class="small font-weight-bold mb-1">ทะเบียนรถ</label>
+                        <select name="vehicle_id" class="form-control form-control-sm">
+                            <option value="">-- ทุกคัน --</option>
+                            <?php foreach ($vehicles as $v): ?>
+                                <option value="<?= $v->id ?>" <?= $vehicle_id == $v->id ? 'selected' : '' ?>>
+                                    <?= Html::encode($v->getDisplayName()) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="col-md-3 col-6 mb-2 mb-md-0">
+                        <label class="small font-weight-bold mb-1">Job ID / ประเภทงาน</label>
+                        <input type="text" name="job_no" value="<?= Html::encode($job_no ?? '') ?>" class="form-control form-control-sm" placeholder="เช่น RY-QT26...">
+                    </div>
+                    <div class="col-md-2 col-12">
+                        <button type="submit" class="btn btn-primary btn-sm btn-block">
+                            <i class="fas fa-search mr-1"></i> แสดงรายงาน
+                        </button>
+                    </div>
+                </div>
+            </form>
         </div>
     </div>
 
-    <!-- TAB 1: รายงานสรุปตามวันที่ (Pivot Style ตาม Google Sheet) -->
-    <?php if ($tab === 'date'): ?>
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
-            <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50">
-                <h2 class="text-sm font-bold text-slate-800"><i class="fa-solid fa-calendar-days text-blue-600 mr-1.5"></i>รายงานสรุปการใช้รถตามวันที่</h2>
-                <span class="text-xs text-slate-500"><?= count($byDate) ?> วัน / <?= $grandTotal['trips'] ?> เที่ยว</span>
+    <!-- KPI Summary Boxes -->
+    <div class="row mb-3">
+        <div class="col-md-3 col-6">
+            <div class="small-box bg-info">
+                <div class="inner">
+                    <h3><?= number_format($grandTotal['distance'], 1) ?> <small style="font-size: 14px;">กม.</small></h3>
+                    <p>ระยะทางรวม (<?= number_format($grandTotal['trips']) ?> เที่ยว)</p>
+                </div>
+                <div class="icon"><i class="fas fa-road"></i></div>
             </div>
-            <?php if (empty($byDate)): ?>
-                <div class="p-8 text-center text-sm text-slate-400">ไม่พบข้อมูลในช่วงวันที่ที่เลือก</div>
-            <?php else: ?>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-xs text-left border-collapse">
-                        <thead>
-                            <tr class="bg-indigo-900 text-white text-[11px]">
-                                <th class="py-2.5 px-3 whitespace-nowrap">วันที่</th>
-                                <th class="py-2.5 px-3 whitespace-nowrap">Job ID</th>
-                                <th class="py-2.5 px-3 whitespace-nowrap">ทะเบียนรถ</th>
-                                <th class="py-2.5 px-2.5 text-right whitespace-nowrap">ระยะทางรวม</th>
-                                <th class="py-2.5 px-2.5 text-right whitespace-nowrap">ค่าใช้จ่ายรถ</th>
-                                <th class="py-2.5 px-2.5 text-center whitespace-nowrap">จำนวนผู้ใช้รถ</th>
-                                <th class="py-2.5 px-2.5 text-right whitespace-nowrap">ค่าจ้างรวม</th>
-                                <th class="py-2.5 px-3 text-right whitespace-nowrap">รวมทั้งหมด</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100">
-                            <?php foreach ($byDate as $dKey => $dGroup): ?>
-                                <?php $dateDisplay = date('j/n/Y', strtotime($dKey)); ?>
-                                <?php foreach ($dGroup['rows'] as $rIdx => $r): ?>
-                                    <tr class="hover:bg-blue-50/40 date-row-<?= Html::encode($dKey) ?>">
-                                        <td class="py-2 px-3 font-semibold text-slate-700 whitespace-nowrap">
-                                            <?php if ($rIdx === 0): ?>
-                                                <button type="button" onclick="toggleDateGroup('<?= Html::encode($dKey) ?>')" class="inline-flex items-center gap-1 text-blue-700 hover:underline">
-                                                    <i class="fa-solid fa-square-minus text-[11px]" id="icon-<?= Html::encode($dKey) ?>"></i>
-                                                    <span><?= $dateDisplay ?></span>
-                                                </button>
-                                            <?php endif; ?>
-                                        </td>
-                                        <td class="py-2 px-3 whitespace-nowrap">
-                                            <span class="font-medium text-slate-800"><?= Html::encode($r['job_no']) ?></span>
-                                            <?php if (!empty($r['job_description']) && $r['job_description'] !== $r['job_no']): ?>
-                                                <span class="text-[10px] text-slate-400 ml-1"><?= Html::encode($r['job_description']) ?></span>
-                                            <?php endif; ?>
-                                        </td>
-                                        <td class="py-2 px-3 whitespace-nowrap text-slate-700"><?= Html::encode($r['plate']) ?></td>
-                                        <td class="py-2 px-2.5 text-right font-medium text-blue-700"><?= number_format($r['distance'], 1) ?></td>
-                                        <td class="py-2 px-2.5 text-right font-medium text-slate-800"><?= number_format($r['fuel_cost'], 2) ?></td>
-                                        <td class="py-2 px-2.5 text-center text-slate-700"><?= $r['passengers'] ?></td>
-                                        <td class="py-2 px-2.5 text-right text-slate-700"><?= number_format($r['daily_rate'], 2) ?></td>
-                                        <td class="py-2 px-3 text-right font-bold text-emerald-700"><?= number_format($r['total_cost'], 2) ?></td>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="small-box bg-success">
+                <div class="inner">
+                    <h3><?= number_format($grandTotal['fuel_cost'], 2) ?> <small style="font-size: 14px;">฿</small></h3>
+                    <p>ค่าใช้จ่ายรถ (ตาม Fuel Rate)</p>
+                </div>
+                <div class="icon"><i class="fas fa-gas-pump"></i></div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="small-box bg-primary">
+                <div class="inner">
+                    <h3><?= number_format($grandTotal['daily_rate'], 2) ?> <small style="font-size: 14px;">฿</small></h3>
+                    <p>ค่าจ้างรวม (Rate พนักงาน)</p>
+                </div>
+                <div class="icon"><i class="fas fa-users"></i></div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="small-box bg-dark">
+                <div class="inner">
+                    <h3 class="text-warning"><?= number_format($grandTotal['total_cost'], 2) ?> <small style="font-size: 14px; color: #fff;">฿</small></h3>
+                    <p>ค่าใช้จ่ายรวมทั้งหมด</p>
+                </div>
+                <div class="icon"><i class="fas fa-coins"></i></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 1: สรุปตามวันที่ (Pivot Style) -->
+    <?php if ($tab === 'date'): ?>
+        <div class="card shadow-sm">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="fas fa-calendar-alt text-primary mr-2"></i>รายงานสรุปการใช้รถตามวันที่ (<?= date('d/m/Y', strtotime($date_from)) ?> - <?= date('d/m/Y', strtotime($date_to)) ?>)</h5>
+                <span class="badge badge-info"><?= count($byDate) ?> วัน / <?= $grandTotal['trips'] ?> เที่ยว</span>
+            </div>
+            <div class="card-body p-0">
+                <?php if (empty($byDate)): ?>
+                    <div class="text-center text-muted py-5">ไม่พบข้อมูลการใช้รถในช่วงวันที่ที่เลือก</div>
+                <?php else: ?>
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-sm table-hover mb-0 vu-table">
+                            <thead>
+                                <tr>
+                                    <th style="width: 130px;">วันที่</th>
+                                    <th>Job ID</th>
+                                    <th style="width: 140px;">ทะเบียนรถ</th>
+                                    <th>คนขับ / ผู้ติดตาม</th>
+                                    <th class="text-right" style="width: 110px;">ระยะทางรวม</th>
+                                    <th class="text-right" style="width: 110px;">ค่าใช้จ่ายรถ</th>
+                                    <th class="text-center" style="width: 100px;">จำนวนผู้ใช้รถ</th>
+                                    <th class="text-right" style="width: 110px;">ค่าจ้างรวม</th>
+                                    <th class="text-right" style="width: 120px;">รวมทั้งหมด</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($byDate as $dKey => $dGroup): ?>
+                                    <?php $dateDisplay = date('j/n/Y', strtotime($dKey)); ?>
+                                    <?php foreach ($dGroup['rows'] as $rIdx => $r): ?>
+                                        <tr class="date-row-<?= Html::encode($dKey) ?>">
+                                            <td class="font-weight-bold">
+                                                <?php if ($rIdx === 0): ?>
+                                                    <a href="javascript:void(0)" onclick="toggleDateGroup('<?= Html::encode($dKey) ?>')" class="text-primary">
+                                                        <i class="fas fa-minus-square mr-1" id="icon-<?= Html::encode($dKey) ?>"></i><?= $dateDisplay ?>
+                                                    </a>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td>
+                                                <strong><?= Html::encode($r['job_no']) ?></strong>
+                                                <?php if (!empty($r['job_description']) && $r['job_description'] !== $r['job_no']): ?>
+                                                    <small class="text-muted ml-1">(<?= Html::encode($r['job_description']) ?>)</small>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td><?= Html::encode($r['plate']) ?></td>
+                                            <td>
+                                                <?= Html::encode($r['driver']) ?>
+                                                <?php if (!empty($r['companions'])): ?>
+                                                    <small class="text-muted d-block">ผู้ติดตาม: <?= Html::encode($r['companions']) ?></small>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td class="text-right text-primary font-weight-bold"><?= number_format($r['distance'], 1) ?></td>
+                                            <td class="text-right"><?= number_format($r['fuel_cost'], 2) ?></td>
+                                            <td class="text-center"><?= $r['passengers'] ?></td>
+                                            <td class="text-right"><?= number_format($r['daily_rate'], 2) ?></td>
+                                            <td class="text-right font-weight-bold text-success"><?= number_format($r['total_cost'], 2) ?></td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                    <tr class="vu-subtotal-row">
+                                        <td colspan="4"><?= $dateDisplay ?> รวม (<?= count($dGroup['rows']) ?> เที่ยว)</td>
+                                        <td class="text-right text-primary"><?= number_format($dGroup['distance'], 1) ?></td>
+                                        <td class="text-right"><?= number_format($dGroup['fuel_cost'], 2) ?></td>
+                                        <td class="text-center"><?= $dGroup['passengers'] ?></td>
+                                        <td class="text-right"><?= number_format($dGroup['daily_rate'], 2) ?></td>
+                                        <td class="text-right text-success"><?= number_format($dGroup['total_cost'], 2) ?></td>
                                     </tr>
                                 <?php endforeach; ?>
-                                <!-- Daily Subtotal Row -->
-                                <tr class="bg-slate-100/90 font-bold text-slate-800 border-t border-slate-200">
-                                    <td colspan="3" class="py-2 px-3"><?= $dateDisplay ?> รวม (<?= count($dGroup['rows']) ?> เที่ยว)</td>
-                                    <td class="py-2 px-2.5 text-right text-blue-800"><?= number_format($dGroup['distance'], 1) ?></td>
-                                    <td class="py-2 px-2.5 text-right"><?= number_format($dGroup['fuel_cost'], 2) ?></td>
-                                    <td class="py-2 px-2.5 text-center"><?= $dGroup['passengers'] ?></td>
-                                    <td class="py-2 px-2.5 text-right"><?= number_format($dGroup['daily_rate'], 2) ?></td>
-                                    <td class="py-2 px-3 text-right text-emerald-800"><?= number_format($dGroup['total_cost'], 2) ?></td>
+                            </tbody>
+                            <tfoot>
+                                <tr class="vu-grand-row">
+                                    <td colspan="4">รวมทั้งหมด (<?= $grandTotal['trips'] ?> เที่ยว)</td>
+                                    <td class="text-right"><?= number_format($grandTotal['distance'], 1) ?></td>
+                                    <td class="text-right"><?= number_format($grandTotal['fuel_cost'], 2) ?></td>
+                                    <td class="text-center"><?= $grandTotal['passengers'] ?></td>
+                                    <td class="text-right"><?= number_format($grandTotal['daily_rate'], 2) ?></td>
+                                    <td class="text-right text-warning"><?= number_format($grandTotal['total_cost'], 2) ?></td>
                                 </tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                        <tfoot>
-                            <tr class="bg-slate-900 text-white font-bold text-xs">
-                                <td colspan="3" class="py-2.5 px-3">รวมทั้งหมด (<?= $grandTotal['trips'] ?> เที่ยว)</td>
-                                <td class="py-2.5 px-2.5 text-right"><?= number_format($grandTotal['distance'], 1) ?></td>
-                                <td class="py-2.5 px-2.5 text-right"><?= number_format($grandTotal['fuel_cost'], 2) ?></td>
-                                <td class="py-2.5 px-2.5 text-center"><?= $grandTotal['passengers'] ?></td>
-                                <td class="py-2.5 px-2.5 text-right"><?= number_format($grandTotal['daily_rate'], 2) ?></td>
-                                <td class="py-2.5 px-3 text-right text-amber-400"><?= number_format($grandTotal['total_cost'], 2) ?></td>
-                            </tr>
-                        </tfoot>
-                    </table>
-                </div>
-            <?php endif; ?>
+                            </tfoot>
+                        </table>
+                    </div>
+                <?php endif; ?>
+            </div>
         </div>
 
-    <!-- TAB 2: รายงานสรุปตาม Job (ต้นทุน Job) -->
+    <!-- TAB 2: สรุปตาม Job -->
     <?php elseif ($tab === 'job'): ?>
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
-            <div class="px-4 py-3 border-b border-slate-100 bg-slate-50 flex items-center justify-between">
-                <h2 class="text-sm font-bold text-slate-800"><i class="fa-solid fa-briefcase text-blue-600 mr-1.5"></i>รายงานสรุปต้นทุนการใช้รถตาม Job</h2>
-                <span class="text-xs text-slate-500"><?= count($byJob) ?> Job</span>
+        <div class="card shadow-sm">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="fas fa-briefcase text-primary mr-2"></i>รายงานสรุปต้นทุนการใช้รถตาม Job</h5>
+                <span class="badge badge-info"><?= count($byJob) ?> Job</span>
             </div>
-            <?php if (empty($byJob)): ?>
-                <div class="p-8 text-center text-sm text-slate-400">ไม่พบข้อมูล</div>
-            <?php else: ?>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-xs text-left border-collapse">
-                        <thead>
-                            <tr class="bg-indigo-900 text-white text-[11px]">
-                                <th class="py-2.5 px-3">Job ID</th>
-                                <th class="py-2.5 px-2.5 text-center">เที่ยว</th>
-                                <th class="py-2.5 px-2.5 text-right">ระยะทาง (กม.)</th>
-                                <th class="py-2.5 px-2.5 text-right">ค่าใช้จ่ายรถ</th>
-                                <th class="py-2.5 px-2.5 text-right">ค่าจ้างรวม</th>
-                                <th class="py-2.5 px-3 text-right">ต้นทุนรวม</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100">
-                            <?php foreach ($byJob as $j): ?>
-                                <tr class="hover:bg-blue-50/40">
-                                    <td class="py-2.5 px-3 font-semibold text-slate-800">
-                                        <?= Html::encode($j['job_no']) ?>
-                                        <?php if (!empty($j['job_description']) && $j['job_description'] !== $j['job_no']): ?>
-                                            <div class="text-[10px] text-slate-400 font-normal"><?= Html::encode($j['job_description']) ?></div>
-                                        <?php endif; ?>
-                                    </td>
-                                    <td class="py-2.5 px-2.5 text-center"><?= $j['trips'] ?></td>
-                                    <td class="py-2.5 px-2.5 text-right text-blue-700 font-medium"><?= number_format($j['distance'], 1) ?></td>
-                                    <td class="py-2.5 px-2.5 text-right"><?= number_format($j['fuel_cost'], 2) ?></td>
-                                    <td class="py-2.5 px-2.5 text-right"><?= number_format($j['daily_rate'], 2) ?></td>
-                                    <td class="py-2.5 px-3 text-right font-bold text-emerald-700"><?= number_format($j['total_cost'], 2) ?></td>
+            <div class="card-body p-0">
+                <?php if (empty($byJob)): ?>
+                    <div class="text-center text-muted py-5">ไม่พบข้อมูล</div>
+                <?php else: ?>
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-sm table-hover mb-0 vu-table">
+                            <thead>
+                                <tr>
+                                    <th>Job ID</th>
+                                    <th class="text-center" style="width: 90px;">จำนวนเที่ยว</th>
+                                    <th class="text-right" style="width: 130px;">ระยะทาง (กม.)</th>
+                                    <th class="text-right" style="width: 130px;">ค่าใช้จ่ายรถ</th>
+                                    <th class="text-right" style="width: 130px;">ค่าจ้างรวม</th>
+                                    <th class="text-right" style="width: 130px;">ทางด่วน/อื่นๆ</th>
+                                    <th class="text-right" style="width: 140px;">ต้นทุนรวมทั้งหมด</th>
                                 </tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                        <tfoot>
-                            <tr class="bg-slate-900 text-white font-bold">
-                                <td class="py-2.5 px-3">รวมทั้งหมด</td>
-                                <td class="py-2.5 px-2.5 text-center"><?= $grandTotal['trips'] ?></td>
-                                <td class="py-2.5 px-2.5 text-right"><?= number_format($grandTotal['distance'], 1) ?></td>
-                                <td class="py-2.5 px-2.5 text-right"><?= number_format($grandTotal['fuel_cost'], 2) ?></td>
-                                <td class="py-2.5 px-2.5 text-right"><?= number_format($grandTotal['daily_rate'], 2) ?></td>
-                                <td class="py-2.5 px-3 text-right text-amber-400"><?= number_format($grandTotal['total_cost'], 2) ?></td>
-                            </tr>
-                        </tfoot>
-                    </table>
-                </div>
-            <?php endif; ?>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($byJob as $j): ?>
+                                    <tr>
+                                        <td>
+                                            <strong><?= Html::encode($j['job_no']) ?></strong>
+                                            <?php if (!empty($j['job_description']) && $j['job_description'] !== $j['job_no']): ?>
+                                                <small class="text-muted ml-1">(<?= Html::encode($j['job_description']) ?>)</small>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td class="text-center"><?= $j['trips'] ?></td>
+                                        <td class="text-right text-primary font-weight-bold"><?= number_format($j['distance'], 1) ?></td>
+                                        <td class="text-right"><?= number_format($j['fuel_cost'], 2) ?></td>
+                                        <td class="text-right"><?= number_format($j['daily_rate'], 2) ?></td>
+                                        <td class="text-right"><?= number_format($j['toll_other'], 2) ?></td>
+                                        <td class="text-right font-weight-bold text-success"><?= number_format($j['total_cost'], 2) ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                            <tfoot>
+                                <tr class="vu-grand-row">
+                                    <td>รวมทั้งหมด</td>
+                                    <td class="text-center"><?= $grandTotal['trips'] ?></td>
+                                    <td class="text-right"><?= number_format($grandTotal['distance'], 1) ?></td>
+                                    <td class="text-right"><?= number_format($grandTotal['fuel_cost'], 2) ?></td>
+                                    <td class="text-right"><?= number_format($grandTotal['daily_rate'], 2) ?></td>
+                                    <td class="text-right"><?= number_format($grandTotal['toll_other'], 2) ?></td>
+                                    <td class="text-right text-warning"><?= number_format($grandTotal['total_cost'], 2) ?></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                <?php endif; ?>
+            </div>
         </div>
 
-    <!-- TAB 3: รายงานสรุปตามรถยนต์ -->
+    <!-- TAB 3: สรุปตามทะเบียนรถ -->
     <?php elseif ($tab === 'vehicle'): ?>
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
-            <div class="px-4 py-3 border-b border-slate-100 bg-slate-50 flex items-center justify-between">
-                <h2 class="text-sm font-bold text-slate-800"><i class="fa-solid fa-car text-blue-600 mr-1.5"></i>รายงานสรุปการใช้รถตามทะเบียนรถ</h2>
-                <span class="text-xs text-slate-500"><?= count($byVehicle) ?> คัน</span>
+        <div class="card shadow-sm">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="fas fa-car text-primary mr-2"></i>รายงานสรุปการใช้รถตามทะเบียนรถ</h5>
+                <span class="badge badge-info"><?= count($byVehicle) ?> คัน</span>
             </div>
-            <?php if (empty($byVehicle)): ?>
-                <div class="p-8 text-center text-sm text-slate-400">ไม่พบข้อมูล</div>
-            <?php else: ?>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-xs text-left border-collapse">
-                        <thead>
-                            <tr class="bg-indigo-900 text-white text-[11px]">
-                                <th class="py-2.5 px-3">ทะเบียนรถ</th>
-                                <th class="py-2.5 px-2.5 text-center">เที่ยว</th>
-                                <th class="py-2.5 px-2.5 text-right">ระยะทาง (กม.)</th>
-                                <th class="py-2.5 px-2.5 text-right">เติมจริง (ลิตร)</th>
-                                <th class="py-2.5 px-2.5 text-right">เติมจริง (฿)</th>
-                                <th class="py-2.5 px-3 text-right">ค่ารถ (Rate)</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100">
-                            <?php foreach ($byVehicle as $v): ?>
-                                <tr class="hover:bg-blue-50/40">
-                                    <td class="py-2.5 px-3 font-bold text-slate-800">
-                                        <?= Html::encode($v['plate']) ?>
-                                        <?php if (!empty($v['brand_model'])): ?>
-                                            <div class="text-[10px] text-slate-400 font-normal"><?= Html::encode($v['brand_model']) ?></div>
-                                        <?php endif; ?>
-                                    </td>
-                                    <td class="py-2.5 px-2.5 text-center"><?= $v['trips'] ?></td>
-                                    <td class="py-2.5 px-2.5 text-right text-blue-700 font-semibold"><?= number_format($v['distance'], 1) ?></td>
-                                    <td class="py-2.5 px-2.5 text-right"><?= number_format($v['fuel_liters'], 2) ?></td>
-                                    <td class="py-2.5 px-2.5 text-right"><?= number_format($v['actual_fuel'], 2) ?></td>
-                                    <td class="py-2.5 px-3 text-right font-bold text-emerald-700"><?= number_format($v['fuel_cost'], 2) ?></td>
+            <div class="card-body p-0">
+                <?php if (empty($byVehicle)): ?>
+                    <div class="text-center text-muted py-5">ไม่พบข้อมูล</div>
+                <?php else: ?>
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-sm table-hover mb-0 vu-table">
+                            <thead>
+                                <tr>
+                                    <th>ทะเบียนรถ</th>
+                                    <th class="text-center" style="width: 90px;">จำนวนเที่ยว</th>
+                                    <th class="text-right" style="width: 130px;">ระยะทาง (กม.)</th>
+                                    <th class="text-right" style="width: 130px;">น้ำมันเติมจริง (ลิตร)</th>
+                                    <th class="text-right" style="width: 130px;">น้ำมันเติมจริง (฿)</th>
+                                    <th class="text-right" style="width: 140px;">ค่าใช้จ่ายรถ (Rate)</th>
                                 </tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                        <tfoot>
-                            <tr class="bg-slate-900 text-white font-bold">
-                                <td class="py-2.5 px-3">รวมทั้งหมด</td>
-                                <td class="py-2.5 px-2.5 text-center"><?= $grandTotal['trips'] ?></td>
-                                <td class="py-2.5 px-2.5 text-right"><?= number_format($grandTotal['distance'], 1) ?></td>
-                                <td class="py-2.5 px-2.5 text-right"><?= number_format($grandTotal['fuel_liters'], 2) ?></td>
-                                <td class="py-2.5 px-2.5 text-right"><?= number_format($grandTotal['actual_fuel'], 2) ?></td>
-                                <td class="py-2.5 px-3 text-right text-amber-400"><?= number_format($grandTotal['fuel_cost'], 2) ?></td>
-                            </tr>
-                        </tfoot>
-                    </table>
-                </div>
-            <?php endif; ?>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($byVehicle as $v): ?>
+                                    <tr>
+                                        <td>
+                                            <strong><?= Html::encode($v['plate']) ?></strong>
+                                            <?php if (!empty($v['brand_model'])): ?>
+                                                <small class="text-muted ml-1">(<?= Html::encode($v['brand_model']) ?>)</small>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td class="text-center"><?= $v['trips'] ?></td>
+                                        <td class="text-right text-primary font-weight-bold"><?= number_format($v['distance'], 1) ?></td>
+                                        <td class="text-right"><?= number_format($v['fuel_liters'], 2) ?></td>
+                                        <td class="text-right"><?= number_format($v['actual_fuel'], 2) ?></td>
+                                        <td class="text-right font-weight-bold text-success"><?= number_format($v['fuel_cost'], 2) ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                            <tfoot>
+                                <tr class="vu-grand-row">
+                                    <td>รวมทั้งหมด</td>
+                                    <td class="text-center"><?= $grandTotal['trips'] ?></td>
+                                    <td class="text-right"><?= number_format($grandTotal['distance'], 1) ?></td>
+                                    <td class="text-right"><?= number_format($grandTotal['fuel_liters'], 2) ?></td>
+                                    <td class="text-right"><?= number_format($grandTotal['actual_fuel'], 2) ?></td>
+                                    <td class="text-right text-warning"><?= number_format($grandTotal['fuel_cost'], 2) ?></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                <?php endif; ?>
+            </div>
         </div>
 
-    <!-- TAB 4: รายงานสรุปตามพนักงาน -->
+    <!-- TAB 4: สรุปตามพนักงาน -->
     <?php else: ?>
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
-            <div class="px-4 py-3 border-b border-slate-100 bg-slate-50 flex items-center justify-between">
-                <h2 class="text-sm font-bold text-slate-800"><i class="fa-solid fa-users text-blue-600 mr-1.5"></i>รายงานสรุปการใช้รถตามพนักงาน</h2>
-                <span class="text-xs text-slate-500"><?= count($byDriver) ?> คน</span>
+        <div class="card shadow-sm">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="fas fa-users text-primary mr-2"></i>รายงานสรุปการใช้รถตามพนักงาน</h5>
+                <span class="badge badge-info"><?= count($byDriver) ?> คน</span>
             </div>
-            <?php if (empty($byDriver)): ?>
-                <div class="p-8 text-center text-sm text-slate-400">ไม่พบข้อมูล</div>
-            <?php else: ?>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-xs text-left border-collapse">
-                        <thead>
-                            <tr class="bg-indigo-900 text-white text-[11px]">
-                                <th class="py-2.5 px-3">ชื่อพนักงาน (คนขับ)</th>
-                                <th class="py-2.5 px-2.5 text-center">เที่ยว</th>
-                                <th class="py-2.5 px-2.5 text-right">ระยะทาง (กม.)</th>
-                                <th class="py-2.5 px-2.5 text-right">ค่าจ้างรวม</th>
-                                <th class="py-2.5 px-2.5 text-right">ค่าใช้จ่ายรถ</th>
-                                <th class="py-2.5 px-3 text-right">รวมทั้งหมด</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100">
-                            <?php foreach ($byDriver as $d): ?>
-                                <tr class="hover:bg-blue-50/40">
-                                    <td class="py-2.5 px-3 font-semibold text-slate-800"><?= Html::encode($d['driver']) ?></td>
-                                    <td class="py-2.5 px-2.5 text-center"><?= $d['trips'] ?></td>
-                                    <td class="py-2.5 px-2.5 text-right text-blue-700 font-medium"><?= number_format($d['distance'], 1) ?></td>
-                                    <td class="py-2.5 px-2.5 text-right"><?= number_format($d['daily_rate'], 2) ?></td>
-                                    <td class="py-2.5 px-2.5 text-right"><?= number_format($d['fuel_cost'], 2) ?></td>
-                                    <td class="py-2.5 px-3 text-right font-bold text-emerald-700"><?= number_format($d['total_cost'], 2) ?></td>
+            <div class="card-body p-0">
+                <?php if (empty($byDriver)): ?>
+                    <div class="text-center text-muted py-5">ไม่พบข้อมูล</div>
+                <?php else: ?>
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-sm table-hover mb-0 vu-table">
+                            <thead>
+                                <tr>
+                                    <th>ชื่อพนักงาน (คนขับ)</th>
+                                    <th class="text-center" style="width: 90px;">จำนวนเที่ยว</th>
+                                    <th class="text-right" style="width: 130px;">ระยะทาง (กม.)</th>
+                                    <th class="text-right" style="width: 130px;">ค่าจ้างรวม</th>
+                                    <th class="text-right" style="width: 130px;">ค่าใช้จ่ายรถ</th>
+                                    <th class="text-right" style="width: 140px;">รวมทั้งหมด</th>
                                 </tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                        <tfoot>
-                            <tr class="bg-slate-900 text-white font-bold">
-                                <td class="py-2.5 px-3">รวมทั้งหมด</td>
-                                <td class="py-2.5 px-2.5 text-center"><?= $grandTotal['trips'] ?></td>
-                                <td class="py-2.5 px-2.5 text-right"><?= number_format($grandTotal['distance'], 1) ?></td>
-                                <td class="py-2.5 px-2.5 text-right"><?= number_format($grandTotal['daily_rate'], 2) ?></td>
-                                <td class="py-2.5 px-2.5 text-right"><?= number_format($grandTotal['fuel_cost'], 2) ?></td>
-                                <td class="py-2.5 px-3 text-right text-amber-400"><?= number_format($grandTotal['total_cost'], 2) ?></td>
-                            </tr>
-                        </tfoot>
-                    </table>
-                </div>
-            <?php endif; ?>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($byDriver as $d): ?>
+                                    <tr>
+                                        <td class="font-weight-bold"><?= Html::encode($d['driver']) ?></td>
+                                        <td class="text-center"><?= $d['trips'] ?></td>
+                                        <td class="text-right text-primary font-weight-bold"><?= number_format($d['distance'], 1) ?></td>
+                                        <td class="text-right"><?= number_format($d['daily_rate'], 2) ?></td>
+                                        <td class="text-right"><?= number_format($d['fuel_cost'], 2) ?></td>
+                                        <td class="text-right font-weight-bold text-success"><?= number_format($d['total_cost'], 2) ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                            <tfoot>
+                                <tr class="vu-grand-row">
+                                    <td>รวมทั้งหมด</td>
+                                    <td class="text-center"><?= $grandTotal['trips'] ?></td>
+                                    <td class="text-right"><?= number_format($grandTotal['distance'], 1) ?></td>
+                                    <td class="text-right"><?= number_format($grandTotal['daily_rate'], 2) ?></td>
+                                    <td class="text-right"><?= number_format($grandTotal['fuel_cost'], 2) ?></td>
+                                    <td class="text-right text-warning"><?= number_format($grandTotal['total_cost'], 2) ?></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                <?php endif; ?>
+            </div>
         </div>
     <?php endif; ?>
 </div>
 
 <script>
 function toggleDateGroup(dateKey) {
-    const rows = document.querySelectorAll('.date-row-' + dateKey);
-    const icon = document.getElementById('icon-' + dateKey);
-    let hidden = false;
-    rows.forEach((row, idx) => {
-        if (idx === 0) return;
-        row.classList.toggle('hidden');
-        hidden = row.classList.contains('hidden');
-    });
+    var rows = document.querySelectorAll('.date-row-' + dateKey);
+    var icon = document.getElementById('icon-' + dateKey);
+    var hidden = false;
+    for (var i = 1; i < rows.length; i++) {
+        if (rows[i].style.display === 'none') {
+            rows[i].style.display = '';
+            hidden = false;
+        } else {
+            rows[i].style.display = 'none';
+            hidden = true;
+        }
+    }
     if (icon) {
-        icon.className = hidden ? 'fa-solid fa-square-plus text-[11px]' : 'fa-solid fa-square-minus text-[11px]';
+        icon.className = hidden ? 'fas fa-plus-square mr-1' : 'fas fa-minus-square mr-1';
     }
 }
 </script>

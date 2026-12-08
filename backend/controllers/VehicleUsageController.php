@@ -315,6 +315,7 @@ class VehicleUsageController extends Controller
      */
     public function actionReport($tab = 'date', $date_from = null, $date_to = null, $vehicle_id = null, $job_no = null)
     {
+        $this->layout = 'main';
         if (empty($date_from)) {
             $date_from = date('Y-m-01');
         }
