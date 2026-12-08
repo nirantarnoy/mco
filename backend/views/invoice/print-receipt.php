@@ -321,8 +321,8 @@ use yii\helpers\Html; ?>
 
     .receipt-signature-line {
         border-bottom: 1.5px solid #333;
-        height: 28px;
-        margin-bottom: 3px;
+        height: 48px;
+        margin-bottom: 4px;
     }
 
     /* Form Code */
@@ -596,7 +596,7 @@ if (isset($totalModel->total_amount_text) && !empty($totalModel->total_amount_te
 }
 $textEng = \backend\helpers\NumberToText::convert($printTotal);
 
-$itemsPerPage = 7;
+$itemsPerPage = 6;
 $chunks = array_chunk($displayItems, $itemsPerPage);
 if (empty($chunks)) $chunks = [[]];
 
@@ -809,16 +809,16 @@ foreach ($chunks as $pageIndex => $chunk):
             </td>
         </tr>
         <tr>
-            <td style="text-align: center; width: 35%; padding: 5px 8px; height: 66px; vertical-align: bottom;">
+            <td style="text-align: center; width: 35%; padding: 6px 8px; height: 92px; vertical-align: bottom;">
                 <div class="receipt-signature-line"></div>
                 <strong style="font-size: 14px;">จำนวนเงิน / AMOUNT</strong>
             </td>
-            <td style="text-align: center; width: 32.5%; padding: 5px 8px; height: 66px; vertical-align: bottom;">
+            <td style="text-align: center; width: 32.5%; padding: 6px 8px; height: 92px; vertical-align: bottom;">
                 <div class="receipt-signature-line"></div>
                 <strong style="font-size: 14px;">ผู้รับเงิน / COLLECTOR</strong><br>
                 <strong style="font-size: 14px;">วันที่ / DATE</strong>
             </td>
-            <td style="text-align: center; width: 32.5%; padding: 5px 8px; height: 66px; vertical-align: bottom;">
+            <td style="text-align: center; width: 32.5%; padding: 6px 8px; height: 92px; vertical-align: bottom;">
                 <div class="receipt-signature-line"></div>
                 <strong style="font-size: 14px;">ผู้จัดการ / ผู้มีอำนาจลงนาม</strong><br>
                 <strong style="font-size: 14px;">MANAGER / AUTHORIZED SIGNATURE</strong>
