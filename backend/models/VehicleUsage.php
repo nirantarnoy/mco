@@ -94,6 +94,35 @@ class VehicleUsage extends \yii\db\ActiveRecord
                     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
                 ")->execute();
                 $db->getSchema()->refreshTableSchema(self::tableName());
+            } else {
+                // Ensure new columns exist on existing table
+                $tbl = $db->getTableSchema(self::tableName(), true);
+                if ($tbl) {
+                    $altered = false;
+                    if (!isset($tbl->columns['job_id'])) {
+                        $db->createCommand()->addColumn(self::tableName(), 'job_id', 'INT(11) NULL AFTER total_cost')->execute();
+                        $altered = true;
+                    }
+                    if (!isset($tbl->columns['job_description'])) {
+                        $db->createCommand()->addColumn(self::tableName(), 'job_description', 'VARCHAR(255) NULL AFTER job_no')->execute();
+                        $altered = true;
+                    }
+                    if (!isset($tbl->columns['fuel_liters'])) {
+                        $db->createCommand()->addColumn(self::tableName(), 'fuel_liters', 'DECIMAL(10,2) DEFAULT 0 AFTER fuel_cost')->execute();
+                        $altered = true;
+                    }
+                    if (!isset($tbl->columns['refuel_mileage'])) {
+                        $db->createCommand()->addColumn(self::tableName(), 'refuel_mileage', 'DECIMAL(12,1) NULL AFTER fuel_liters')->execute();
+                        $altered = true;
+                    }
+                    if (!isset($tbl->columns['passenger_count'])) {
+                        $db->createCommand()->addColumn(self::tableName(), 'passenger_count', 'INT(11) DEFAULT 1 AFTER driver_name')->execute();
+                        $altered = true;
+                    }
+                    if ($altered) {
+                        $db->getSchema()->refreshTableSchema(self::tableName());
+                    }
+                }
             }
             self::$_tableEnsured = true;
         } catch (\Exception $e) {
@@ -119,15 +148,16 @@ class VehicleUsage extends \yii\db\ActiveRecord
         return [
             [['usage_date', 'vehicle_id', 'driver_name'], 'required'],
             [['usage_date'], 'safe'],
-            [['vehicle_id', 'driver_rate_id', 'status', 'created_at', 'updated_at', 'created_by', 'updated_by'], 'integer'],
-            [['daily_rate', 'fuel_rate', 'start_mileage', 'end_mileage', 'distance_km', 'fuel_cost', 'actual_fuel_cost', 'toll_cost', 'other_cost', 'total_cost'], 'number', 'min' => 0],
-            [['daily_rate', 'fuel_rate', 'start_mileage', 'distance_km', 'fuel_cost', 'actual_fuel_cost', 'toll_cost', 'other_cost', 'total_cost'], 'default', 'value' => 0],
+            [['vehicle_id', 'driver_rate_id', 'job_id', 'passenger_count', 'status', 'created_at', 'updated_at', 'created_by', 'updated_by'], 'integer'],
+            [['daily_rate', 'fuel_rate', 'start_mileage', 'end_mileage', 'distance_km', 'fuel_cost', 'fuel_liters', 'refuel_mileage', 'actual_fuel_cost', 'toll_cost', 'other_cost', 'total_cost'], 'number', 'min' => 0],
+            [['daily_rate', 'fuel_rate', 'start_mileage', 'distance_km', 'fuel_cost', 'fuel_liters', 'actual_fuel_cost', 'toll_cost', 'other_cost', 'total_cost'], 'default', 'value' => 0],
+            [['passenger_count'], 'default', 'value' => 1],
             [['purpose'], 'string'],
             [['driver_name'], 'string', 'max' => 150],
             [['start_time', 'end_time'], 'string', 'max' => 10],
             [['job_no'], 'string', 'max' => 100],
-            [['destination'], 'string', 'max' => 255],
-            [['driver_name', 'job_no', 'destination'], 'trim'],
+            [['job_description', 'destination'], 'string', 'max' => 255],
+            [['driver_name', 'job_no', 'job_description', 'destination'], 'trim'],
         ];
     }
 
@@ -161,6 +191,30 @@ class VehicleUsage extends \yii\db\ActiveRecord
     public function getVehicle()
     {
         return $this->hasOne(Vehicle::class, ['id' => 'vehicle_id']);
+    }
+
+    public function getJob()
+    {
+        return $this->hasOne(Job::class, ['id' => 'job_id']);
+    }
+
+    /**
+     * สรุปต้นทุนการใช้รถทั้งหมดของ Job ที่ระบุ
+     */
+    public static function getJobTotalCost($jobId, $jobNo = null)
+    {
+        self::ensureTables();
+        $query = self::find();
+        if (!empty($jobId) && !empty($jobNo)) {
+            $query->where(['or', ['job_id' => $jobId], ['job_no' => $jobNo]]);
+        } elseif (!empty($jobId)) {
+            $query->where(['job_id' => $jobId]);
+        } elseif (!empty($jobNo)) {
+            $query->where(['job_no' => $jobNo]);
+        } else {
+            return 0;
+        }
+        return (float)($query->sum('total_cost') ?: 0);
     }
 
     public function getDriverRate()

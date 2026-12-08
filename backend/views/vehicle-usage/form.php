@@ -168,23 +168,74 @@ $deletePhotoUrl = Url::to(['vehicle-usage/delete-photo']);
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Job No. / เลขที่งาน</label>
-                <input type="text" name="VehicleUsage[job_no]" value="<?= Html::encode($model->job_no) ?>"
-                       placeholder="เช่น QT26-000123"
+                <label class="block text-xs font-medium text-slate-600 mb-1">เลขที่ Job (เลือกจากระบบเพื่อคิดต้นทุน Job)</label>
+                <select name="VehicleUsage[job_id]" id="vu-job-id"
+                        class="w-full h-12 px-3.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 outline-none text-sm">
+                    <option value="">-- เลือก Job No. (หรือพิมพ์เองด้านล่าง) --</option>
+                    <?php foreach ($jobs as $j): ?>
+                        <?php $custName = method_exists($j, 'getCustomerName') ? $j->getCustomerName() : ''; ?>
+                        <option value="<?= $j->id ?>" data-job-no="<?= Html::encode($j->job_no) ?>" <?= $model->job_id == $j->id ? 'selected' : '' ?>>
+                            <?= Html::encode($j->job_no . ($custName ? ' - ' . $custName : '')) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Job No. / กรณีไม่มี Job</label>
+                <input type="text" name="VehicleUsage[job_no]" id="vu-job-no" value="<?= Html::encode($model->job_no) ?>"
+                       placeholder="เช่น RY-QT26-000103"
+                       class="w-full h-12 px-3.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 outline-none text-sm">
+                <div class="flex flex-wrap gap-1.5 mt-1.5">
+                    <?php foreach (['งานออฟฟิต', 'ไปดูหน้างาน', 'ใช้ส่วนตัว'] as $preset): ?>
+                        <button type="button" onclick="setJobPreset('<?= $preset ?>')"
+                                class="px-2.5 py-1 rounded-full text-[11px] bg-slate-100 hover:bg-blue-100 text-slate-700 hover:text-blue-700 font-medium transition">
+                            + <?= $preset ?>
+                        </button>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Job Description / ประเภทงาน</label>
+                <input type="text" name="VehicleUsage[job_description]" id="vu-job-desc" value="<?= Html::encode($model->job_description) ?>"
+                       placeholder="เช่น งานออฟฟิต, Positive, ไปดูหน้างาน"
                        class="w-full h-12 px-3.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 outline-none text-sm">
             </div>
             <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">สถานที่ / จุดหมาย</label>
+                <label class="block text-xs font-medium text-slate-600 mb-1">สถานที่ / รายละเอียดภาระกิจ</label>
                 <input type="text" name="VehicleUsage[destination]" value="<?= Html::encode($model->destination) ?>"
-                       placeholder="เช่น นิคมฯ มาบตาพุด, IRPC"
+                       placeholder="เช่น ไปรับบิล, ไปไทยวัสดุ ซื้อปูน, IRPC"
                        class="w-full h-12 px-3.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 outline-none text-sm">
             </div>
         </div>
 
         <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">รายละเอียดงาน / หมายเหตุ</label>
-            <textarea name="VehicleUsage[purpose]" rows="2" placeholder="ระบุรายละเอียดงานที่ไปปฏิบัติ..."
+            <label class="block text-xs font-medium text-slate-600 mb-1">หมายเหตุเพิ่มเติม (ถ้ามี)</label>
+            <textarea name="VehicleUsage[purpose]" rows="2" placeholder="ระบุรายละเอียดเพิ่มเติม..."
                       class="w-full p-3.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 outline-none text-sm"><?= Html::encode($model->purpose) ?></textarea>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5">
+            <div>
+                <label class="block text-[11px] font-medium text-slate-600 mb-1">จำนวนผู้ใช้รถ (คน)</label>
+                <input type="number" step="1" min="1" name="VehicleUsage[passenger_count]"
+                       value="<?= Html::encode($model->passenger_count ?: 1) ?>"
+                       class="w-full h-11 px-2.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 outline-none text-sm text-right">
+            </div>
+            <div>
+                <label class="block text-[11px] font-medium text-slate-600 mb-1">น้ำมันที่เติม (ลิตร)</label>
+                <input type="number" step="0.01" min="0" name="VehicleUsage[fuel_liters]"
+                       value="<?= Html::encode($model->fuel_liters) ?>" placeholder="0.00"
+                       class="w-full h-11 px-2.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 outline-none text-sm text-right">
+            </div>
+            <div>
+                <label class="block text-[11px] font-medium text-slate-600 mb-1">ไมล์ตอนเติมน้ำมัน</label>
+                <input type="number" step="0.1" min="0" name="VehicleUsage[refuel_mileage]"
+                       value="<?= Html::encode($model->refuel_mileage) ?>" placeholder="0"
+                       class="w-full h-11 px-2.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 outline-none text-sm text-right">
+            </div>
         </div>
 
         <div class="grid grid-cols-3 gap-2.5">
@@ -333,6 +384,23 @@ document.getElementById('vu-driver-rate-id').addEventListener('change', function
     }
     recalcAll();
 });
+
+const jobSelectEl = document.getElementById('vu-job-id');
+if (jobSelectEl) {
+    jobSelectEl.addEventListener('change', function() {
+        const opt = this.options[this.selectedIndex];
+        if (opt && opt.dataset.jobNo) {
+            document.getElementById('vu-job-no').value = opt.dataset.jobNo;
+        }
+    });
+}
+
+function setJobPreset(text) {
+    document.getElementById('vu-job-desc').value = text;
+    if (!document.getElementById('vu-job-no').value) {
+        document.getElementById('vu-job-no').value = text;
+    }
+}
 
 ['vu-start-mileage', 'vu-end-mileage', 'vu-fuel-rate', 'vu-daily-rate', 'vu-toll-cost', 'vu-other-cost'].forEach(id => {
     const el = document.getElementById(id);

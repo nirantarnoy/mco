@@ -65,10 +65,22 @@ class VehicleUsageController extends Controller
 
         $vehicles = Vehicle::find()->where(['status' => Vehicle::STATUS_ACTIVE])->orderBy(['license_plate' => SORT_ASC])->all();
         $driverRates = VehicleDriverRate::find()->where(['status' => VehicleDriverRate::STATUS_ACTIVE])->orderBy(['driver_name' => SORT_ASC])->all();
+        $jobs = \backend\models\Job::find()->orderBy(['id' => SORT_DESC])->limit(300)->all();
 
         if (Yii::$app->request->isPost) {
-            $post = Yii::$app->request->post('VehicleUsage', []);
             if ($model->load(Yii::$app->request->post())) {
+                // ซิงค์ job_id กับ job_no เพื่อให้ผูกต้นทุน Job ได้แม่นยำ
+                if (!empty($model->job_id)) {
+                    $jobModel = \backend\models\Job::findOne($model->job_id);
+                    if ($jobModel) {
+                        $model->job_no = $jobModel->job_no;
+                    }
+                } elseif (!empty($model->job_no)) {
+                    $jobModel = \backend\models\Job::find()->where(['job_no' => trim($model->job_no)])->one();
+                    if ($jobModel) {
+                        $model->job_id = $jobModel->id;
+                    }
+                }
                 // ดึง fuel_rate จากรถที่เลือกหากยังไม่ได้ระบุ
                 if (!empty($model->vehicle_id)) {
                     $veh = Vehicle::findOne($model->vehicle_id);
@@ -117,6 +129,7 @@ class VehicleUsageController extends Controller
             'model' => $model,
             'vehicles' => $vehicles,
             'driverRates' => $driverRates,
+            'jobs' => $jobs,
             'lastMileages' => $lastMileages,
         ]);
     }
@@ -189,7 +202,7 @@ class VehicleUsageController extends Controller
     /**
      * History & Monthly Summary
      */
-    public function actionHistory($month = null, $vehicle_id = null, $driver_name = null)
+    public function actionHistory($month = null, $vehicle_id = null, $driver_name = null, $job_no = null)
     {
         if (empty($month)) {
             $month = date('Y-m');
@@ -207,6 +220,10 @@ class VehicleUsageController extends Controller
         if (!empty($driver_name)) {
             $query->andWhere(['like', 'driver_name', trim($driver_name)]);
         }
+        if (!empty($job_no)) {
+            $kw = trim($job_no);
+            $query->andWhere(['or', ['like', 'job_no', $kw], ['like', 'job_description', $kw]]);
+        }
 
         $items = $query->orderBy(['usage_date' => SORT_DESC, 'id' => SORT_DESC])->all();
 
@@ -218,22 +235,46 @@ class VehicleUsageController extends Controller
             'toll_other' => 0,
             'total_cost' => 0,
         ];
+        $jobSummary = [];
         foreach ($items as $item) {
             $summary['distance'] += (float)$item->distance_km;
             $summary['fuel_cost'] += (float)$item->fuel_cost;
             $summary['daily_rate'] += (float)$item->daily_rate;
             $summary['toll_other'] += (float)$item->toll_cost + (float)$item->other_cost;
             $summary['total_cost'] += (float)$item->total_cost;
+
+            $jobKey = trim((string)$item->job_no) ?: (trim((string)$item->job_description) ?: 'ไม่ระบุ Job');
+            if (!isset($jobSummary[$jobKey])) {
+                $jobSummary[$jobKey] = [
+                    'job_no' => $jobKey,
+                    'job_description' => $item->job_description,
+                    'trips' => 0,
+                    'distance' => 0,
+                    'fuel_cost' => 0,
+                    'daily_rate' => 0,
+                    'total_cost' => 0,
+                ];
+            }
+            $jobSummary[$jobKey]['trips']++;
+            $jobSummary[$jobKey]['distance'] += (float)$item->distance_km;
+            $jobSummary[$jobKey]['fuel_cost'] += (float)$item->fuel_cost;
+            $jobSummary[$jobKey]['daily_rate'] += (float)$item->daily_rate;
+            $jobSummary[$jobKey]['total_cost'] += (float)$item->total_cost;
         }
+        uasort($jobSummary, function ($a, $b) {
+            return $b['total_cost'] <=> $a['total_cost'];
+        });
 
         $vehicles = Vehicle::find()->orderBy(['license_plate' => SORT_ASC])->all();
 
         return $this->render('history', [
             'items' => $items,
             'summary' => $summary,
+            'jobSummary' => $jobSummary,
             'month' => $month,
             'vehicle_id' => $vehicle_id,
             'driver_name' => $driver_name,
+            'job_no' => $job_no,
             'vehicles' => $vehicles,
         ]);
     }

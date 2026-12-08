@@ -19,7 +19,7 @@ $this->title = 'ประวัติและสรุปการใช้ร�
     <!-- Filter Bar -->
     <form method="get" class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-3.5 space-y-2.5">
         <input type="hidden" name="r" value="vehicle-usage/history">
-        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             <div>
                 <label class="block text-[11px] font-medium text-slate-500 mb-1">เดือน</label>
                 <input type="month" name="month" value="<?= Html::encode($month) ?>"
@@ -34,9 +34,14 @@ $this->title = 'ประวัติและสรุปการใช้ร�
                     <?php endforeach; ?>
                 </select>
             </div>
-            <div class="col-span-2 sm:col-span-1">
+            <div>
                 <label class="block text-[11px] font-medium text-slate-500 mb-1">ชื่อพนักงาน</label>
                 <input type="text" name="driver_name" value="<?= Html::encode($driver_name) ?>" placeholder="ค้นหาชื่อ..."
+                       class="w-full h-10 px-3 rounded-xl border border-slate-300 bg-slate-50 text-xs sm:text-sm outline-none focus:border-blue-500">
+            </div>
+            <div>
+                <label class="block text-[11px] font-medium text-slate-500 mb-1">Job No.</label>
+                <input type="text" name="job_no" value="<?= Html::encode($job_no ?? '') ?>" placeholder="ค้นหา Job..."
                        class="w-full h-10 px-3 rounded-xl border border-slate-300 bg-slate-50 text-xs sm:text-sm outline-none focus:border-blue-500">
             </div>
         </div>
@@ -70,6 +75,33 @@ $this->title = 'ประวัติและสรุปการใช้ร�
             <div class="text-xl font-bold text-amber-400 mt-0.5"><?= number_format($summary['total_cost'], 2) ?> <span class="text-xs font-normal text-slate-300">฿</span></div>
         </div>
     </div>
+
+    <!-- Summary by Job Cost -->
+    <?php if (!empty($jobSummary)): ?>
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+            <div class="px-4 py-2.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
+                <h3 class="text-xs font-bold text-slate-700"><i class="fa-solid fa-briefcase text-blue-600 mr-1.5"></i>สรุปต้นทุนการใช้รถแยกตาม Job</h3>
+                <span class="text-[11px] text-slate-400"><?= count($jobSummary) ?> Job</span>
+            </div>
+            <div class="divide-y divide-slate-100">
+                <?php foreach ($jobSummary as $js): ?>
+                    <div class="px-4 py-2.5 flex items-center justify-between text-xs">
+                        <div class="min-w-0">
+                            <span class="font-bold text-slate-800"><?= Html::encode($js['job_no']) ?></span>
+                            <?php if (!empty($js['job_description']) && $js['job_description'] !== $js['job_no']): ?>
+                                <span class="text-slate-500 ml-1">(<?= Html::encode($js['job_description']) ?>)</span>
+                            <?php endif; ?>
+                            <div class="text-[11px] text-slate-400"><?= $js['trips'] ?> เที่ยว · <?= number_format($js['distance'], 1) ?> กม.</div>
+                        </div>
+                        <div class="text-right flex-shrink-0">
+                            <div class="font-bold text-emerald-700"><?= number_format($js['total_cost'], 2) ?> ฿</div>
+                            <div class="text-[10px] text-slate-400">รถ <?= number_format($js['fuel_cost'], 0) ?> + แรง <?= number_format($js['daily_rate'], 0) ?></div>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        </div>
+    <?php endif; ?>
 
     <!-- Usage Cards -->
     <?php if (empty($items)): ?>
