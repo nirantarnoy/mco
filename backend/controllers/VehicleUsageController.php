@@ -1,0 +1,386 @@
+<?php
+
+namespace backend\controllers;
+
+use Yii;
+use backend\models\Vehicle;
+use backend\models\VehicleDriverRate;
+use backend\models\VehicleUsage;
+use backend\models\VehicleUsagePhoto;
+use yii\web\Controller;
+use yii\web\NotFoundHttpException;
+use yii\web\UploadedFile;
+use yii\filters\AccessControl;
+use yii\helpers\FileHelper;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+
+class VehicleUsageController extends Controller
+{
+    public $layout = 'tailwind_mobile';
+    public $enableCsrfValidation = false;
+
+    public function behaviors()
+    {
+        return [
+            'access' => [
+                'class' => AccessControl::class,
+                'rules' => [
+                    [
+                        'allow' => true,
+                        'roles' => ['@'],
+                    ],
+                ],
+            ],
+        ];
+    }
+
+    public function beforeAction($action)
+    {
+        VehicleUsage::ensureTables();
+        return parent::beforeAction($action);
+    }
+
+    public function actionIndex()
+    {
+        return $this->redirect(['form']);
+    }
+
+    /**
+     * Mobile Google-Form-style create / update / return vehicle usage
+     */
+    public function actionForm($id = null)
+    {
+        if ($id) {
+            $model = VehicleUsage::findOne($id);
+            if (!$model) {
+                throw new NotFoundHttpException('ไม่พบรายการบันทึกการใช้รถ');
+            }
+        } else {
+            $model = new VehicleUsage();
+            $model->usage_date = date('Y-m-d');
+            $model->start_time = date('H:i');
+            $model->status = VehicleUsage::STATUS_IN_USE;
+        }
+
+        $vehicles = Vehicle::find()->where(['status' => Vehicle::STATUS_ACTIVE])->orderBy(['license_plate' => SORT_ASC])->all();
+        $driverRates = VehicleDriverRate::find()->where(['status' => VehicleDriverRate::STATUS_ACTIVE])->orderBy(['driver_name' => SORT_ASC])->all();
+
+        if (Yii::$app->request->isPost) {
+            $post = Yii::$app->request->post('VehicleUsage', []);
+            if ($model->load(Yii::$app->request->post())) {
+                // ดึง fuel_rate จากรถที่เลือกหากยังไม่ได้ระบุ
+                if (!empty($model->vehicle_id)) {
+                    $veh = Vehicle::findOne($model->vehicle_id);
+                    if ($veh && ($model->fuel_rate === null || $model->fuel_rate === '' || !$id)) {
+                        $model->fuel_rate = (float)$veh->fuel_rate;
+                    }
+                }
+                // ดึงชื่อและ daily_rate จากตาราง Rate พนักงานหากเลือกจาก dropdown
+                if (!empty($model->driver_rate_id)) {
+                    $dr = VehicleDriverRate::findOne($model->driver_rate_id);
+                    if ($dr) {
+                        if (empty(trim((string)$model->driver_name))) {
+                            $model->driver_name = $dr->driver_name;
+                        }
+                        if ($model->daily_rate === null || $model->daily_rate === '') {
+                            $model->daily_rate = (float)$dr->daily_rate;
+                        }
+                    }
+                }
+
+                if ($model->save()) {
+                    $this->saveUploadedPhotos($model);
+                    Yii::$app->session->setFlash('success', $id ? 'อัปเดตข้อมูลการใช้รถเรียบร้อยแล้ว' : 'บันทึกการใช้รถเรียบร้อยแล้ว');
+                    return $this->redirect(['history']);
+                } else {
+                    $errMsg = implode(', ', array_map(function ($errs) {
+                        return implode(', ', $errs);
+                    }, $model->getErrors()));
+                    Yii::$app->session->setFlash('error', 'ไม่สามารถบันทึกได้: ' . $errMsg);
+                }
+            }
+        }
+
+        // ดึงเลขไมล์ล่าสุดของแต่ละรถเพื่อช่วยเติมอัตโนมัติ
+        $lastMileages = [];
+        foreach ($vehicles as $v) {
+            $last = VehicleUsage::find()
+                ->where(['vehicle_id' => $v->id])
+                ->andWhere(['>', 'end_mileage', 0])
+                ->orderBy(['usage_date' => SORT_DESC, 'id' => SORT_DESC])
+                ->one();
+            $lastMileages[$v->id] = $last ? (float)$last->end_mileage : 0;
+        }
+
+        return $this->render('form', [
+            'model' => $model,
+            'vehicles' => $vehicles,
+            'driverRates' => $driverRates,
+            'lastMileages' => $lastMileages,
+        ]);
+    }
+
+    /**
+     * Save uploaded photos (from standard file inputs or client-compressed base64 data)
+     */
+    private function saveUploadedPhotos(VehicleUsage $model)
+    {
+        $uploadDir = Yii::getAlias('@backend/web/uploads/vehicle_usage/');
+        if (!is_dir($uploadDir)) {
+            FileHelper::createDirectory($uploadDir, 0777, true);
+        }
+        $userId = (Yii::$app->user && !Yii::$app->user->isGuest) ? Yii::$app->user->id : 1;
+
+        // 1. Compressed base64 images from mobile camera JS
+        $compressedPhotos = Yii::$app->request->post('compressed_photos', []);
+        $compressedTypes = Yii::$app->request->post('compressed_photo_types', []);
+        if (is_array($compressedPhotos) && !empty($compressedPhotos)) {
+            foreach ($compressedPhotos as $idx => $dataUrl) {
+                if (empty($dataUrl) || strpos($dataUrl, 'data:image/') !== 0) {
+                    continue;
+                }
+                if (preg_match('/^data:image\/(\w+);base64,/', $dataUrl, $matches)) {
+                    $ext = strtolower($matches[1]);
+                    if ($ext === 'jpeg') $ext = 'jpg';
+                    if (!in_array($ext, ['jpg', 'png', 'webp', 'gif'], true)) $ext = 'jpg';
+                    $raw = base64_decode(substr($dataUrl, strpos($dataUrl, ',') + 1));
+                    if ($raw !== false) {
+                        $fileName = 'vu_' . $model->id . '_' . time() . '_' . $idx . '_' . mt_rand(100, 999) . '.' . $ext;
+                        if (file_put_contents($uploadDir . $fileName, $raw) !== false) {
+                            $photo = new VehicleUsagePhoto();
+                            $photo->vehicle_usage_id = $model->id;
+                            $photo->photo_type = $compressedTypes[$idx] ?? VehicleUsagePhoto::TYPE_OTHER;
+                            $photo->file_name = $fileName;
+                            $photo->created_at = time();
+                            $photo->created_by = $userId;
+                            $photo->save(false);
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Fallback: direct multipart file inputs
+        $fileGroups = [
+            'photo_start_mileage' => VehicleUsagePhoto::TYPE_START_MILEAGE,
+            'photo_end_mileage' => VehicleUsagePhoto::TYPE_END_MILEAGE,
+            'photo_receipt' => VehicleUsagePhoto::TYPE_RECEIPT,
+            'photo_other' => VehicleUsagePhoto::TYPE_OTHER,
+        ];
+        foreach ($fileGroups as $inputName => $photoType) {
+            $files = UploadedFile::getInstancesByName($inputName);
+            foreach ($files as $idx => $file) {
+                $ext = strtolower($file->extension ?: 'jpg');
+                $fileName = 'vu_' . $model->id . '_' . $photoType . '_' . time() . '_' . $idx . '.' . $ext;
+                if ($file->saveAs($uploadDir . $fileName)) {
+                    $photo = new VehicleUsagePhoto();
+                    $photo->vehicle_usage_id = $model->id;
+                    $photo->photo_type = $photoType;
+                    $photo->file_name = $fileName;
+                    $photo->created_at = time();
+                    $photo->created_by = $userId;
+                    $photo->save(false);
+                }
+            }
+        }
+    }
+
+    /**
+     * History & Monthly Summary
+     */
+    public function actionHistory($month = null, $vehicle_id = null, $driver_name = null)
+    {
+        if (empty($month)) {
+            $month = date('Y-m');
+        }
+        $startDate = $month . '-01';
+        $endDate = date('Y-m-t', strtotime($startDate));
+
+        $query = VehicleUsage::find()
+            ->with(['vehicle', 'photos'])
+            ->where(['between', 'usage_date', $startDate, $endDate]);
+
+        if (!empty($vehicle_id)) {
+            $query->andWhere(['vehicle_id' => (int)$vehicle_id]);
+        }
+        if (!empty($driver_name)) {
+            $query->andWhere(['like', 'driver_name', trim($driver_name)]);
+        }
+
+        $items = $query->orderBy(['usage_date' => SORT_DESC, 'id' => SORT_DESC])->all();
+
+        $summary = [
+            'trips' => count($items),
+            'distance' => 0,
+            'fuel_cost' => 0,
+            'daily_rate' => 0,
+            'toll_other' => 0,
+            'total_cost' => 0,
+        ];
+        foreach ($items as $item) {
+            $summary['distance'] += (float)$item->distance_km;
+            $summary['fuel_cost'] += (float)$item->fuel_cost;
+            $summary['daily_rate'] += (float)$item->daily_rate;
+            $summary['toll_other'] += (float)$item->toll_cost + (float)$item->other_cost;
+            $summary['total_cost'] += (float)$item->total_cost;
+        }
+
+        $vehicles = Vehicle::find()->orderBy(['license_plate' => SORT_ASC])->all();
+
+        return $this->render('history', [
+            'items' => $items,
+            'summary' => $summary,
+            'month' => $month,
+            'vehicle_id' => $vehicle_id,
+            'driver_name' => $driver_name,
+            'vehicles' => $vehicles,
+        ]);
+    }
+
+    /**
+     * Manage Driver Daily Rates (Rate จ่ายพนักงาน/วัน)
+     */
+    public function actionRates()
+    {
+        if (Yii::$app->request->isPost) {
+            $actionType = Yii::$app->request->post('action_type', 'save');
+            if ($actionType === 'delete') {
+                $delId = (int)Yii::$app->request->post('id');
+                $delModel = VehicleDriverRate::findOne($delId);
+                if ($delModel) {
+                    $delModel->delete();
+                    Yii::$app->session->setFlash('success', 'ลบ Rate พนักงานเรียบร้อยแล้ว');
+                }
+                return $this->redirect(['rates']);
+            }
+
+            $editId = (int)Yii::$app->request->post('id');
+            $rateModel = $editId ? VehicleDriverRate::findOne($editId) : new VehicleDriverRate();
+            if (!$rateModel) {
+                $rateModel = new VehicleDriverRate();
+            }
+            $rateModel->driver_name = trim((string)Yii::$app->request->post('driver_name'));
+            $rateModel->daily_rate = (float)Yii::$app->request->post('daily_rate', 0);
+            $rateModel->note = trim((string)Yii::$app->request->post('note', ''));
+            $rateModel->status = VehicleDriverRate::STATUS_ACTIVE;
+
+            if ($rateModel->save()) {
+                Yii::$app->session->setFlash('success', 'บันทึก Rate พนักงานเรียบร้อยแล้ว');
+            } else {
+                Yii::$app->session->setFlash('error', 'กรุณากรอกชื่อพนักงานและ Rate ให้ถูกต้อง');
+            }
+            return $this->redirect(['rates']);
+        }
+
+        $rates = VehicleDriverRate::find()->orderBy(['driver_name' => SORT_ASC])->all();
+        return $this->render('rates', [
+            'rates' => $rates,
+        ]);
+    }
+
+    public function actionDelete($id)
+    {
+        $model = VehicleUsage::findOne($id);
+        if ($model) {
+            $uploadDir = Yii::getAlias('@backend/web/uploads/vehicle_usage/');
+            foreach ($model->photos as $p) {
+                if (!empty($p->file_name) && file_exists($uploadDir . $p->file_name)) {
+                    @unlink($uploadDir . $p->file_name);
+                }
+                $p->delete();
+            }
+            $model->delete();
+            Yii::$app->session->setFlash('success', 'ลบรายการเรียบร้อยแล้ว');
+        }
+        return $this->redirect(['history']);
+    }
+
+    public function actionDeletePhoto($id)
+    {
+        Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
+        $photo = VehicleUsagePhoto::findOne($id);
+        if ($photo) {
+            $uploadDir = Yii::getAlias('@backend/web/uploads/vehicle_usage/');
+            if (!empty($photo->file_name) && file_exists($uploadDir . $photo->file_name)) {
+                @unlink($uploadDir . $photo->file_name);
+            }
+            $photo->delete();
+            return ['success' => true];
+        }
+        return ['success' => false];
+    }
+
+    /**
+     * Export monthly vehicle usage to Excel
+     */
+    public function actionExportExcel($month = null, $vehicle_id = null, $driver_name = null)
+    {
+        if (empty($month)) {
+            $month = date('Y-m');
+        }
+        $startDate = $month . '-01';
+        $endDate = date('Y-m-t', strtotime($startDate));
+
+        $query = VehicleUsage::find()
+            ->with(['vehicle'])
+            ->where(['between', 'usage_date', $startDate, $endDate]);
+        if (!empty($vehicle_id)) {
+            $query->andWhere(['vehicle_id' => (int)$vehicle_id]);
+        }
+        if (!empty($driver_name)) {
+            $query->andWhere(['like', 'driver_name', trim($driver_name)]);
+        }
+        $items = $query->orderBy(['usage_date' => SORT_ASC, 'id' => SORT_ASC])->all();
+
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Vehicle Usage ' . $month);
+
+        $headers = [
+            'วันที่', 'ทะเบียนรถ', 'ชื่อพนักงาน', 'Rate/วัน', 'เวลาออก', 'เวลาคืน',
+            'ไมล์ก่อนออก', 'ไมล์หลังใช้', 'ระยะทาง (กม.)', 'Fuel Rate', 'ค่าน้ำมัน (ตาม Rate)',
+            'ค่าน้ำมันเติมจริง', 'ค่าทางด่วน', 'ค่าใช้จ่ายอื่นๆ', 'รวมทั้งหมด', 'Job No.', 'จุดหมาย/งาน'
+        ];
+        foreach ($headers as $colIdx => $title) {
+            $colLetter = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx + 1);
+            $sheet->setCellValue($colLetter . '1', $title);
+            $sheet->getStyle($colLetter . '1')->getFont()->setBold(true);
+        }
+
+        $row = 2;
+        foreach ($items as $item) {
+            $sheet->setCellValue('A' . $row, $item->usage_date);
+            $sheet->setCellValue('B' . $row, $item->vehicle ? $item->vehicle->license_plate : '-');
+            $sheet->setCellValue('C' . $row, $item->driver_name);
+            $sheet->setCellValue('D' . $row, (float)$item->daily_rate);
+            $sheet->setCellValue('E' . $row, $item->start_time);
+            $sheet->setCellValue('F' . $row, $item->end_time);
+            $sheet->setCellValue('G' . $row, (float)$item->start_mileage);
+            $sheet->setCellValue('H' . $row, $item->end_mileage !== null ? (float)$item->end_mileage : '');
+            $sheet->setCellValue('I' . $row, (float)$item->distance_km);
+            $sheet->setCellValue('J' . $row, (float)$item->fuel_rate);
+            $sheet->setCellValue('K' . $row, (float)$item->fuel_cost);
+            $sheet->setCellValue('L' . $row, (float)$item->actual_fuel_cost);
+            $sheet->setCellValue('M' . $row, (float)$item->toll_cost);
+            $sheet->setCellValue('N' . $row, (float)$item->other_cost);
+            $sheet->setCellValue('O' . $row, (float)$item->total_cost);
+            $sheet->setCellValue('P' . $row, $item->job_no);
+            $sheet->setCellValue('Q' . $row, trim($item->destination . ' ' . $item->purpose));
+            $row++;
+        }
+
+        foreach (range('A', 'Q') as $col) {
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+        }
+
+        $filename = 'vehicle_usage_' . $month . '.xlsx';
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment;filename="' . $filename . '"');
+        header('Cache-Control: max-age=0');
+
+        $writer = new Xlsx($spreadsheet);
+        $writer->save('php://output');
+        exit;
+    }
+}

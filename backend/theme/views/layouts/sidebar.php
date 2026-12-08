@@ -114,6 +114,41 @@
                     </ul>
                 </li>
                 <?php endif;?>
+                <li class="nav-item has-treeview has-sub">
+                    <a href="#" class="nav-link">
+                        <i class="nav-icon fas fa-car"></i>
+                        <p>
+                            การใช้รถยนต์ประจำวัน
+                            <i class="fas fa-angle-left right"></i>
+                        </p>
+                    </a>
+                    <ul class="nav nav-treeview">
+                        <li class="nav-item">
+                            <a href="index.php?r=vehicle-usage/form" class="nav-link vehicle-usage">
+                                <i class="far fa-circlez nav-icon"></i>
+                                <p>บันทึกใช้รถ (Mobile)</p>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="index.php?r=vehicle-usage/history" class="nav-link vehicle-usage">
+                                <i class="far fa-circlez nav-icon"></i>
+                                <p>ประวัติ / สรุปการใช้รถ</p>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="index.php?r=vehicle-usage/rates" class="nav-link vehicle-usage">
+                                <i class="far fa-circlez nav-icon"></i>
+                                <p>Rate จ่ายพนักงาน/วัน</p>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="index.php?r=vehicle/index" class="nav-link vehicle">
+                                <i class="far fa-circlez nav-icon"></i>
+                                <p>ข้อมูลรถยนต์</p>
+                            </a>
+                        </li>
+                    </ul>
+                </li>
                 <?php if(\Yii::$app->user->can('department/index') || \Yii::$app->user->can('position/index') || \Yii::$app->user->can('employee/index')):?>
                     <li class="nav-item has-treeview has-sub">
                         <a href="#" class="nav-link">

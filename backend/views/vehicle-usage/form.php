@@ -1,0 +1,425 @@
+<?php
+
+use yii\helpers\Html;
+use yii\helpers\Url;
+
+/** @var \yii\web\View $this */
+/** @var \backend\models\VehicleUsage $model */
+/** @var \backend\models\Vehicle[] $vehicles */
+/** @var \backend\models\VehicleDriverRate[] $driverRates */
+/** @var array $lastMileages */
+
+$this->title = $model->isNewRecord ? 'บันทึกการใช้รถใหม่' : 'แก้ไข / คืนรถ';
+
+$vehicleDataJs = [];
+foreach ($vehicles as $v) {
+    $vehicleDataJs[$v->id] = [
+        'fuel_rate' => (float)$v->fuel_rate,
+        'last_mileage' => $lastMileages[$v->id] ?? 0,
+        'label' => $v->getDisplayName(),
+    ];
+}
+$driverDataJs = [];
+foreach ($driverRates as $dr) {
+    $driverDataJs[$dr->id] = [
+        'name' => $dr->driver_name,
+        'daily_rate' => (float)$dr->daily_rate,
+    ];
+}
+$deletePhotoUrl = Url::to(['vehicle-usage/delete-photo']);
+?>
+
+<form id="vehicle-usage-form" method="post" enctype="multipart/form-data" class="space-y-4">
+    <!-- Top Banner Card (Google Form Style Accent) -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+        <div class="h-2 bg-gradient-to-r from-blue-600 via-indigo-600 to-cyan-500"></div>
+        <div class="p-4 sm:p-5">
+            <h1 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                <i class="fa-solid fa-clipboard-list text-blue-600"></i>
+                <?= $model->isNewRecord ? 'แบบฟอร์มบันทึกการใช้รถยนต์ประจำวัน' : 'อัปเดต / บันทึกคืนรถยนต์' ?>
+            </h1>
+            <p class="text-xs text-slate-500 mt-1">กรอกข้อมูลการออกรถ ถ่ายรูปเลขไมล์หรือสลิปแนบได้ทันทีจากมือถือ</p>
+        </div>
+    </div>
+
+    <!-- Section 1: วันที่ & รถยนต์ & พนักงาน -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 space-y-4">
+        <div class="flex items-center gap-2 text-sm font-semibold text-slate-800 border-b border-slate-100 pb-2.5">
+            <span class="w-6 h-6 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-xs font-bold">1</span>
+            <span>ข้อมูลรถและผู้ใช้งาน</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">วันที่ใช้รถ <span class="text-rose-500">*</span></label>
+                <input type="date" name="VehicleUsage[usage_date]" value="<?= Html::encode($model->usage_date) ?>" required
+                       class="w-full h-12 px-3.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none text-sm transition">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">รถยนต์ <span class="text-rose-500">*</span></label>
+                <select name="VehicleUsage[vehicle_id]" id="vu-vehicle-id" required
+                        class="w-full h-12 px-3.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none text-sm transition">
+                    <option value="">-- เลือกรถยนต์ --</option>
+                    <?php foreach ($vehicles as $v): ?>
+                        <option value="<?= $v->id ?>" <?= $model->vehicle_id == $v->id ? 'selected' : '' ?>>
+                            <?= Html::encode($v->getDisplayName()) ?> (<?= number_format((float)$v->fuel_rate, 2) ?> บ./กม.)
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+                <?php if (empty($vehicles)): ?>
+                    <p class="text-[11px] text-amber-600 mt-1">
+                        ยังไม่มีข้อมูลรถ <a href="<?= Url::to(['/vehicle/create']) ?>" class="underline font-semibold">คลิกเพิ่มรถยนต์</a>
+                    </p>
+                <?php endif; ?>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">เลือกพนักงาน (จากตาราง Rate)</label>
+                <select name="VehicleUsage[driver_rate_id]" id="vu-driver-rate-id"
+                        class="w-full h-12 px-3.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none text-sm transition">
+                    <option value="">-- เลือกพนักงาน หรือพิมพ์ชื่อด้านล่าง --</option>
+                    <?php foreach ($driverRates as $dr): ?>
+                        <option value="<?= $dr->id ?>" <?= $model->driver_rate_id == $dr->id ? 'selected' : '' ?>>
+                            <?= Html::encode($dr->driver_name) ?> (<?= number_format((float)$dr->daily_rate, 0) ?> บ./วัน)
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">ชื่อพนักงาน <span class="text-rose-500">*</span></label>
+                <input type="text" name="VehicleUsage[driver_name]" id="vu-driver-name" value="<?= Html::encode($model->driver_name) ?>" required
+                       placeholder="ระบุชื่อพนักงานผู้ขับ"
+                       class="w-full h-12 px-3.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none text-sm transition">
+            </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3.5">
+            <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Rate พนักงาน (บาท/วัน)</label>
+                <input type="number" step="0.01" min="0" name="VehicleUsage[daily_rate]" id="vu-daily-rate"
+                       value="<?= Html::encode($model->daily_rate) ?>"
+                       class="w-full h-12 px-3.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold text-right transition">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Fuel Rate (บาท/กม.)</label>
+                <input type="number" step="0.01" min="0" name="VehicleUsage[fuel_rate]" id="vu-fuel-rate"
+                       value="<?= Html::encode($model->fuel_rate) ?>"
+                       class="w-full h-12 px-3.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold text-right transition">
+            </div>
+        </div>
+    </div>
+
+    <!-- Section 2: เวลา & เลขไมล์ -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 space-y-4">
+        <div class="flex items-center gap-2 text-sm font-semibold text-slate-800 border-b border-slate-100 pb-2.5">
+            <span class="w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-xs font-bold">2</span>
+            <span>เวลาเดินทางและเลขไมล์</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3.5">
+            <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">เวลาออก</label>
+                <input type="time" name="VehicleUsage[start_time]" value="<?= Html::encode($model->start_time) ?>"
+                       class="w-full h-12 px-3.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 outline-none text-sm">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">เวลาคืนรถ</label>
+                <input type="time" name="VehicleUsage[end_time]" value="<?= Html::encode($model->end_time) ?>"
+                       class="w-full h-12 px-3.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 outline-none text-sm">
+            </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3.5">
+            <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">เลขไมล์ก่อนออก (กม.)</label>
+                <input type="number" step="0.1" min="0" name="VehicleUsage[start_mileage]" id="vu-start-mileage"
+                       value="<?= Html::encode($model->start_mileage) ?>" placeholder="0"
+                       class="w-full h-12 px-3.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 outline-none text-base font-bold text-right">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">เลขไมล์หลังใช้ (กม.)</label>
+                <input type="number" step="0.1" min="0" name="VehicleUsage[end_mileage]" id="vu-end-mileage"
+                       value="<?= Html::encode($model->end_mileage) ?>" placeholder="กรอกตอนคืนรถ"
+                       class="w-full h-12 px-3.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 outline-none text-base font-bold text-right">
+            </div>
+        </div>
+
+        <!-- Live Distance & Fuel Cost Summary Box -->
+        <div class="rounded-xl bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-100 p-3.5 grid grid-cols-2 gap-3 text-center">
+            <div>
+                <div class="text-[11px] text-slate-500">ระยะทางรวม</div>
+                <div class="text-xl font-bold text-blue-700"><span id="calc-distance">0.0</span> <span class="text-xs font-normal">กม.</span></div>
+            </div>
+            <div class="border-l border-blue-200/70">
+                <div class="text-[11px] text-slate-500">ค่าน้ำมัน (ตาม Rate)</div>
+                <div class="text-xl font-bold text-emerald-700"><span id="calc-fuel-cost">0.00</span> <span class="text-xs font-normal">บาท</span></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Section 3: รายละเอียดงาน & ค่าใช้จ่ายเพิ่มเติม -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 space-y-4">
+        <div class="flex items-center gap-2 text-sm font-semibold text-slate-800 border-b border-slate-100 pb-2.5">
+            <span class="w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs font-bold">3</span>
+            <span>รายละเอียดงานและค่าใช้จ่าย</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Job No. / เลขที่งาน</label>
+                <input type="text" name="VehicleUsage[job_no]" value="<?= Html::encode($model->job_no) ?>"
+                       placeholder="เช่น QT26-000123"
+                       class="w-full h-12 px-3.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 outline-none text-sm">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">สถานที่ / จุดหมาย</label>
+                <input type="text" name="VehicleUsage[destination]" value="<?= Html::encode($model->destination) ?>"
+                       placeholder="เช่น นิคมฯ มาบตาพุด, IRPC"
+                       class="w-full h-12 px-3.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 outline-none text-sm">
+            </div>
+        </div>
+
+        <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">รายละเอียดงาน / หมายเหตุ</label>
+            <textarea name="VehicleUsage[purpose]" rows="2" placeholder="ระบุรายละเอียดงานที่ไปปฏิบัติ..."
+                      class="w-full p-3.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 outline-none text-sm"><?= Html::encode($model->purpose) ?></textarea>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5">
+            <div>
+                <label class="block text-[11px] font-medium text-slate-600 mb-1">ค่าน้ำมันเติมจริง</label>
+                <input type="number" step="0.01" min="0" name="VehicleUsage[actual_fuel_cost]" id="vu-actual-fuel"
+                       value="<?= Html::encode($model->actual_fuel_cost) ?>" placeholder="0.00"
+                       class="w-full h-11 px-2.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 outline-none text-sm text-right">
+            </div>
+            <div>
+                <label class="block text-[11px] font-medium text-slate-600 mb-1">ค่าทางด่วน</label>
+                <input type="number" step="0.01" min="0" name="VehicleUsage[toll_cost]" id="vu-toll-cost"
+                       value="<?= Html::encode($model->toll_cost) ?>" placeholder="0.00"
+                       class="w-full h-11 px-2.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 outline-none text-sm text-right">
+            </div>
+            <div>
+                <label class="block text-[11px] font-medium text-slate-600 mb-1">ค่าใช้จ่ายอื่นๆ</label>
+                <input type="number" step="0.01" min="0" name="VehicleUsage[other_cost]" id="vu-other-cost"
+                       value="<?= Html::encode($model->other_cost) ?>" placeholder="0.00"
+                       class="w-full h-11 px-2.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 outline-none text-sm text-right">
+            </div>
+        </div>
+
+        <div class="rounded-xl bg-slate-900 text-white p-3.5 flex items-center justify-between">
+            <div>
+                <div class="text-xs text-slate-300">ยอดรวมทั้งหมด (Rate + น้ำมัน + ทางด่วน/อื่นๆ)</div>
+                <div class="text-[11px] text-slate-400">คำนวณอัตโนมัติแบบ Real-time</div>
+            </div>
+            <div class="text-2xl font-bold text-amber-400"><span id="calc-total-cost">0.00</span> <span class="text-xs font-normal text-white">฿</span></div>
+        </div>
+    </div>
+
+    <!-- Section 4: ถ่ายรูปแนบจากมือถือ -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 space-y-4">
+        <div class="flex items-center gap-2 text-sm font-semibold text-slate-800 border-b border-slate-100 pb-2.5">
+            <span class="w-6 h-6 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center text-xs font-bold">4</span>
+            <span>ถ่ายรูป / แนบรูปภาพ</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <label class="flex flex-col items-center justify-center gap-1.5 p-3.5 rounded-xl border-2 border-dashed border-blue-300 bg-blue-50/50 hover:bg-blue-50 active:scale-[0.98] cursor-pointer transition">
+                <i class="fa-solid fa-camera text-blue-600 text-xl"></i>
+                <span class="text-xs font-semibold text-blue-800">ถ่ายรูปไมล์ก่อนออก</span>
+                <input type="file" accept="image/*" capture="environment" class="hidden photo-capture-input" data-photo-type="start_mileage" multiple>
+            </label>
+
+            <label class="flex flex-col items-center justify-center gap-1.5 p-3.5 rounded-xl border-2 border-dashed border-emerald-300 bg-emerald-50/50 hover:bg-emerald-50 active:scale-[0.98] cursor-pointer transition">
+                <i class="fa-solid fa-gauge-high text-emerald-600 text-xl"></i>
+                <span class="text-xs font-semibold text-emerald-800">ถ่ายรูปไมล์หลังใช้</span>
+                <input type="file" accept="image/*" capture="environment" class="hidden photo-capture-input" data-photo-type="end_mileage" multiple>
+            </label>
+
+            <label class="flex flex-col items-center justify-center gap-1.5 p-3.5 rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/50 hover:bg-amber-50 active:scale-[0.98] cursor-pointer transition">
+                <i class="fa-solid fa-receipt text-amber-600 text-xl"></i>
+                <span class="text-xs font-semibold text-amber-800">สลิป / สภาพรถ</span>
+                <input type="file" accept="image/*" capture="environment" class="hidden photo-capture-input" data-photo-type="receipt" multiple>
+            </label>
+        </div>
+
+        <!-- Preview container for newly captured/selected photos -->
+        <div id="photo-preview-grid" class="grid grid-cols-3 sm:grid-cols-4 gap-2.5 empty:hidden"></div>
+        <div id="compressed-hidden-inputs"></div>
+
+        <!-- Existing photos (when editing) -->
+        <?php if (!$model->isNewRecord && !empty($model->photos)): ?>
+            <div class="pt-2 border-t border-slate-100">
+                <div class="text-xs font-semibold text-slate-600 mb-2">รูปที่แนบไว้แล้ว (<?= count($model->photos) ?> รูป)</div>
+                <div class="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
+                    <?php foreach ($model->photos as $p): ?>
+                        <div class="relative group rounded-xl overflow-hidden border border-slate-200 aspect-square bg-slate-100" id="existing-photo-<?= $p->id ?>">
+                            <a href="<?= Yii::$app->request->baseUrl . '/uploads/vehicle_usage/' . Html::encode($p->file_name) ?>" target="_blank">
+                                <img src="<?= Yii::$app->request->baseUrl . '/uploads/vehicle_usage/' . Html::encode($p->file_name) ?>" class="w-full h-full object-cover">
+                            </a>
+                            <span class="absolute bottom-0 left-0 right-0 bg-black/60 text-white text-[10px] px-1.5 py-0.5 truncate"><?= Html::encode($p->getTypeLabel()) ?></span>
+                            <button type="button" onclick="deleteExistingPhoto(<?= $p->id ?>)"
+                                    class="absolute top-1 right-1 w-6 h-6 rounded-full bg-rose-600 text-white text-xs flex items-center justify-center shadow">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+        <?php endif; ?>
+    </div>
+
+    <!-- Submit Button -->
+    <div class="pt-1">
+        <button type="submit" id="btn-submit-usage"
+                class="w-full h-14 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 active:scale-[0.99] text-white font-semibold text-base shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 transition">
+            <i class="fa-solid fa-paper-plane"></i>
+            <span><?= $model->isNewRecord ? 'บันทึกการใช้รถยนต์' : 'บันทึกการอัปเดต / คืนรถ' ?></span>
+        </button>
+    </div>
+</form>
+
+<script>
+const vehicleData = <?= json_encode($vehicleDataJs) ?>;
+const driverData = <?= json_encode($driverDataJs) ?>;
+const isNewRecord = <?= $model->isNewRecord ? 'true' : 'false' ?>;
+const deletePhotoUrl = '<?= $deletePhotoUrl ?>';
+const photoTypeLabels = {
+    start_mileage: 'ไมล์ก่อนออก',
+    end_mileage: 'ไมล์หลังใช้',
+    receipt: 'สลิป/สภาพรถ',
+    other: 'อื่นๆ'
+};
+
+function recalcAll() {
+    const startM = parseFloat(document.getElementById('vu-start-mileage').value) || 0;
+    const endVal = document.getElementById('vu-end-mileage').value;
+    const endM = endVal !== '' ? parseFloat(endVal) : null;
+    const fuelRate = parseFloat(document.getElementById('vu-fuel-rate').value) || 0;
+    const dailyRate = parseFloat(document.getElementById('vu-daily-rate').value) || 0;
+    const toll = parseFloat(document.getElementById('vu-toll-cost').value) || 0;
+    const other = parseFloat(document.getElementById('vu-other-cost').value) || 0;
+
+    let dist = 0;
+    if (endM !== null && endM >= startM) {
+        dist = endM - startM;
+    }
+    const fuelCost = dist * fuelRate;
+    const total = dailyRate + fuelCost + toll + other;
+
+    document.getElementById('calc-distance').textContent = dist.toLocaleString('en-US', {minimumFractionDigits: 1, maximumFractionDigits: 1});
+    document.getElementById('calc-fuel-cost').textContent = fuelCost.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    document.getElementById('calc-total-cost').textContent = total.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+}
+
+document.getElementById('vu-vehicle-id').addEventListener('change', function() {
+    const v = vehicleData[this.value];
+    if (v) {
+        document.getElementById('vu-fuel-rate').value = v.fuel_rate.toFixed(2);
+        const startInput = document.getElementById('vu-start-mileage');
+        if (isNewRecord && (!startInput.value || parseFloat(startInput.value) === 0) && v.last_mileage > 0) {
+            startInput.value = v.last_mileage;
+        }
+    }
+    recalcAll();
+});
+
+document.getElementById('vu-driver-rate-id').addEventListener('change', function() {
+    const d = driverData[this.value];
+    if (d) {
+        document.getElementById('vu-driver-name').value = d.name;
+        document.getElementById('vu-daily-rate').value = d.daily_rate.toFixed(2);
+    }
+    recalcAll();
+});
+
+['vu-start-mileage', 'vu-end-mileage', 'vu-fuel-rate', 'vu-daily-rate', 'vu-toll-cost', 'vu-other-cost'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('input', recalcAll);
+});
+
+// Client-side image compression & preview
+let photoCounter = 0;
+function compressImage(file, maxDim, quality) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = e => {
+            const img = new Image();
+            img.onload = () => {
+                let w = img.width, h = img.height;
+                if (w > maxDim || h > maxDim) {
+                    if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
+                    else { w = Math.round(w * maxDim / h); h = maxDim; }
+                }
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, w, h);
+                resolve(canvas.toDataURL('image/jpeg', quality));
+            };
+            img.onerror = reject;
+            img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+    });
+}
+
+document.querySelectorAll('.photo-capture-input').forEach(input => {
+    input.addEventListener('change', async function() {
+        const photoType = this.dataset.photoType || 'other';
+        const files = Array.from(this.files || []);
+        for (const file of files) {
+            try {
+                const dataUrl = await compressImage(file, 1280, 0.78);
+                const idx = ++photoCounter;
+                const card = document.createElement('div');
+                card.id = 'preview-photo-' + idx;
+                card.className = 'relative rounded-xl overflow-hidden border border-slate-200 aspect-square bg-slate-100 shadow-sm';
+                card.innerHTML = `
+                    <img src="${dataUrl}" class="w-full h-full object-cover">
+                    <span class="absolute bottom-0 left-0 right-0 bg-black/60 text-white text-[10px] px-1.5 py-0.5 truncate">${photoTypeLabels[photoType] || 'รูปแนบ'}</span>
+                    <button type="button" onclick="removeNewPhoto(${idx})" class="absolute top-1 right-1 w-6 h-6 rounded-full bg-rose-600 text-white text-xs flex items-center justify-center shadow">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                `;
+                document.getElementById('photo-preview-grid').appendChild(card);
+
+                const wrap = document.createElement('div');
+                wrap.id = 'hidden-photo-' + idx;
+                wrap.innerHTML = `
+                    <input type="hidden" name="compressed_photos[]" value="${dataUrl}">
+                    <input type="hidden" name="compressed_photo_types[]" value="${photoType}">
+                `;
+                document.getElementById('compressed-hidden-inputs').appendChild(wrap);
+            } catch (err) {
+                console.error('Image compress error:', err);
+            }
+        }
+        this.value = '';
+    });
+});
+
+function removeNewPhoto(idx) {
+    const p = document.getElementById('preview-photo-' + idx);
+    const h = document.getElementById('hidden-photo-' + idx);
+    if (p) p.remove();
+    if (h) h.remove();
+}
+
+function deleteExistingPhoto(photoId) {
+    if (!confirm('ต้องการลบรูปนี้ใช่หรือไม่?')) return;
+    fetch(deletePhotoUrl + (deletePhotoUrl.includes('?') ? '&' : '?') + 'id=' + photoId)
+        .then(r => r.json())
+        .then(res => {
+            if (res && res.success) {
+                const el = document.getElementById('existing-photo-' + photoId);
+                if (el) el.remove();
+            }
+        });
+}
+
+recalcAll();
+</script>
