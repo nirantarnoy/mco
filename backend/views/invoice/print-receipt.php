@@ -207,7 +207,7 @@ use yii\helpers\Html; ?>
         border-collapse: collapse;
         margin-bottom: 2px;
         font-size: 18px;
-        line-height: 1.08;
+        line-height: 1.18;
         border: 1px solid #000;
     }
 
@@ -643,15 +643,15 @@ foreach ($chunks as $pageIndex => $chunk):
     <!-- Customer Details Table -->
     <table class="receipt-details-table">
         <tr>
-            <td class="receipt-label-cell" style="width: 9%; border-right: none;">รหัสลูกค้า<br>CODE</td>
-            <td class="receipt-data-cell" style="width: 22%;"><?= Html::encode(\backend\models\Customer::findCode($actualCustomerId) ?: '') ?></td>
-            <td class="receipt-label-cell" style="width: 12%; border-right: none;">วันที่<br>DATE</td>
-            <td class="receipt-data-cell" style="width: 22%;"><?= date('d/m/Y', strtotime($model->invoice_date)) ?></td>
-            <td class="receipt-label-cell" style="width: 10%; border-right: none;">เลขที่<br>NO</td>
-            <td class="receipt-data-cell" style="width: 25%;"><?= Html::encode($model->invoice_number) ?></td>
+            <td class="receipt-label-cell" style="width: 9%; border-right: none; white-space: nowrap;">รหัสลูกค้า<br>CODE</td>
+            <td class="receipt-data-cell" style="width: 27%;"><?= Html::encode(\backend\models\Customer::findCode($actualCustomerId) ?: '') ?></td>
+            <td class="receipt-label-cell" style="width: 14%; border-right: none; white-space: nowrap;">วันที่<br>DATE</td>
+            <td class="receipt-data-cell" style="width: 17%;"><?= date('d/m/Y', strtotime($model->invoice_date)) ?></td>
+            <td class="receipt-label-cell" style="width: 16%; border-right: none; white-space: nowrap;">เลขที่<br>NO</td>
+            <td class="receipt-data-cell" style="width: 17%;"><?= Html::encode($model->invoice_number) ?></td>
         </tr>
         <tr>
-            <td class="receipt-label-cell" rowspan="2" style="border-right: none;">ขายให้<br>SALE TO</td>
+            <td class="receipt-label-cell" rowspan="2" style="border-right: none; white-space: nowrap;">ขายให้<br>SALE TO</td>
             <td class="receipt-data-cell" style="border-bottom: none;">
                 <?php
                 $customerBranchText = '';
@@ -666,13 +666,15 @@ foreach ($chunks as $pageIndex => $chunk):
                         }
                     }
                 }
-                $fullCustomerName = Html::encode($model->customer_name ?: '') . $customerBranchText;
-                echo $fullCustomerName;
+                echo Html::encode($model->customer_name ?: '');
+                if ($customerBranchText !== '') {
+                    echo ' <span style="white-space: nowrap;">' . Html::encode(trim($customerBranchText)) . '</span>';
+                }
                 ?>
             </td>
-            <td class="receipt-label-cell" style="border-right: none;">ใบสั่งซื้อเลขที่<br>PO NO</td>
+            <td class="receipt-label-cell" style="border-right: none; white-space: nowrap;">ใบสั่งซื้อเลขที่<br>PO NO</td>
             <td class="receipt-data-cell"><?= Html::encode($model->po_number ?: '') ?></td>
-            <td class="receipt-label-cell" style="border-right: none;">วันที่สั่งซื้อ<br>PO DATE</td>
+            <td class="receipt-label-cell" style="border-right: none; white-space: nowrap;">วันที่สั่งซื้อ<br>PO DATE</td>
             <td class="receipt-data-cell"><?= date('d/m/Y', strtotime($model->po_date)) ?></td>
         </tr>
         <tr>
@@ -690,9 +692,9 @@ foreach ($chunks as $pageIndex => $chunk):
             <?php
             // $refNo and $refDate are already computed above.
             ?>
-            <td class="receipt-label-cell" style="border-right: none;">อ้างถึงเลขที่ใบแจ้งหนี้<br>RFQ.IV</td>
+            <td class="receipt-label-cell" style="border-right: none; white-space: nowrap;">อ้างถึงเลขที่ใบแจ้งหนี้<br>RFQ.IV</td>
             <td class="receipt-data-cell"><?= Html::encode($refNo) ?></td>
-            <td class="receipt-label-cell" style="border-right: none;">อ้างถึงวันที่ใบแจ้งหนี้<br>RFQ.DATE.IV</td>
+            <td class="receipt-label-cell" style="border-right: none; white-space: nowrap;">อ้างถึงวันที่ใบแจ้งหนี้<br>RFQ.DATE.IV</td>
             <td class="receipt-data-cell">
                 <?= $refDate ? date('d/m/Y', strtotime($refDate)) : '' ?>
             </td>
@@ -809,16 +811,16 @@ foreach ($chunks as $pageIndex => $chunk):
             </td>
         </tr>
         <tr>
-            <td style="text-align: center; width: 35%; padding: 6px 8px; height: 92px; vertical-align: bottom;">
+            <td style="text-align: center; width: 35%; padding: 6px 8px; height: 92px; vertical-align: top;">
                 <div class="receipt-signature-line"></div>
                 <strong style="font-size: 14px;">จำนวนเงิน / AMOUNT</strong>
             </td>
-            <td style="text-align: center; width: 32.5%; padding: 6px 8px; height: 92px; vertical-align: bottom;">
+            <td style="text-align: center; width: 32.5%; padding: 6px 8px; height: 92px; vertical-align: top;">
                 <div class="receipt-signature-line"></div>
                 <strong style="font-size: 14px;">ผู้รับเงิน / COLLECTOR</strong><br>
                 <strong style="font-size: 14px;">วันที่ / DATE</strong>
             </td>
-            <td style="text-align: center; width: 32.5%; padding: 6px 8px; height: 92px; vertical-align: bottom;">
+            <td style="text-align: center; width: 32.5%; padding: 6px 8px; height: 92px; vertical-align: top;">
                 <div class="receipt-signature-line"></div>
                 <strong style="font-size: 14px;">ผู้จัดการ / ผู้มีอำนาจลงนาม</strong><br>
                 <strong style="font-size: 14px;">MANAGER / AUTHORIZED SIGNATURE</strong>
