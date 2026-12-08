@@ -279,6 +279,51 @@ class VehicleUsageController extends Controller
         ]);
     }
 
+    /**
+     * Manage Vehicles in the same simple Tailwind single-page style as Rates
+     */
+    public function actionVehicles()
+    {
+        if (Yii::$app->request->isPost) {
+            $actionType = Yii::$app->request->post('action_type', 'save');
+            if ($actionType === 'delete') {
+                $delId = (int)Yii::$app->request->post('id');
+                $delModel = Vehicle::findOne($delId);
+                if ($delModel) {
+                    $delModel->delete();
+                    Yii::$app->session->setFlash('success', 'ลบข้อมูลรถยนต์เรียบร้อยแล้ว');
+                }
+                return $this->redirect(['vehicles']);
+            }
+
+            $editId = (int)Yii::$app->request->post('id');
+            $vehModel = $editId ? Vehicle::findOne($editId) : new Vehicle();
+            if (!$vehModel) {
+                $vehModel = new Vehicle();
+            }
+            $vehModel->license_plate = trim((string)Yii::$app->request->post('license_plate'));
+            $vehModel->brand = trim((string)Yii::$app->request->post('brand', ''));
+            $vehModel->model = trim((string)Yii::$app->request->post('model', ''));
+            $vehModel->fuel_rate = (float)Yii::$app->request->post('fuel_rate', 0);
+            $vehModel->status = (int)Yii::$app->request->post('status', Vehicle::STATUS_ACTIVE);
+
+            if ($vehModel->save()) {
+                Yii::$app->session->setFlash('success', 'บันทึกข้อมูลรถยนต์เรียบร้อยแล้ว');
+            } else {
+                $errMsg = implode(', ', array_map(function ($errs) {
+                    return implode(', ', $errs);
+                }, $vehModel->getErrors()));
+                Yii::$app->session->setFlash('error', 'ไม่สามารถบันทึกได้: ' . $errMsg);
+            }
+            return $this->redirect(['vehicles']);
+        }
+
+        $vehicles = Vehicle::find()->orderBy(['license_plate' => SORT_ASC])->all();
+        return $this->render('vehicles', [
+            'vehicles' => $vehicles,
+        ]);
+    }
+
     public function actionDelete($id)
     {
         $model = VehicleUsage::findOne($id);

@@ -106,7 +106,7 @@
                             </a>
                         </li>
                         <li class="nav-item">
-                            <a href="index.php?r=vehicle/index" class="nav-link vehicle">
+                            <a href="index.php?r=vehicle-usage/vehicles" class="nav-link vehicle-usage">
                                 <i class="far fa-circlez nav-icon"></i>
                                 <p>ข้อมูลรถยนต์</p>
                             </a>
@@ -142,7 +142,7 @@
                             </a>
                         </li>
                         <li class="nav-item">
-                            <a href="index.php?r=vehicle/index" class="nav-link vehicle">
+                            <a href="index.php?r=vehicle-usage/vehicles" class="nav-link vehicle-usage">
                                 <i class="far fa-circlez nav-icon"></i>
                                 <p>ข้อมูลรถยนต์</p>
                             </a>

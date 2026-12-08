@@ -117,8 +117,8 @@ $username = (!Yii::$app->user->isGuest && Yii::$app->user->identity) ? Yii::$app
             <i class="fa-solid fa-coins text-lg"></i>
             <span>Rate พนักงาน</span>
         </a>
-        <a href="<?= Url::to(['/vehicle/index']) ?>"
-           class="flex flex-col items-center justify-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800 transition">
+        <a href="<?= Url::to(['/vehicle-usage/vehicles']) ?>"
+           class="flex flex-col items-center justify-center gap-1 text-xs font-medium transition <?= $currentAction === 'vehicles' ? 'text-blue-600' : 'text-slate-500 hover:text-slate-800' ?>">
             <i class="fa-solid fa-car text-lg"></i>
             <span>ข้อมูลรถ</span>
         </a>

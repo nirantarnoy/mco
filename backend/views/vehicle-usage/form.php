@@ -68,7 +68,7 @@ $deletePhotoUrl = Url::to(['vehicle-usage/delete-photo']);
                 </select>
                 <?php if (empty($vehicles)): ?>
                     <p class="text-[11px] text-amber-600 mt-1">
-                        ยังไม่มีข้อมูลรถ <a href="<?= Url::to(['/vehicle/create']) ?>" class="underline font-semibold">คลิกเพิ่มรถยนต์</a>
+                        ยังไม่มีข้อมูลรถ <a href="<?= Url::to(['/vehicle-usage/vehicles']) ?>" class="underline font-semibold">คลิกเพิ่มรถยนต์</a>
                     </p>
                 <?php endif; ?>
             </div>
