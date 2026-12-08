@@ -353,9 +353,11 @@ class VehicleUsageController extends Controller
         $byJob = [];
         $byVehicle = [];
         $byDriver = [];
+        $pivotByCar = [];
 
         foreach ($items as $item) {
             $dateKey = $item->usage_date;
+            $monthKey = substr($dateKey, 0, 7);
             $jobLabel = trim((string)$item->job_no) ?: (trim((string)$item->job_description) ?: 'ไม่ระบุ Job');
             $plate = $item->vehicle ? $item->vehicle->license_plate : '-';
             $driver = trim((string)$item->driver_name) ?: 'ไม่ระบุ';
@@ -376,6 +378,51 @@ class VehicleUsageController extends Controller
             $grandTotal['actual_fuel'] += $actualFuel;
             $grandTotal['fuel_liters'] += $fuelLiters;
             $grandTotal['total_cost'] += $totalCost;
+
+            // 0. Pivot by Car: Month -> Plate -> Job ID
+            if (!isset($pivotByCar[$monthKey])) {
+                $pivotByCar[$monthKey] = [
+                    'month' => $monthKey,
+                    'cars' => [],
+                    'distance' => 0,
+                    'actual_fuel' => 0,
+                    'fuel_cost' => 0,
+                    'trips' => 0,
+                ];
+            }
+            if (!isset($pivotByCar[$monthKey]['cars'][$plate])) {
+                $pivotByCar[$monthKey]['cars'][$plate] = [
+                    'plate' => $plate,
+                    'jobs' => [],
+                    'distance' => 0,
+                    'actual_fuel' => 0,
+                    'fuel_cost' => 0,
+                    'trips' => 0,
+                ];
+            }
+            if (!isset($pivotByCar[$monthKey]['cars'][$plate]['jobs'][$jobLabel])) {
+                $pivotByCar[$monthKey]['cars'][$plate]['jobs'][$jobLabel] = [
+                    'job_no' => $jobLabel,
+                    'distance' => 0,
+                    'actual_fuel' => 0,
+                    'fuel_cost' => 0,
+                    'trips' => 0,
+                ];
+            }
+            $pivotByCar[$monthKey]['cars'][$plate]['jobs'][$jobLabel]['distance'] += $dist;
+            $pivotByCar[$monthKey]['cars'][$plate]['jobs'][$jobLabel]['actual_fuel'] += $actualFuel;
+            $pivotByCar[$monthKey]['cars'][$plate]['jobs'][$jobLabel]['fuel_cost'] += $fuelCost;
+            $pivotByCar[$monthKey]['cars'][$plate]['jobs'][$jobLabel]['trips']++;
+
+            $pivotByCar[$monthKey]['cars'][$plate]['distance'] += $dist;
+            $pivotByCar[$monthKey]['cars'][$plate]['actual_fuel'] += $actualFuel;
+            $pivotByCar[$monthKey]['cars'][$plate]['fuel_cost'] += $fuelCost;
+            $pivotByCar[$monthKey]['cars'][$plate]['trips']++;
+
+            $pivotByCar[$monthKey]['distance'] += $dist;
+            $pivotByCar[$monthKey]['actual_fuel'] += $actualFuel;
+            $pivotByCar[$monthKey]['fuel_cost'] += $fuelCost;
+            $pivotByCar[$monthKey]['trips']++;
 
             // 1. By Date (Pivot: Date -> Job + Plate)
             if (!isset($byDate[$dateKey])) {
@@ -474,6 +521,15 @@ class VehicleUsageController extends Controller
         uasort($byVehicle, function ($a, $b) { return $b['distance'] <=> $a['distance']; });
         uasort($byDriver, function ($a, $b) { return $b['total_cost'] <=> $a['total_cost']; });
 
+        ksort($pivotByCar);
+        foreach ($pivotByCar as &$mData) {
+            ksort($mData['cars']);
+            foreach ($mData['cars'] as &$cData) {
+                ksort($cData['jobs']);
+            }
+        }
+        unset($mData, $cData);
+
         $vehicles = Vehicle::find()->orderBy(['license_plate' => SORT_ASC])->all();
 
         return $this->render('report', [
@@ -488,6 +544,7 @@ class VehicleUsageController extends Controller
             'byJob' => $byJob,
             'byVehicle' => $byVehicle,
             'byDriver' => $byDriver,
+            'pivotByCar' => $pivotByCar,
         ]);
     }
 

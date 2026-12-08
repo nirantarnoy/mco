@@ -21,6 +21,7 @@ $this->params['breadcrumbs'][] = $this->title;
 
 $tabs = [
     'date' => ['label' => 'สรุปตามวันที่', 'icon' => 'fas fa-calendar-alt'],
+    'pivot_car' => ['label' => 'Pivot by Car', 'icon' => 'fas fa-table'],
     'job' => ['label' => 'สรุปตาม Job (ต้นทุน)', 'icon' => 'fas fa-briefcase'],
     'vehicle' => ['label' => 'สรุปตามทะเบียนรถ', 'icon' => 'fas fa-car'],
     'driver' => ['label' => 'สรุปตามพนักงาน', 'icon' => 'fas fa-users'],
@@ -236,6 +237,91 @@ $tabs = [
             </div>
         </div>
 
+    <!-- TAB 1.5: Pivot by Car (เดือน -> ทะเบียนรถ -> Job ID) -->
+    <?php elseif ($tab === 'pivot_car'): ?>
+        <div class="card shadow-sm">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="fas fa-table text-primary mr-2"></i>ตาราง Pivot by Car (<?= date('d/m/Y', strtotime($date_from)) ?> - <?= date('d/m/Y', strtotime($date_to)) ?>)</h5>
+                <span class="badge badge-info"><?= count($pivotByCar) ?> เดือน / <?= $grandTotal['trips'] ?> เที่ยว</span>
+            </div>
+            <div class="card-body p-0">
+                <?php if (empty($pivotByCar)): ?>
+                    <div class="text-center text-muted py-5">ไม่พบข้อมูลการใช้รถในช่วงวันที่ที่เลือก</div>
+                <?php else: ?>
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-sm table-hover mb-0 vu-table">
+                            <thead>
+                                <tr>
+                                    <th style="width: 130px;">เดือน</th>
+                                    <th style="width: 160px;">ทะเบียนรถ</th>
+                                    <th>Job ID</th>
+                                    <th class="text-right" style="width: 160px;">SUM ระยะทางรวม (กม.)</th>
+                                    <th class="text-right" style="width: 160px;">SUM ค่าน้ำมันเติมจริง (บาท)</th>
+                                    <th class="text-right" style="width: 160px;">SUM ค่ารถตาม Rate (บาท)</th>
+                                    <th class="text-right" style="width: 120px;">จำนวนครั้ง (เที่ยว)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($pivotByCar as $mKey => $mGroup): ?>
+                                    <?php $mFirst = true; ?>
+                                    <?php foreach ($mGroup['cars'] as $plateKey => $cGroup): ?>
+                                        <?php $cFirst = true; ?>
+                                        <?php foreach ($cGroup['jobs'] as $jRow): ?>
+                                            <tr class="pivot-month-<?= Html::encode($mKey) ?>">
+                                                <td class="font-weight-bold">
+                                                    <?php if ($mFirst): $mFirst = false; ?>
+                                                        <a href="javascript:void(0)" onclick="togglePivotMonth('<?= Html::encode($mKey) ?>')" class="text-primary">
+                                                            <i class="fas fa-minus-square mr-1" id="picon-<?= Html::encode($mKey) ?>"></i><?= Html::encode($mKey) ?>
+                                                        </a>
+                                                    <?php endif; ?>
+                                                </td>
+                                                <td class="font-weight-bold text-dark">
+                                                    <?php if ($cFirst): $cFirst = false; ?>
+                                                        <?= Html::encode($cGroup['plate']) ?>
+                                                    <?php endif; ?>
+                                                </td>
+                                                <td><?= Html::encode($jRow['job_no']) ?></td>
+                                                <td class="text-right text-primary font-weight-bold"><?= number_format($jRow['distance'], 1) ?></td>
+                                                <td class="text-right"><?= number_format($jRow['actual_fuel'], 2) ?></td>
+                                                <td class="text-right"><?= number_format($jRow['fuel_cost'], 2) ?></td>
+                                                <td class="text-right"><?= number_format($jRow['trips']) ?></td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                        <!-- Car Subtotal -->
+                                        <tr class="pivot-month-<?= Html::encode($mKey) ?>" style="background-color: #f4f6f9; font-weight: 600;">
+                                            <td></td>
+                                            <td colspan="2"><?= Html::encode($cGroup['plate']) ?> รวม</td>
+                                            <td class="text-right text-primary"><?= number_format($cGroup['distance'], 1) ?></td>
+                                            <td class="text-right"><?= number_format($cGroup['actual_fuel'], 2) ?></td>
+                                            <td class="text-right"><?= number_format($cGroup['fuel_cost'], 2) ?></td>
+                                            <td class="text-right"><?= number_format($cGroup['trips']) ?></td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                    <!-- Month Subtotal -->
+                                    <tr class="vu-subtotal-row">
+                                        <td colspan="3"><?= Html::encode($mKey) ?> รวม</td>
+                                        <td class="text-right text-primary"><?= number_format($mGroup['distance'], 1) ?></td>
+                                        <td class="text-right"><?= number_format($mGroup['actual_fuel'], 2) ?></td>
+                                        <td class="text-right"><?= number_format($mGroup['fuel_cost'], 2) ?></td>
+                                        <td class="text-right"><?= number_format($mGroup['trips']) ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                            <tfoot>
+                                <tr class="vu-grand-row">
+                                    <td colspan="3">รวมทั้งหมด</td>
+                                    <td class="text-right"><?= number_format($grandTotal['distance'], 1) ?></td>
+                                    <td class="text-right"><?= number_format($grandTotal['actual_fuel'], 2) ?></td>
+                                    <td class="text-right"><?= number_format($grandTotal['fuel_cost'], 2) ?></td>
+                                    <td class="text-right text-warning"><?= number_format($grandTotal['trips']) ?></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </div>
+
     <!-- TAB 2: สรุปตาม Job -->
     <?php elseif ($tab === 'job'): ?>
         <div class="card shadow-sm">
@@ -408,6 +494,24 @@ $tabs = [
 function toggleDateGroup(dateKey) {
     var rows = document.querySelectorAll('.date-row-' + dateKey);
     var icon = document.getElementById('icon-' + dateKey);
+    var hidden = false;
+    for (var i = 1; i < rows.length; i++) {
+        if (rows[i].style.display === 'none') {
+            rows[i].style.display = '';
+            hidden = false;
+        } else {
+            rows[i].style.display = 'none';
+            hidden = true;
+        }
+    }
+    if (icon) {
+        icon.className = hidden ? 'fas fa-plus-square mr-1' : 'fas fa-minus-square mr-1';
+    }
+}
+
+function togglePivotMonth(monthKey) {
+    var rows = document.querySelectorAll('.pivot-month-' + monthKey);
+    var icon = document.getElementById('picon-' + monthKey);
     var hidden = false;
     for (var i = 1; i < rows.length; i++) {
         if (rows[i].style.display === 'none') {
