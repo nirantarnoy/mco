@@ -779,7 +779,7 @@ foreach ($chunks as $pageIndex => $chunk):
     <!-- Payment and Signature Section -->
     <table class="receipt-payment-signature-table" style="<?= !$isLastPage ? 'visibility: hidden;' : '' ?>">
         <tr>
-            <td style="width: 44%; padding: 6px 6px; vertical-align: middle;">
+            <td style="width: 44%; padding: 12px 6px; vertical-align: middle;">
                 <div style="display: flex; align-items: center; gap: 6px; flex-wrap: nowrap;">
                     <strong style="font-size: 14px; white-space: nowrap;">ชำระโดย PAID BY</strong>
                     <div style="display: flex; align-items: center; gap: 2px; white-space: nowrap;">
@@ -793,19 +793,19 @@ foreach ($chunks as $pageIndex => $chunk):
                     </div>
                 </div>
             </td>
-            <td colspan="2" style="padding: 6px 6px; vertical-align: middle; font-size: 14px;">
-                <div style="display: flex; align-items: center; gap: 10px;">
-                    <div style="display: flex; align-items: baseline; flex: 1.1;">
+            <td colspan="2" style="padding: 12px 8px; vertical-align: bottom; font-size: 14px;">
+                <div style="display: flex; align-items: flex-end; gap: 10px;">
+                    <div style="display: flex; align-items: flex-end; flex: 1.1;">
                         <strong style="white-space: nowrap;">ธนาคาร BANK:</strong>
-                        <div style="flex-grow: 1; border-bottom: 1px solid #000; margin-left: 5px; height: 14px;"></div>
+                        <div style="flex-grow: 1; border-bottom: 1px solid #000; margin-left: 5px; height: 22px;"></div>
                     </div>
-                    <div style="display: flex; align-items: baseline; flex: 1.1;">
+                    <div style="display: flex; align-items: flex-end; flex: 1.1;">
                         <strong style="white-space: nowrap;">เลขที่เช็ค CHEQUE NO.:</strong>
-                        <div style="flex-grow: 1; border-bottom: 1px solid #000; margin-left: 5px; height: 14px;"></div>
+                        <div style="flex-grow: 1; border-bottom: 1px solid #000; margin-left: 5px; height: 22px;"></div>
                     </div>
-                    <div style="display: flex; align-items: baseline; flex: 0.9;">
+                    <div style="display: flex; align-items: flex-end; flex: 0.9;">
                         <strong style="white-space: nowrap;">ลงวันที่ DATE:</strong>
-                        <div style="flex-grow: 1; border-bottom: 1px solid #000; margin-left: 5px; height: 14px;"></div>
+                        <div style="flex-grow: 1; border-bottom: 1px solid #000; margin-left: 5px; height: 22px;"></div>
                     </div>
                 </div>
             </td>
