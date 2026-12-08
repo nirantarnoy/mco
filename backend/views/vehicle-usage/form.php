@@ -76,10 +76,10 @@ $deletePhotoUrl = Url::to(['vehicle-usage/delete-photo']);
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">เลือกพนักงาน (จากตาราง Rate)</label>
+                <label class="block text-xs font-medium text-slate-600 mb-1">คนขับรถ (เลือกจากตาราง Rate)</label>
                 <select name="VehicleUsage[driver_rate_id]" id="vu-driver-rate-id"
                         class="w-full h-12 px-3.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none text-sm transition">
-                    <option value="">-- เลือกพนักงาน หรือพิมพ์ชื่อด้านล่าง --</option>
+                    <option value="">-- เลือกคนขับรถ หรือพิมพ์ชื่อด้านล่าง --</option>
                     <?php foreach ($driverRates as $dr): ?>
                         <option value="<?= $dr->id ?>" <?= $model->driver_rate_id == $dr->id ? 'selected' : '' ?>>
                             <?= Html::encode($dr->driver_name) ?> (<?= number_format((float)$dr->daily_rate, 0) ?> บ./วัน)
@@ -88,16 +88,67 @@ $deletePhotoUrl = Url::to(['vehicle-usage/delete-photo']);
                 </select>
             </div>
             <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">ชื่อพนักงาน <span class="text-rose-500">*</span></label>
+                <label class="block text-xs font-medium text-slate-600 mb-1">ชื่อคนขับรถ <span class="text-rose-500">*</span></label>
                 <input type="text" name="VehicleUsage[driver_name]" id="vu-driver-name" value="<?= Html::encode($model->driver_name) ?>" required
-                       placeholder="ระบุชื่อพนักงานผู้ขับ"
+                       placeholder="ระบุชื่อคนขับรถ"
                        class="w-full h-12 px-3.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none text-sm transition">
             </div>
         </div>
 
+        <!-- ผู้ติดตาม (เลือกได้หลายคน) -->
+        <?php
+        $selectedCompIds = [];
+        if (!empty($model->companion_ids)) {
+            $decoded = json_decode($model->companion_ids, true);
+            if (is_array($decoded)) {
+                $selectedCompIds = array_map('intval', $decoded);
+            }
+        }
+        // แยกชื่อผู้ติดตามที่พิมพ์เพิ่มเอง (ไม่อยู่ในตาราง Rate)
+        $knownNames = [];
+        foreach ($driverRates as $dr) {
+            if (in_array((int)$dr->id, $selectedCompIds, true)) {
+                $knownNames[] = $dr->driver_name;
+            }
+        }
+        $extraCompList = [];
+        if (!empty($model->companions)) {
+            foreach (array_map('trim', explode(',', $model->companions)) as $cn) {
+                if ($cn !== '' && !in_array($cn, $knownNames, true)) {
+                    $extraCompList[] = $cn;
+                }
+            }
+        }
+        $companionExtraVal = implode(', ', $extraCompList);
+        ?>
+        <div class="pt-1">
+            <label class="block text-xs font-medium text-slate-600 mb-1.5">
+                ผู้ติดตาม <span class="text-slate-400 font-normal">(แตะเลือกได้หลายคน)</span>
+            </label>
+            <?php if (!empty($driverRates)): ?>
+                <div class="flex flex-wrap gap-2 mb-2" id="companion-pills">
+                    <?php foreach ($driverRates as $dr): ?>
+                        <?php $isChecked = in_array((int)$dr->id, $selectedCompIds, true); ?>
+                        <label class="cursor-pointer select-none">
+                            <input type="checkbox" name="companion_ids[]" value="<?= $dr->id ?>"
+                                   data-rate="<?= (float)$dr->daily_rate ?>"
+                                   class="peer hidden companion-checkbox" <?= $isChecked ? 'checked' : '' ?>>
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border border-slate-300 bg-slate-50 text-slate-700 peer-checked:bg-blue-600 peer-checked:text-white peer-checked:border-blue-600 transition">
+                                <i class="fa-solid fa-user-plus text-[10px]"></i>
+                                <?= Html::encode($dr->driver_name) ?>
+                            </span>
+                        </label>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+            <input type="text" name="companion_extra" id="vu-companion-extra" value="<?= Html::encode($companionExtraVal) ?>"
+                   placeholder="ผู้ติดตามอื่นๆ (ถ้าไม่มีในรายชื่อ คั่นด้วยเครื่องหมาย , )"
+                   class="w-full h-11 px-3.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 outline-none text-xs sm:text-sm transition">
+        </div>
+
         <div class="grid grid-cols-2 gap-3.5">
             <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Rate พนักงาน (บาท/วัน)</label>
+                <label class="block text-xs font-medium text-slate-600 mb-1">ค่าจ้างรวม / Rate (บาท/วัน)</label>
                 <input type="number" step="0.01" min="0" name="VehicleUsage[daily_rate]" id="vu-daily-rate"
                        value="<?= Html::encode($model->daily_rate) ?>"
                        class="w-full h-12 px-3.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold text-right transition">
@@ -376,14 +427,53 @@ document.getElementById('vu-vehicle-id').addEventListener('change', function() {
     recalcAll();
 });
 
+function updatePeopleAndRate() {
+    const driverId = document.getElementById('vu-driver-rate-id').value;
+    let totalRate = 0;
+    let count = 1; // คนขับ 1 คน
+
+    if (driverId && driverData[driverId]) {
+        totalRate += driverData[driverId].daily_rate;
+    }
+
+    document.querySelectorAll('.companion-checkbox:checked').forEach(cb => {
+        if (cb.value === driverId) {
+            cb.checked = false;
+            return;
+        }
+        count++;
+        totalRate += parseFloat(cb.dataset.rate) || 0;
+    });
+
+    const extraText = (document.getElementById('vu-companion-extra').value || '').trim();
+    if (extraText !== '') {
+        const parts = extraText.split(',').map(s => s.trim()).filter(Boolean);
+        count += parts.length;
+    }
+
+    const passInput = document.querySelector('input[name="VehicleUsage[passenger_count]"]');
+    if (passInput) passInput.value = count;
+    if (driverId || document.querySelectorAll('.companion-checkbox:checked').length > 0) {
+        document.getElementById('vu-daily-rate').value = totalRate.toFixed(2);
+    }
+    recalcAll();
+}
+
 document.getElementById('vu-driver-rate-id').addEventListener('change', function() {
     const d = driverData[this.value];
     if (d) {
         document.getElementById('vu-driver-name').value = d.name;
-        document.getElementById('vu-daily-rate').value = d.daily_rate.toFixed(2);
     }
-    recalcAll();
+    updatePeopleAndRate();
 });
+
+document.querySelectorAll('.companion-checkbox').forEach(cb => {
+    cb.addEventListener('change', updatePeopleAndRate);
+});
+const compExtraEl = document.getElementById('vu-companion-extra');
+if (compExtraEl) {
+    compExtraEl.addEventListener('input', updatePeopleAndRate);
+}
 
 const jobSelectEl = document.getElementById('vu-job-id');
 if (jobSelectEl) {

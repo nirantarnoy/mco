@@ -101,6 +101,37 @@ class VehicleUsageController extends Controller
                     }
                 }
 
+                // จัดการรายชื่อผู้ติดตาม (Companions)
+                $companionIdsPost = Yii::$app->request->post('companion_ids', []);
+                $companionExtra = trim((string)Yii::$app->request->post('companion_extra', ''));
+                $companionNames = [];
+                $cleanCompIds = [];
+                if (is_array($companionIdsPost)) {
+                    foreach ($companionIdsPost as $cid) {
+                        $cidInt = (int)$cid;
+                        if ($cidInt > 0 && $cidInt !== (int)$model->driver_rate_id) {
+                            $cRate = VehicleDriverRate::findOne($cidInt);
+                            if ($cRate) {
+                                $cleanCompIds[] = $cidInt;
+                                $companionNames[] = $cRate->driver_name;
+                            }
+                        }
+                    }
+                }
+                if ($companionExtra !== '') {
+                    $extraParts = array_filter(array_map('trim', explode(',', $companionExtra)));
+                    foreach ($extraParts as $ep) {
+                        if (!in_array($ep, $companionNames, true)) {
+                            $companionNames[] = $ep;
+                        }
+                    }
+                }
+                $model->companion_ids = !empty($cleanCompIds) ? json_encode($cleanCompIds) : null;
+                $model->companions = !empty($companionNames) ? implode(', ', $companionNames) : null;
+                if (empty($model->passenger_count) || $model->passenger_count < (1 + count($companionNames))) {
+                    $model->passenger_count = 1 + count($companionNames);
+                }
+
                 if ($model->save()) {
                     $this->saveUploadedPhotos($model);
                     Yii::$app->session->setFlash('success', $id ? 'อัปเดตข้อมูลการใช้รถเรียบร้อยแล้ว' : 'บันทึกการใช้รถเรียบร้อยแล้ว');

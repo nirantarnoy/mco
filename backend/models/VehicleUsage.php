@@ -119,6 +119,14 @@ class VehicleUsage extends \yii\db\ActiveRecord
                         $db->createCommand()->addColumn(self::tableName(), 'passenger_count', 'INT(11) DEFAULT 1 AFTER driver_name')->execute();
                         $altered = true;
                     }
+                    if (!isset($tbl->columns['companion_ids'])) {
+                        $db->createCommand()->addColumn(self::tableName(), 'companion_ids', 'TEXT NULL AFTER driver_name')->execute();
+                        $altered = true;
+                    }
+                    if (!isset($tbl->columns['companions'])) {
+                        $db->createCommand()->addColumn(self::tableName(), 'companions', 'TEXT NULL AFTER companion_ids')->execute();
+                        $altered = true;
+                    }
                     if ($altered) {
                         $db->getSchema()->refreshTableSchema(self::tableName());
                     }
@@ -152,7 +160,7 @@ class VehicleUsage extends \yii\db\ActiveRecord
             [['daily_rate', 'fuel_rate', 'start_mileage', 'end_mileage', 'distance_km', 'fuel_cost', 'fuel_liters', 'refuel_mileage', 'actual_fuel_cost', 'toll_cost', 'other_cost', 'total_cost'], 'number', 'min' => 0],
             [['daily_rate', 'fuel_rate', 'start_mileage', 'distance_km', 'fuel_cost', 'fuel_liters', 'actual_fuel_cost', 'toll_cost', 'other_cost', 'total_cost'], 'default', 'value' => 0],
             [['passenger_count'], 'default', 'value' => 1],
-            [['purpose'], 'string'],
+            [['purpose', 'companion_ids', 'companions'], 'string'],
             [['driver_name'], 'string', 'max' => 150],
             [['start_time', 'end_time'], 'string', 'max' => 10],
             [['job_no'], 'string', 'max' => 100],

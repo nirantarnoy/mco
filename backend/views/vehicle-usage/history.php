@@ -140,7 +140,10 @@ $this->title = 'ประวัติและสรุปการใช้ร�
                             </div>
                             <div class="text-right">
                                 <div class="text-base font-bold text-slate-900"><?= number_format((float)$item->total_cost, 2) ?> ฿</div>
-                                <div class="text-[11px] text-slate-500"><?= Html::encode($item->driver_name) ?></div>
+                                <div class="text-[11px] text-slate-600 font-medium"><i class="fa-solid fa-steering-wheel text-[10px] mr-0.5"></i>คนขับ: <?= Html::encode($item->driver_name) ?></div>
+                                <?php if (!empty($item->companions)): ?>
+                                    <div class="text-[10px] text-slate-500">ผู้ติดตาม: <?= Html::encode($item->companions) ?></div>
+                                <?php endif; ?>
                             </div>
                         </div>
 
