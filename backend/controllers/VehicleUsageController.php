@@ -324,7 +324,7 @@ class VehicleUsageController extends Controller
         }
 
         $query = VehicleUsage::find()
-            ->with(['vehicle'])
+            ->with(['vehicle', 'photos'])
             ->where(['between', 'usage_date', $date_from, $date_to]);
 
         if (!empty($vehicle_id)) {
@@ -392,6 +392,7 @@ class VehicleUsageController extends Controller
             }
             if (!isset($pivotByCar[$monthKey]['cars'][$plate])) {
                 $pivotByCar[$monthKey]['cars'][$plate] = [
+                    'vehicle_id' => $item->vehicle_id,
                     'plate' => $plate,
                     'jobs' => [],
                     'distance' => 0,
@@ -545,6 +546,7 @@ class VehicleUsageController extends Controller
             'byVehicle' => $byVehicle,
             'byDriver' => $byDriver,
             'pivotByCar' => $pivotByCar,
+            'items' => $items,
         ]);
     }
 
