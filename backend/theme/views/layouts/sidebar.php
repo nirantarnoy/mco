@@ -105,6 +105,12 @@
                                 <p>หัวข้อรับเงินอื่นๆ</p>
                             </a>
                         </li>
+                        <li class="nav-item">
+                            <a href="index.php?r=vehicle/index" class="nav-link vehicle">
+                                <i class="far fa-circlez nav-icon"></i>
+                                <p>ข้อมูลรถยนต์</p>
+                            </a>
+                        </li>
                     </ul>
                 </li>
                 <?php endif;?>
