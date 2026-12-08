@@ -311,6 +311,186 @@ class VehicleUsageController extends Controller
     }
 
     /**
+     * Multi-tab Reports: by Date (Pivot style), by Job, by Vehicle, by Driver
+     */
+    public function actionReport($tab = 'date', $date_from = null, $date_to = null, $vehicle_id = null, $job_no = null)
+    {
+        if (empty($date_from)) {
+            $date_from = date('Y-m-01');
+        }
+        if (empty($date_to)) {
+            $date_to = date('Y-m-t');
+        }
+
+        $query = VehicleUsage::find()
+            ->with(['vehicle'])
+            ->where(['between', 'usage_date', $date_from, $date_to]);
+
+        if (!empty($vehicle_id)) {
+            $query->andWhere(['vehicle_id' => (int)$vehicle_id]);
+        }
+        if (!empty($job_no)) {
+            $kw = trim($job_no);
+            $query->andWhere(['or', ['like', 'job_no', $kw], ['like', 'job_description', $kw]]);
+        }
+
+        $items = $query->orderBy(['usage_date' => SORT_ASC, 'id' => SORT_ASC])->all();
+
+        $grandTotal = [
+            'trips' => count($items),
+            'distance' => 0,
+            'fuel_cost' => 0,
+            'passengers' => 0,
+            'daily_rate' => 0,
+            'toll_other' => 0,
+            'actual_fuel' => 0,
+            'fuel_liters' => 0,
+            'total_cost' => 0,
+        ];
+
+        $byDate = [];
+        $byJob = [];
+        $byVehicle = [];
+        $byDriver = [];
+
+        foreach ($items as $item) {
+            $dateKey = $item->usage_date;
+            $jobLabel = trim((string)$item->job_no) ?: (trim((string)$item->job_description) ?: 'ไม่ระบุ Job');
+            $plate = $item->vehicle ? $item->vehicle->license_plate : '-';
+            $driver = trim((string)$item->driver_name) ?: 'ไม่ระบุ';
+            $dist = (float)$item->distance_km;
+            $fuelCost = (float)$item->fuel_cost;
+            $passengers = (int)($item->passenger_count ?: 1);
+            $dailyRate = (float)$item->daily_rate;
+            $tollOther = (float)$item->toll_cost + (float)$item->other_cost;
+            $actualFuel = (float)$item->actual_fuel_cost;
+            $fuelLiters = (float)$item->fuel_liters;
+            $totalCost = (float)$item->total_cost;
+
+            $grandTotal['distance'] += $dist;
+            $grandTotal['fuel_cost'] += $fuelCost;
+            $grandTotal['passengers'] += $passengers;
+            $grandTotal['daily_rate'] += $dailyRate;
+            $grandTotal['toll_other'] += $tollOther;
+            $grandTotal['actual_fuel'] += $actualFuel;
+            $grandTotal['fuel_liters'] += $fuelLiters;
+            $grandTotal['total_cost'] += $totalCost;
+
+            // 1. By Date (Pivot: Date -> Job + Plate)
+            if (!isset($byDate[$dateKey])) {
+                $byDate[$dateKey] = [
+                    'date' => $dateKey,
+                    'rows' => [],
+                    'distance' => 0,
+                    'fuel_cost' => 0,
+                    'passengers' => 0,
+                    'daily_rate' => 0,
+                    'total_cost' => 0,
+                ];
+            }
+            $byDate[$dateKey]['rows'][] = [
+                'id' => $item->id,
+                'job_no' => $jobLabel,
+                'job_description' => $item->job_description,
+                'plate' => $plate,
+                'driver' => $driver,
+                'companions' => $item->companions,
+                'distance' => $dist,
+                'fuel_cost' => $fuelCost,
+                'passengers' => $passengers,
+                'daily_rate' => $dailyRate,
+                'total_cost' => $totalCost,
+            ];
+            $byDate[$dateKey]['distance'] += $dist;
+            $byDate[$dateKey]['fuel_cost'] += $fuelCost;
+            $byDate[$dateKey]['passengers'] += $passengers;
+            $byDate[$dateKey]['daily_rate'] += $dailyRate;
+            $byDate[$dateKey]['total_cost'] += $totalCost;
+
+            // 2. By Job
+            if (!isset($byJob[$jobLabel])) {
+                $byJob[$jobLabel] = [
+                    'job_no' => $jobLabel,
+                    'job_description' => $item->job_description,
+                    'trips' => 0,
+                    'distance' => 0,
+                    'fuel_cost' => 0,
+                    'passengers' => 0,
+                    'daily_rate' => 0,
+                    'toll_other' => 0,
+                    'total_cost' => 0,
+                ];
+            }
+            $byJob[$jobLabel]['trips']++;
+            $byJob[$jobLabel]['distance'] += $dist;
+            $byJob[$jobLabel]['fuel_cost'] += $fuelCost;
+            $byJob[$jobLabel]['passengers'] += $passengers;
+            $byJob[$jobLabel]['daily_rate'] += $dailyRate;
+            $byJob[$jobLabel]['toll_other'] += $tollOther;
+            $byJob[$jobLabel]['total_cost'] += $totalCost;
+
+            // 3. By Vehicle
+            if (!isset($byVehicle[$plate])) {
+                $byVehicle[$plate] = [
+                    'plate' => $plate,
+                    'brand_model' => $item->vehicle ? trim($item->vehicle->brand . ' ' . $item->vehicle->model) : '',
+                    'trips' => 0,
+                    'distance' => 0,
+                    'fuel_cost' => 0,
+                    'actual_fuel' => 0,
+                    'fuel_liters' => 0,
+                    'daily_rate' => 0,
+                    'total_cost' => 0,
+                ];
+            }
+            $byVehicle[$plate]['trips']++;
+            $byVehicle[$plate]['distance'] += $dist;
+            $byVehicle[$plate]['fuel_cost'] += $fuelCost;
+            $byVehicle[$plate]['actual_fuel'] += $actualFuel;
+            $byVehicle[$plate]['fuel_liters'] += $fuelLiters;
+            $byVehicle[$plate]['daily_rate'] += $dailyRate;
+            $byVehicle[$plate]['total_cost'] += $totalCost;
+
+            // 4. By Driver
+            if (!isset($byDriver[$driver])) {
+                $byDriver[$driver] = [
+                    'driver' => $driver,
+                    'trips' => 0,
+                    'distance' => 0,
+                    'fuel_cost' => 0,
+                    'daily_rate' => 0,
+                    'total_cost' => 0,
+                ];
+            }
+            $byDriver[$driver]['trips']++;
+            $byDriver[$driver]['distance'] += $dist;
+            $byDriver[$driver]['fuel_cost'] += $fuelCost;
+            $byDriver[$driver]['daily_rate'] += $dailyRate;
+            $byDriver[$driver]['total_cost'] += $totalCost;
+        }
+
+        uasort($byJob, function ($a, $b) { return $b['total_cost'] <=> $a['total_cost']; });
+        uasort($byVehicle, function ($a, $b) { return $b['distance'] <=> $a['distance']; });
+        uasort($byDriver, function ($a, $b) { return $b['total_cost'] <=> $a['total_cost']; });
+
+        $vehicles = Vehicle::find()->orderBy(['license_plate' => SORT_ASC])->all();
+
+        return $this->render('report', [
+            'tab' => $tab,
+            'date_from' => $date_from,
+            'date_to' => $date_to,
+            'vehicle_id' => $vehicle_id,
+            'job_no' => $job_no,
+            'vehicles' => $vehicles,
+            'grandTotal' => $grandTotal,
+            'byDate' => $byDate,
+            'byJob' => $byJob,
+            'byVehicle' => $byVehicle,
+            'byDriver' => $byDriver,
+        ]);
+    }
+
+    /**
      * Manage Driver Daily Rates (Rate จ่ายพนักงาน/วัน)
      */
     public function actionRates()

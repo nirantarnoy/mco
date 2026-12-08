@@ -101,25 +101,30 @@ $username = (!Yii::$app->user->isGuest && Yii::$app->user->identity) ? Yii::$app
 
 <!-- Bottom Navigation Bar -->
 <nav class="bottom-nav fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_20px_rgba(0,0,0,0.06)]">
-    <div class="max-w-2xl mx-auto grid grid-cols-4 h-16">
+    <div class="max-w-2xl mx-auto grid grid-cols-5 h-16">
         <a href="<?= Url::to(['/vehicle-usage/form']) ?>"
-           class="flex flex-col items-center justify-center gap-1 text-xs font-medium transition <?= $currentAction === 'form' ? 'text-blue-600' : 'text-slate-500 hover:text-slate-800' ?>">
-            <i class="fa-solid fa-pen-to-square text-lg"></i>
-            <span>บันทึกใช้รถ</span>
+           class="flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition <?= $currentAction === 'form' ? 'text-blue-600' : 'text-slate-500 hover:text-slate-800' ?>">
+            <i class="fa-solid fa-pen-to-square text-base"></i>
+            <span>บันทึก</span>
         </a>
         <a href="<?= Url::to(['/vehicle-usage/history']) ?>"
-           class="flex flex-col items-center justify-center gap-1 text-xs font-medium transition <?= $currentAction === 'history' ? 'text-blue-600' : 'text-slate-500 hover:text-slate-800' ?>">
-            <i class="fa-solid fa-clock-rotate-left text-lg"></i>
-            <span>ประวัติ/สรุป</span>
+           class="flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition <?= $currentAction === 'history' ? 'text-blue-600' : 'text-slate-500 hover:text-slate-800' ?>">
+            <i class="fa-solid fa-clock-rotate-left text-base"></i>
+            <span>ประวัติ</span>
+        </a>
+        <a href="<?= Url::to(['/vehicle-usage/report']) ?>"
+           class="flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition <?= $currentAction === 'report' ? 'text-blue-600' : 'text-slate-500 hover:text-slate-800' ?>">
+            <i class="fa-solid fa-chart-column text-base"></i>
+            <span>รายงาน</span>
         </a>
         <a href="<?= Url::to(['/vehicle-usage/rates']) ?>"
-           class="flex flex-col items-center justify-center gap-1 text-xs font-medium transition <?= $currentAction === 'rates' ? 'text-blue-600' : 'text-slate-500 hover:text-slate-800' ?>">
-            <i class="fa-solid fa-coins text-lg"></i>
-            <span>Rate พนักงาน</span>
+           class="flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition <?= $currentAction === 'rates' ? 'text-blue-600' : 'text-slate-500 hover:text-slate-800' ?>">
+            <i class="fa-solid fa-coins text-base"></i>
+            <span>Rate</span>
         </a>
         <a href="<?= Url::to(['/vehicle-usage/vehicles']) ?>"
-           class="flex flex-col items-center justify-center gap-1 text-xs font-medium transition <?= $currentAction === 'vehicles' ? 'text-blue-600' : 'text-slate-500 hover:text-slate-800' ?>">
-            <i class="fa-solid fa-car text-lg"></i>
+           class="flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition <?= $currentAction === 'vehicles' ? 'text-blue-600' : 'text-slate-500 hover:text-slate-800' ?>">
+            <i class="fa-solid fa-car text-base"></i>
             <span>ข้อมูลรถ</span>
         </a>
     </div>

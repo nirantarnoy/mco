@@ -136,6 +136,12 @@
                             </a>
                         </li>
                         <li class="nav-item">
+                            <a href="index.php?r=vehicle-usage/report" class="nav-link vehicle-usage">
+                                <i class="far fa-circlez nav-icon"></i>
+                                <p>รายงานสรุปการใช้รถ</p>
+                            </a>
+                        </li>
+                        <li class="nav-item">
                             <a href="index.php?r=vehicle-usage/rates" class="nav-link vehicle-usage">
                                 <i class="far fa-circlez nav-icon"></i>
                                 <p>Rate จ่ายพนักงาน/วัน</p>
