@@ -127,6 +127,7 @@ if (!$model->isNewRecord) {
                     ],
                     'options' => [
                         'id' => 'product-is_common',
+                        'checked' => $model->is_common == 1,
                         'onchange' => 'toggleCompanySelect(this.checked);',
                     ],
                 ])->label(false) ?>
