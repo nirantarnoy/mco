@@ -177,14 +177,28 @@ $this->params['breadcrumbs'][] = $this->title;
                 ]),
             ],
 
-            'ip_address',
+            [
+                'attribute' => 'message',
+                'label' => 'รายการอ้างอิง (Code / Name)',
+                'format' => 'raw',
+                'value' => function ($model) {
+                    $target = $model->getTargetDisplay();
+                    $html = '';
+                    if ($target && $target !== '-') {
+                        $html .= '<div style="font-weight: 600; color: #1f2937;">' . Html::encode($target) . '</div>';
+                    }
+                    if (!empty($model->message)) {
+                        $html .= '<small class="text-muted">' . Html::encode($model->message) . '</small>';
+                    }
+                    return $html ?: '-';
+                },
+                'filter' => Html::activeTextInput($searchModel, 'message', [
+                    'class' => 'form-control',
+                    'placeholder' => 'ค้นหารหัส/ชื่อ/เลขที่เอกสาร...'
+                ]),
+            ],
 
-//            [
-//                'attribute' => 'model_class',
-//                'filter' => Html::activeTextInput($searchModel, 'model_class', ['class' => 'form-control'])
-//            ],
-//
-//            'model_id',
+            'ip_address',
             'controller',
             'action_method',
             [
@@ -192,7 +206,7 @@ $this->params['breadcrumbs'][] = $this->title;
               //  'format' => 'datetime',
                 'filter' => false, // ใช้ date range filter แทน
                 'value' => function ($model) {
-                      return date('m-m-Y H:i:s', strtotime($model->created_at));
+                      return date('d-m-Y H:i:s', strtotime($model->created_at));
                 }
             ],
 

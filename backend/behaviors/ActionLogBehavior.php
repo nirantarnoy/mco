@@ -82,13 +82,22 @@ class ActionLogBehavior extends Behavior
     public function logModelInsert($event)
     {
         $model = $event->sender;
+        $info = ActionLogModel::extractModelInfo($model);
         $data = array_merge([
             'model_class' => get_class($model),
             'model_id' => $this->getModelId($model),
+            'model_code' => $info['code'],
+            'model_name' => $info['name'],
+            'model_label' => $info['label'],
             'attributes' => $model->getAttributes(),
         ], $this->additionalData);
 
-        ActionLogModel::log('MODEL_CREATE', $data, ActionLogModel::STATUS_SUCCESS, 'New ' . $this->getModelName($model) . ' created');
+        $module = $info['module'] ?: $this->getModelName($model);
+        $message = !empty($info['label'])
+            ? "สร้าง {$module}: {$info['label']}"
+            : 'New ' . $this->getModelName($model) . ' created';
+
+        ActionLogModel::log('MODEL_CREATE', $data, ActionLogModel::STATUS_SUCCESS, $message);
     }
 
     /**
@@ -97,6 +106,7 @@ class ActionLogBehavior extends Behavior
     public function logModelUpdate($event)
     {
         $model = $event->sender;
+        $info = ActionLogModel::extractModelInfo($model);
         $changedAttributes = [];
 
         // ดึงข้อมูลที่เปลี่ยนแปลงจาก event
@@ -116,10 +126,18 @@ class ActionLogBehavior extends Behavior
         $data = array_merge([
             'model_class' => get_class($model),
             'model_id' => $this->getModelId($model),
+            'model_code' => $info['code'],
+            'model_name' => $info['name'],
+            'model_label' => $info['label'],
             'changed_attributes' => $changedAttributes,
         ], $this->additionalData);
 
-        ActionLogModel::log('MODEL_UPDATE', $data, ActionLogModel::STATUS_SUCCESS, $this->getModelName($model) . ' updated');
+        $module = $info['module'] ?: $this->getModelName($model);
+        $message = !empty($info['label'])
+            ? "แก้ไข {$module}: {$info['label']}"
+            : $this->getModelName($model) . ' updated';
+
+        ActionLogModel::log('MODEL_UPDATE', $data, ActionLogModel::STATUS_SUCCESS, $message);
     }
 
     /**
@@ -128,13 +146,22 @@ class ActionLogBehavior extends Behavior
     public function logModelDelete($event)
     {
         $model = $event->sender;
+        $info = ActionLogModel::extractModelInfo($model);
         $data = array_merge([
             'model_class' => get_class($model),
             'model_id' => $this->getModelId($model),
+            'model_code' => $info['code'],
+            'model_name' => $info['name'],
+            'model_label' => $info['label'],
             'deleted_attributes' => $model->getOldAttributes(),
         ], $this->additionalData);
 
-        ActionLogModel::log('MODEL_DELETE', $data, ActionLogModel::STATUS_SUCCESS, $this->getModelName($model) . ' deleted');
+        $module = $info['module'] ?: $this->getModelName($model);
+        $message = !empty($info['label'])
+            ? "ลบ {$module}: {$info['label']}"
+            : $this->getModelName($model) . ' deleted';
+
+        ActionLogModel::log('MODEL_DELETE', $data, ActionLogModel::STATUS_SUCCESS, $message);
     }
 
     /**
@@ -151,11 +178,12 @@ class ActionLogBehavior extends Behavior
         }
 
         $request = Yii::$app->request;
+        $params = $request->isPost ? $request->post() : $request->get();
         $data = array_merge([
             'controller_class' => get_class($controller),
             'action_id' => $action->id,
             'route' => $controller->route,
-            'params' => $request->isPost ? $request->post() : $request->get(),
+            'params' => $params,
         ], $this->additionalData);
 
         // ลบข้อมูลสำคัญออก (เช่น password)
@@ -166,7 +194,56 @@ class ActionLogBehavior extends Behavior
             $data['params']['password_repeat'] = '[HIDDEN]';
         }
 
-        ActionLogModel::log('CONTROLLER_ACTION', $data, ActionLogModel::STATUS_SUCCESS, "Executed {$controller->id}/{$action->id}");
+        // พยายามดึง code / name ของรายการที่กำลังทำ action (สำคัญมากสำหรับ update/delete เพราะรันก่อนลบ)
+        $targetId = $request->get('id');
+        if ($targetId === null || $targetId === '') {
+            $targetId = $request->post('id');
+        }
+
+        $resolvedLabel = null;
+        $resolvedModule = ActionLogModel::getModuleLabel($controller->id);
+
+        if ($targetId !== null && $targetId !== '' && !is_array($targetId)) {
+            $resolved = ActionLogModel::resolveControllerModel($controller->id, $targetId);
+            if ($resolved) {
+                $data['model_class'] = $resolved['model_class'];
+                $data['model_id'] = $resolved['model_id'];
+                if (!empty($resolved['code'])) {
+                    $data['model_code'] = $resolved['code'];
+                }
+                if (!empty($resolved['name'])) {
+                    $data['model_name'] = $resolved['name'];
+                }
+                if (!empty($resolved['label'])) {
+                    $data['model_label'] = $resolved['label'];
+                    $resolvedLabel = $resolved['label'];
+                }
+                if (!empty($resolved['module'])) {
+                    $resolvedModule = $resolved['module'];
+                }
+            }
+        } elseif ($request->isPost && is_array($params)) {
+            // กรณี create / POST form ที่ยังไม่มี id ใน query string ลองดึง code/name จาก form payload
+            foreach ($params as $val) {
+                if (is_array($val)) {
+                    $info = ActionLogModel::extractModelInfo($val, $controller->id);
+                    if (!empty($info['label'])) {
+                        $data['model_code'] = $info['code'];
+                        $data['model_name'] = $info['name'];
+                        $data['model_label'] = $info['label'];
+                        $resolvedLabel = $info['label'];
+                        break;
+                    }
+                }
+            }
+        }
+
+        $message = "Executed {$controller->id}/{$action->id}";
+        if (!empty($resolvedLabel)) {
+            $message .= " [{$resolvedModule}: {$resolvedLabel}]";
+        }
+
+        ActionLogModel::log('CONTROLLER_ACTION', $data, ActionLogModel::STATUS_SUCCESS, $message);
     }
 
     /**

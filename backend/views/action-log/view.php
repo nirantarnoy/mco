@@ -73,6 +73,11 @@ $this->params['breadcrumbs'][] = $this->title;
                                 'format' => 'url',
                             ],
                             'method',
+                            [
+                                'label' => 'รายการอ้างอิง (Code / Name)',
+                                'value' => $model->getTargetDisplay(),
+                                'contentOptions' => ['style' => 'font-weight: bold; color: #1f2937;'],
+                            ],
                             'model_class',
                             'model_id',
                             [

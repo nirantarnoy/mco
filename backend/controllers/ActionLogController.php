@@ -160,7 +160,7 @@ class ActionLogController extends BaseController
         // Header
         fputcsv($output, [
             'ID', 'User ID', 'Username', 'Action', 'Controller', 'Action Method',
-            'Model Class', 'Model ID', 'IP Address', 'URL', 'Method', 'Status',
+            'Target (Code / Name)', 'Model Class', 'Model ID', 'IP Address', 'URL', 'Method', 'Status',
             'Message', 'Created At'
         ]);
 
@@ -173,6 +173,7 @@ class ActionLogController extends BaseController
                 $model->action,
                 $model->controller,
                 $model->action_method,
+                $model->getTargetDisplay(),
                 $model->model_class,
                 $model->model_id,
                 $model->ip_address,

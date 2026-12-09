@@ -59,8 +59,17 @@ class ActionLogSearchModel extends ActionLogModel
             ->andFilterWhere(['like', 'model_id', $this->model_id])
             ->andFilterWhere(['like', 'ip_address', $this->ip_address])
             ->andFilterWhere(['like', 'url', $this->url])
-            ->andFilterWhere(['like', 'method', $this->method])
-            ->andFilterWhere(['like', 'message', $this->message]);
+            ->andFilterWhere(['like', 'method', $this->method]);
+
+        // ค้นหาจาก message หรือ data (รองรับการค้นหารหัสสินค้า เลขที่ PO/PR/Job/QT หรือชื่อรายการ)
+        if (!empty($this->message)) {
+            $term = trim($this->message);
+            $query->andWhere(['or',
+                ['like', 'message', $term],
+                ['like', 'data', $term],
+                ['like', 'model_id', $term],
+            ]);
+        }
 
         // User search (รองรับทั้ง User ID, Username, และชื่อ-นามสกุลพนักงาน)
         if (!empty($this->user_search)) {
