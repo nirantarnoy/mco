@@ -57,6 +57,10 @@ class Quotation extends ActiveRecord
     {
         return [
             TimestampBehavior::class,
+            'actionLog' => [
+                'class' => \app\behaviors\ActionLogBehavior::class,
+                'logModelOperations' => true,
+            ],
         ];
     }
 
