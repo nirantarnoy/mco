@@ -760,7 +760,7 @@ $this->registerJs($js);
                     </div>
                     <div class="col-md-3">
                         <?= $form->field($model, 'customer_id')->widget(Select2::class, [
-                            'data' => ArrayHelper::map(Customer::find()->orderBy('code')->all(), 'id', function ($model) {
+                            'data' => ArrayHelper::map(Customer::getAllowedCustomers($model->company_id)->orderBy('code')->all(), 'id', function ($model) {
                                 return $model->code . ' - ' . $model->name;
                             }),
                             'options' => [
@@ -774,7 +774,7 @@ $this->registerJs($js);
                     </div>
                     <div class="col-md-3">
                         <?= $form->field($model, 'vendor_id')->widget(Select2::class, [
-                            'data' => ArrayHelper::map(\backend\models\Vendor::find()->orderBy('code')->all(), 'id', function ($model) {
+                            'data' => ArrayHelper::map(\backend\models\Vendor::getAllowedVendors($model->company_id)->orderBy('code')->all(), 'id', function ($model) {
                                 return $model->code . ' - ' . $model->name;
                             }),
                             'options' => [

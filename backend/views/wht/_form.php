@@ -34,7 +34,7 @@ use backend\models\Vendor;
     <div class="row">
         <div class="col-md-6">
             <?= $form->field($model, 'vendor_id')->widget(Select2::className(), [
-                'data' => ArrayHelper::map(Vendor::find()->all(), 'id', function($m) {
+                'data' => ArrayHelper::map(Vendor::getAllowedVendors()->all(), 'id', function($m) {
                     return $m->name . ' (' . $m->taxid . ')';
                 }),
                 'options' => ['placeholder' => 'เลือกผู้ถูกหักภาษี...'],

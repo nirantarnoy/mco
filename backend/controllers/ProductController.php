@@ -566,7 +566,7 @@ class ProductController extends BaseController
         $has_data = 0;
         //$model = \backend\models\Workqueue::find()->where(['is_invoice' => 0])->all();
         // $model = \backend\models\StockSum::find()->where(['warehouse_id' => 7])->all();
-        $model = \backend\models\Product::find()->where(['status'=>1])->all();
+        $model = \backend\models\Product::getAllowedProducts()->andWhere(['product.status' => 1])->all();
         if ($model) {
             $has_data = 1;
             foreach ($model as $value) {
@@ -743,25 +743,24 @@ class ProductController extends BaseController
         $limit = 20; // Number of items per page
         $offset = ($page - 1) * $limit;
 
-        $query = Product::find()
-            ->alias('p')
+        $query = Product::getAllowedProducts()
             ->select([
-                'p.id',
-                'p.code',
-                'p.name',
-                'p.sale_price',
-                'p.unit_id',
-                'p.photo',
+                'product.id',
+                'product.code',
+                'product.name',
+                'product.sale_price',
+                'product.unit_id',
+                'product.photo',
                 // ถ้ามี stock table แยกตาม warehouse
                 // 'COALESCE(s.qty, 0) as stock_qty'
             ])
-            ->where(['p.status' => 1]); // Only active products
+            ->andWhere(['product.status' => 1]); // Only active products
 
         // Join กับ stock table ถ้ามี
         /*
         if ($warehouse_id) {
             $query->leftJoin(['s' => 'product_stock'],
-                'p.id = s.product_id AND s.warehouse_id = :warehouse_id',
+                'product.id = s.product_id AND s.warehouse_id = :warehouse_id',
                 [':warehouse_id' => $warehouse_id]
             );
         }
@@ -769,9 +768,9 @@ class ProductController extends BaseController
 
         if (!empty($q)) {
             $query->andWhere(['or',
-                ['like', 'p.code', $q],
-                ['like', 'p.name', $q],
-                ['like', 'p.description', $q],
+                ['like', 'product.code', $q],
+                ['like', 'product.name', $q],
+                ['like', 'product.description', $q],
             ]);
         }
 
@@ -779,7 +778,7 @@ class ProductController extends BaseController
         $count = $countQuery->count();
 
         $products = $query
-            ->orderBy(['p.name' => SORT_ASC])
+            ->orderBy(['product.name' => SORT_ASC])
             ->limit($limit)
             ->offset($offset)
             ->asArray()

@@ -797,7 +797,7 @@ $this->registerJs($js);
                 <div class="row">
                     <div class="col-md-6">
                         <?= $form->field($model, 'customer_id')->widget(Select2::class, [
-                            'data' => ArrayHelper::map(Customer::find()->where(['status' => 1])->all(), 'id', function($c) {
+                            'data' => ArrayHelper::map(Customer::getAllowedCustomers($model->company_id)->andWhere(['customer.status' => 1])->all(), 'id', function($c) {
                                 return trim((!empty($c->code) ? $c->code . ' ' : '') . $c->name);
                             }),
                             'options' => [
@@ -811,7 +811,7 @@ $this->registerJs($js);
                     </div>
                     <div class="col-md-6">
                         <?= $form->field($model, 'vendor_id')->widget(Select2::class, [
-                            'data' => ArrayHelper::map(Vendor::find()->where(['status' => 1])->all(), 'id', function($v) {
+                            'data' => ArrayHelper::map(Vendor::getAllowedVendors($model->company_id)->andWhere(['vendor.status' => 1])->all(), 'id', function($v) {
                                 return trim((!empty($v->code) ? $v->code . ' ' : '') . $v->name);
                             }),
                             'options' => [

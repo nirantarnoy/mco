@@ -347,7 +347,7 @@ $new_billing_no = \backend\models\BillingInvoice::generateBillingNumber();
     <div class="row">
         <div class="col-md-8">
             <?= $form->field($model, 'customer_id')->widget(Select2::class, [
-                'data' => ArrayHelper::map(Customer::find()->where(['status' => 1])->all(), 'id', function($model) {
+                'data' => ArrayHelper::map(Customer::getAllowedCustomers($model->company_id)->andWhere(['customer.status' => 1])->all(), 'id', function($model) {
                     return $model->code . ' - ' . $model->name;
                 }),
                 'options' => [

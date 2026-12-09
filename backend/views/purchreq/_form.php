@@ -593,7 +593,7 @@ $this->registerJs($dynamicFormJs, \yii\web\View::POS_READY);
                             PurchReq::APPROVE_STATUS_REJECTED => 'ไม่อนุมัติ',
                         ], ['prompt' => 'เลือกสถานะอนุมัติ']) ?>
                         <?= $form->field($model, 'vendor_id')->widget(Select2::className(), [
-                            'data' => ArrayHelper::map(\backend\models\Vendor::find()->all(), 'id', function($v) {
+                            'data' => ArrayHelper::map(\backend\models\Vendor::getAllowedVendors($model->company_id)->all(), 'id', function($v) {
                                 return trim((!empty($v->code) ? $v->code . ' ' : '') . $v->name);
                             }),
                             'options' => ['placeholder' => 'เลือกผู้จําหน่าย', 'id' => 'purchreq-vendor_id'],
