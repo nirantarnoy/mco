@@ -32,6 +32,10 @@ class VehicleUsageController extends Controller
                     ],
                 ],
             ],
+            'actionLog' => [
+                'class' => \app\behaviors\ActionLogBehavior::class,
+                'actions' => ['create', 'update', 'delete', 'delete-photo'],
+            ],
         ];
     }
 

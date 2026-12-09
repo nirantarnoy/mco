@@ -8,6 +8,132 @@ use yii\web\ForbiddenHttpException;
 
 class BaseController extends Controller
 {
+    public function init()
+    {
+        parent::init();
+
+        // บันทึก Action Log อัตโนมัติสำหรับทุก Controller ที่สืบทอดจาก BaseController
+        $this->on(self::EVENT_BEFORE_ACTION, function ($event) {
+            $this->autoLogControllerAction($event->action);
+        });
+    }
+
+    /**
+     * บันทึก Action Log อัตโนมัติสำหรับการสร้าง แก้ไข ลบ อนุมัติ หรือคำสั่งที่เปลี่ยนแปลงข้อมูล
+     */
+    protected function autoLogControllerAction($action)
+    {
+        try {
+            // ข้าม ActionLogController เองเพื่อไม่ให้ log วนซ้ำ
+            if ($this->id === 'action-log') {
+                return;
+            }
+
+            // ข้ามหาก Controller นี้ติด ActionLogBehavior ไว้แล้ว (ป้องกันบันทึกซ้ำ)
+            foreach ($this->getBehaviors() as $behavior) {
+                if ($behavior instanceof \app\behaviors\ActionLogBehavior || $behavior instanceof \backend\behaviors\ActionLogBehavior) {
+                    return;
+                }
+            }
+
+            $actionId = strtolower($action->id);
+            $request = Yii::$app->request;
+
+            // ข้าม action ที่เป็นการอ่านข้อมูล / AJAX lookup / แสดงผลทั่วไป
+            $skipActions = ['index', 'view', 'error', 'captcha', 'search', 'list', 'autocomplete'];
+            if (!$request->isPost && in_array($actionId, $skipActions, true)) {
+                return;
+            }
+            if (preg_match('/^(get|show|lookup|find|load|check|fetch|preview|print|export|download|report)/i', $actionId)) {
+                return;
+            }
+
+            // สำหรับ create / update ให้บันทึกเฉพาะตอนกดส่งข้อมูล (POST) เพื่อไม่ให้ log บวมตอนแค่เปิดหน้าฟอร์ม
+            if (in_array($actionId, ['create', 'update'], true) && !$request->isPost) {
+                return;
+            }
+
+            // บันทึกเมื่อเป็น POST หรือเป็น action ที่เปลี่ยนแปลงข้อมูล (delete, approve, reject, cancel, return, recall, ฯลฯ)
+            $isMutatingAction = $request->isPost || (bool)preg_match(
+                '/(delete|remove|approve|unapprove|reject|return|cancel|recall|close|open|confirm|submit|reset|change|bulk|merge|save|upload|import|restore|backup)/i',
+                $actionId
+            );
+
+            if (!$isMutatingAction) {
+                return;
+            }
+
+            $params = $request->isPost ? $request->post() : $request->get();
+            if (is_array($params)) {
+                unset($params['_csrf-backend'], $params['_csrf']);
+                if (isset($params['password'])) {
+                    $params['password'] = '[HIDDEN]';
+                }
+                if (isset($params['password_repeat'])) {
+                    $params['password_repeat'] = '[HIDDEN]';
+                }
+            }
+
+            $data = [
+                'controller_class' => get_class($this),
+                'action_id' => $action->id,
+                'route' => $this->route,
+                'params' => $params,
+            ];
+
+            $targetId = $request->get('id');
+            if ($targetId === null || $targetId === '') {
+                $targetId = $request->post('id');
+            }
+
+            $resolvedLabel = null;
+            $resolvedModule = \backend\models\ActionLogModel::getModuleLabel($this->id);
+
+            if ($targetId !== null && $targetId !== '' && !is_array($targetId)) {
+                $resolved = \backend\models\ActionLogModel::resolveControllerModel($this->id, $targetId);
+                if ($resolved) {
+                    $data['model_class'] = $resolved['model_class'];
+                    $data['model_id'] = $resolved['model_id'];
+                    if (!empty($resolved['code'])) {
+                        $data['model_code'] = $resolved['code'];
+                    }
+                    if (!empty($resolved['name'])) {
+                        $data['model_name'] = $resolved['name'];
+                    }
+                    if (!empty($resolved['label'])) {
+                        $data['model_label'] = $resolved['label'];
+                        $resolvedLabel = $resolved['label'];
+                    }
+                    if (!empty($resolved['module'])) {
+                        $resolvedModule = $resolved['module'];
+                    }
+                }
+            } elseif ($request->isPost && is_array($params)) {
+                foreach ($params as $val) {
+                    if (is_array($val)) {
+                        $info = \backend\models\ActionLogModel::extractModelInfo($val, $this->id);
+                        if (!empty($info['label'])) {
+                            $data['model_code'] = $info['code'];
+                            $data['model_name'] = $info['name'];
+                            $data['model_label'] = $info['label'];
+                            $resolvedLabel = $info['label'];
+                            break;
+                        }
+                    }
+                }
+            }
+
+            $message = "Executed {$this->id}/{$action->id}";
+            if (!empty($resolvedLabel)) {
+                $message .= " [{$resolvedModule}: {$resolvedLabel}]";
+            }
+
+            \backend\models\ActionLogModel::log('CONTROLLER_ACTION', $data, \backend\models\ActionLogModel::STATUS_SUCCESS, $message);
+        } catch (\Throwable $e) {
+            Yii::error('Auto ActionLog error: ' . $e->getMessage(), __METHOD__);
+        }
+    }
+
     public function beforeAction($action)
     {
         if ($this->id === 'site' && in_array($action->id, ['login', 'error', 'logout', 'logindriver', 'logoutdriver', 'change-company', 'changecompany'])) {

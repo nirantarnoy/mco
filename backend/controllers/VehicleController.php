@@ -32,6 +32,10 @@ class VehicleController extends Controller
                     'delete' => ['POST', 'GET'],
                 ],
             ],
+            'actionLog' => [
+                'class' => \app\behaviors\ActionLogBehavior::class,
+                'actions' => ['create', 'update', 'delete', 'save-rate', 'delete-rate'],
+            ],
         ];
     }
 

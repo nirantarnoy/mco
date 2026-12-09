@@ -23,6 +23,10 @@ class PettyCashSettingController extends Controller
                     ],
                 ],
             ],
+            'actionLog' => [
+                'class' => \app\behaviors\ActionLogBehavior::class,
+                'actions' => ['index', 'update', 'create', 'delete'],
+            ],
         ];
     }
 

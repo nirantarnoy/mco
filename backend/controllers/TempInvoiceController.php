@@ -27,6 +27,10 @@ class TempInvoiceController extends Controller
                         'delete' => ['POST'],
                     ],
                 ],
+                'actionLog' => [
+                    'class' => \app\behaviors\ActionLogBehavior::class,
+                    'actions' => ['create', 'update', 'delete'],
+                ],
             ]
         );
     }
