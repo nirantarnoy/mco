@@ -67,6 +67,37 @@ class VendorController extends BaseController
         }
 
         $userId = (\Yii::$app->user && !\Yii::$app->user->isGuest) ? \Yii::$app->user->id : 1;
+        $mode = (int)\Yii::$app->request->post('mode', 1);
+
+        if ($mode === 0) {
+            $sessionCompany = (int)(\Yii::$app->session->get('company_id') ?: 1);
+            if ($sessionCompany == 100 || $sessionCompany <= 0) {
+                $sessionCompany = 1;
+            }
+            $updated = Vendor::updateAll(
+                [
+                    'is_common' => 0,
+                    'company_id' => $sessionCompany,
+                    'updated_at' => time(),
+                    'updated_by' => $userId,
+                ],
+                ['id' => $cleanIds]
+            );
+            \common\models\VendorCompany::deleteAll(['vendor_id' => $cleanIds]);
+            foreach ($cleanIds as $vid) {
+                $map = new \common\models\VendorCompany();
+                $map->vendor_id = $vid;
+                $map->company_id = $sessionCompany;
+                $map->created_at = time();
+                $map->save(false);
+            }
+            return [
+                'success' => true,
+                'count' => $updated,
+                'message' => 'ปิดใช้งานทุกบริษัทเรียบร้อยแล้ว (กำหนดเฉพาะบริษัทปัจจุบัน ' . count($cleanIds) . ' รายการ)',
+            ];
+        }
+
         $updated = Vendor::updateAll(
             [
                 'is_common' => 1,

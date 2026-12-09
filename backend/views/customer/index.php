@@ -52,10 +52,18 @@ $this->params['breadcrumbs'][] = $this->title;
     <?php Pjax::begin(['id' => 'customer-pjax']); ?>
     <?php echo $this->render('_search', ['model' => $searchModel,'viewstatus'=>null]); ?>
     <div id="div-customer-bulk-btn" style="padding: 10px 0; display: none;">
-        <?= Html::button('<i class="fa fa-globe"></i> บันทึกให้ใช้งานได้ทุกบริษัท', [
+        <?= Html::button('<i class="fa fa-globe"></i> เปิดใช้งานได้ทุกบริษัท', [
             'class' => 'btn btn-success',
             'id' => 'bulk-customer-common-btn',
             'data-url' => Url::to(['bulk-set-common']),
+            'data-mode' => 1,
+        ]) ?>
+        <?= Html::button('<i class="fa fa-building"></i> ปิดใช้งานทุกบริษัท (เฉพาะบริษัทนี้)', [
+            'class' => 'btn btn-warning',
+            'id' => 'bulk-customer-uncommon-btn',
+            'style' => 'margin-left: 6px;',
+            'data-url' => Url::to(['bulk-set-common']),
+            'data-mode' => 0,
         ]) ?>
     </div>
     <?= GridView::widget([
@@ -236,16 +244,20 @@ $(document).on('pjax:end', function () {
     toggleCustomerBulkBtn();
 });
 
-$(document).on('click', '#bulk-customer-common-btn', function () {
+$(document).on('click', '#bulk-customer-common-btn, #bulk-customer-uncommon-btn', function () {
     var keys = $('#customer-grid').yiiGridView('getSelectedRows');
     if (keys.length === 0) {
         alert('กรุณาเลือกรายการอย่างน้อย 1 รายการ');
         return;
     }
-    if (confirm('ยืนยันบันทึกให้ลูกค้าที่เลือกจำนวน ' + keys.length + ' รายการ สามารถใช้งานได้ทุกบริษัท?')) {
-        var btn = $(this);
+    var btn = $(this);
+    var mode = parseInt(btn.data('mode'), 10);
+    var msg = mode === 1
+        ? 'ยืนยันเปิดใช้งานให้ลูกค้าที่เลือกจำนวน ' + keys.length + ' รายการ สามารถใช้งานได้ทุกบริษัท?'
+        : 'ยืนยันปิดใช้งานทุกบริษัทสำหรับลูกค้าที่เลือกจำนวน ' + keys.length + ' รายการ (ให้ใช้เฉพาะบริษัทปัจจุบัน)?';
+    if (confirm(msg)) {
         btn.prop('disabled', true);
-        $.post(btn.data('url'), {ids: keys}, function (res) {
+        $.post(btn.data('url'), {ids: keys, mode: mode}, function (res) {
             btn.prop('disabled', false);
             if (res && res.success) {
                 alert(res.message || 'บันทึกสำเร็จ');
