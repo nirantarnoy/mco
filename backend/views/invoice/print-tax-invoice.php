@@ -703,7 +703,7 @@ window.addEventListener('afterprint', function() {
     <?php
     $model_line = \backend\models\InvoiceItem::find()->where(['invoice_id' => $model->id])->all();
     $maxWithFooter = 12;
-    $maxWithoutFooter = 28; // Fits whole page
+    $maxWithoutFooter = 20; // Fits cleanly on A4 without overflowing to an extra blank page
     
     $chunks = [];
     $remaining = $model_line;
@@ -728,7 +728,8 @@ window.addEventListener('afterprint', function() {
         }
     }
     $totalPages = count($chunks);
-    
+    $runningItemNo = 0;
+
     foreach ($chunks as $pageIndex => $chunk):
         $pageNumber = $pageIndex + 1;
         $isLastPage = ($pageNumber == $totalPages);
@@ -870,7 +871,7 @@ window.addEventListener('afterprint', function() {
             <tbody>
                 <?php if (!empty($chunk)): ?>
                     <?php foreach ($chunk as $idx => $item): 
-                        $globalIndex = ($pageIndex * $itemsPerPage) + $idx + 1;
+                        $globalIndex = ++$runningItemNo;
                     ?>
                         <tr>
                             <td style=" padding:8px;text-align:center"><?= $globalIndex ?></td>
