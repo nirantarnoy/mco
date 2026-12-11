@@ -77,6 +77,10 @@ $csrfToken = Yii::$app->request->getCsrfToken();
                 data-prompt="สรุปต้นทุนรวมของ Job นี้ (ค่าสั่งซื้อ + ค่าใช้จ่ายการใช้รถ/ค่าน้ำมัน) เทียบกับมูลค่าใบงานให้หน่อย">
             <i class="fas fa-calculator mr-1"></i>สรุปต้นทุน + ค่ารถ
         </button>
+        <button type="button" class="quick-prompt shrink-0 text-xs bg-green-50 hover:bg-green-100 text-green-700 font-medium px-3 py-1.5 rounded-full border border-green-200 transition"
+                data-prompt="ส่งสรุปยอดการใช้งานรถ คน และค่าแรงของวันนี้เข้า LINE OA ให้หน่อย">
+            <i class="fab fa-line mr-1"></i>ส่งสรุปใช้รถเข้า LINE
+        </button>
     </div>
 
     <!-- Chat Messages Area -->

@@ -417,7 +417,8 @@ class OpenRouterAiService
 2. หากผู้ใช้ถามถึง Job ให้เรียก get_job_detail และ/หรือ check_job_purchases_and_cost เพื่อตรวจสอบข้อมูลจริง
 3. หากต้องการเช็คว่าอะไหล่ของ Job มีสต๊อกพอไหม ให้เอาชื่อหรือรหัสสินค้าจาก get_job_detail ไปเรียก check_product_stock เปรียบเทียบจำนวนที่ต้องใช้กับยอดคงเหลือจริงในคลัง
 4. ตอบเป็นภาษาไทยที่กระชับ อ่านง่าย ใช้หัวข้อ/รายการ หรือตาราง Markdown ให้ชัดเจน ระบุหน่วยและตัวเลขเงินแบบมีคอมม่า (เช่น 1,250.00 บาท)
-5. หากไม่พบข้อมูลในระบบ ให้แจ้งตามตรงอย่างสุภาพ";
+5. หากผู้ใช้สั่งให้ส่งสรุปการใช้รถ/คน/ค่าแรงเข้า LINE OA ให้เรียก send_vehicle_summary_to_line และหากสั่งให้ส่งสรุปข้อมูลอื่น (เช่น อะไหล่/สต๊อก/ต้นทุน Job) เข้า LINE OA ให้เรียก send_custom_message_to_line
+6. หากไม่พบข้อมูลในระบบ ให้แจ้งตามตรงอย่างสุภาพ";
     }
 
     protected function getToolDefinitions(): array
@@ -499,6 +500,47 @@ class OpenRouterAiService
                     ],
                 ],
             ],
+            [
+                'type' => 'function',
+                'function' => [
+                    'name' => 'send_vehicle_summary_to_line',
+                    'description' => 'สรุปยอดการใช้งานรถ คนขับ/ผู้ติดตาม ค่าแรง และค่าใช้จ่ายตามช่วงวันที่ แล้วส่งไปยัง LINE OA ทันที',
+                    'parameters' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'date_from' => [
+                                'type' => 'string',
+                                'description' => 'วันที่เริ่มต้น รูปแบบ YYYY-MM-DD (ถ้าไม่ระบุจะใช้วันนี้)',
+                            ],
+                            'date_to' => [
+                                'type' => 'string',
+                                'description' => 'วันที่สิ้นสุด รูปแบบ YYYY-MM-DD (ถ้าไม่ระบุจะใช้วันเดียวกับ date_from)',
+                            ],
+                            'job_no' => [
+                                'type' => 'string',
+                                'description' => 'กรองเฉพาะเลขที่ Job (ไม่บังคับ)',
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+            [
+                'type' => 'function',
+                'function' => [
+                    'name' => 'send_custom_message_to_line',
+                    'description' => 'ส่งข้อความสรุปใดๆ (เช่น สรุปอะไหล่/สต๊อก/สถานะ PO/ต้นทุนของ Job) ไปยัง LINE OA ทันทีเมื่อผู้ใช้สั่งให้ส่งเข้า LINE',
+                    'parameters' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'message' => [
+                                'type' => 'string',
+                                'description' => 'ข้อความสรุปที่ต้องการส่งเข้า LINE OA (ภาษาไทย กระชับ อ่านง่าย)',
+                            ],
+                        ],
+                        'required' => ['message'],
+                    ],
+                ],
+            ],
         ];
     }
 
@@ -517,6 +559,21 @@ class OpenRouterAiService
                     );
                 case 'check_job_purchases_and_cost':
                     return $this->toolCheckJobPurchasesAndCost((string)($args['job_no'] ?? ''));
+                case 'send_vehicle_summary_to_line':
+                    $lineService = new LineOaSummaryService();
+                    return $lineService->sendVehicleSummary(
+                        !empty($args['date_from']) ? (string)$args['date_from'] : date('Y-m-d'),
+                        !empty($args['date_to']) ? (string)$args['date_to'] : (!empty($args['date_from']) ? (string)$args['date_from'] : date('Y-m-d')),
+                        null,
+                        !empty($args['job_no']) ? (string)$args['job_no'] : null
+                    );
+                case 'send_custom_message_to_line':
+                    $msg = trim((string)($args['message'] ?? ''));
+                    if ($msg === '') {
+                        return ['success' => false, 'message' => 'ข้อความว่างเปล่า'];
+                    }
+                    $lineService = new LineOaSummaryService();
+                    return $lineService->pushMessage($msg);
                 default:
                     return ['error' => 'Unknown tool: ' . $name];
             }
