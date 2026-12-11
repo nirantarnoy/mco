@@ -317,7 +317,7 @@ class OpenRouterAiService
     {
         return !empty(Yii::$app->params['gemini_model'])
             ? (string)Yii::$app->params['gemini_model']
-            : 'gemini-2.5-flash';
+            : 'gemini-3.5-flash-lite';
     }
 
     public function getApiKey(): string
