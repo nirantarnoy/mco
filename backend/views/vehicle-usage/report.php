@@ -65,6 +65,14 @@ $tabs = [
             <?php endforeach; ?>
         </ul>
         <div class="mt-2 mt-md-0">
+            <button type="button" id="btn-send-line-summary" class="btn btn-success btn-sm mr-1"
+                    data-url="<?= Url::to(['vehicle-usage/send-line-summary']) ?>"
+                    data-date-from="<?= Html::encode($date_from) ?>"
+                    data-date-to="<?= Html::encode($date_to) ?>"
+                    data-vehicle-id="<?= Html::encode($vehicle_id) ?>"
+                    data-job-no="<?= Html::encode($job_no) ?>">
+                <i class="fab fa-line mr-1"></i> ส่งสรุปเข้า LINE OA
+            </button>
             <a href="<?= Url::to(['vehicle-usage/form']) ?>" class="btn btn-primary btn-sm">
                 <i class="fas fa-mobile-alt mr-1"></i> ไปหน้าบันทึกใช้รถ (Mobile)
             </a>
@@ -648,4 +656,47 @@ function togglePivotMonth(monthKey) {
         icon.className = hidden ? 'fas fa-plus-square mr-1' : 'fas fa-minus-square mr-1';
     }
 }
+
+document.addEventListener('DOMContentLoaded', function() {
+    var lineBtn = document.getElementById('btn-send-line-summary');
+    if (lineBtn) {
+        lineBtn.addEventListener('click', function() {
+            var df = lineBtn.getAttribute('data-date-from') || '';
+            var dt = lineBtn.getAttribute('data-date-to') || '';
+            if (!confirm('ยืนยันส่งสรุปยอดการใช้รถ คน และค่าแรง (' + df + ' ถึง ' + dt + ') เข้า LINE OA?')) {
+                return;
+            }
+            var origHtml = lineBtn.innerHTML;
+            lineBtn.disabled = true;
+            lineBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> กำลังส่ง LINE...';
+
+            var formData = new FormData();
+            formData.append('date_from', df);
+            formData.append('date_to', dt);
+            formData.append('vehicle_id', lineBtn.getAttribute('data-vehicle-id') || '');
+            formData.append('job_no', lineBtn.getAttribute('data-job-no') || '');
+            formData.append('_csrf-backend', '<?= Yii::$app->request->getCsrfToken() ?>');
+
+            fetch(lineBtn.getAttribute('data-url'), {
+                method: 'POST',
+                body: formData
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(res) {
+                lineBtn.disabled = false;
+                lineBtn.innerHTML = origHtml;
+                if (res && res.success) {
+                    alert('✅ ' + res.message);
+                } else {
+                    alert('⚠️ ' + ((res && res.message) ? res.message : 'ส่ง LINE OA ไม่สำเร็จ'));
+                }
+            })
+            .catch(function(err) {
+                lineBtn.disabled = false;
+                lineBtn.innerHTML = origHtml;
+                alert('⚠️ เกิดข้อผิดพลาดในการเชื่อมต่อ: ' + err.message);
+            });
+        });
+    }
+});
 </script>

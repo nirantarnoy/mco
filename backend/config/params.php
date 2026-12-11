@@ -9,4 +9,6 @@ return [
     'gemini_model' => 'gemini-2.5-flash',
     'openrouter_api_key' => '', // ตั้งค่าใน backend/config/params-local.php หรือ ENV OPENROUTER_API_KEY
     'openrouter_model' => 'google/gemini-2.5-flash',
+    'line_oa_channel_access_token' => '', // LINE Messaging API Channel Access Token (ตั้งค่าใน params-local.php)
+    'line_oa_target_id' => '', // LINE User ID / Group ID (คั่นด้วย , ได้หลายกลุ่ม หรือใส่ 'broadcast')
 ];

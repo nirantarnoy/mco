@@ -744,4 +744,21 @@ class VehicleUsageController extends Controller
         $writer->save('php://output');
         exit;
     }
+
+    /**
+     * ส่งสรุปยอดการใช้รถ คน และค่าแรง เข้า LINE OA
+     */
+    public function actionSendLineSummary($date_from = null, $date_to = null, $vehicle_id = null, $job_no = null)
+    {
+        Yii::$app->response->format = Response::FORMAT_JSON;
+
+        $req = Yii::$app->request;
+        $dateFrom = $req->post('date_from', $date_from ?: date('Y-m-d'));
+        $dateTo = $req->post('date_to', $date_to ?: $dateFrom);
+        $vehicleId = $req->post('vehicle_id', $vehicle_id);
+        $jobNo = $req->post('job_no', $job_no);
+
+        $service = new \backend\services\LineOaSummaryService();
+        return $service->sendVehicleSummary($dateFrom, $dateTo, $vehicleId, $jobNo);
+    }
 }
