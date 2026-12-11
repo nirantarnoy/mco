@@ -302,6 +302,10 @@ class OpenRouterAiService
         if (!empty(Yii::$app->params['gemini_api_key'])) {
             return trim((string)Yii::$app->params['gemini_api_key']);
         }
+        // ใช้ API Key เดียวกันกับ component geminiAi (ที่ใช้ในหน้า OCR) อัตโนมัติ
+        if (Yii::$app->has('geminiAi') && !empty(Yii::$app->geminiAi->apiKey)) {
+            return trim((string)Yii::$app->geminiAi->apiKey);
+        }
         $envKey = getenv('GEMINI_API_KEY');
         if (!empty($envKey)) {
             return trim((string)$envKey);
