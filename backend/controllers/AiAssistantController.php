@@ -44,7 +44,8 @@ class AiAssistantController extends Controller
     public function actionIndex($job_no = null)
     {
         $service = new OpenRouterAiService();
-        $hasApiKey = !empty($service->getApiKey());
+        $hasApiKey = $service->hasAnyApiKey();
+        $provider = $service->getProvider();
         $modelName = $service->getModel();
 
         // ดึงรายการ Job ล่าสุดไว้ให้เลือกง่ายๆ
@@ -67,6 +68,7 @@ class AiAssistantController extends Controller
         return $this->render('index', [
             'initialJobNo' => $job_no,
             'hasApiKey' => $hasApiKey,
+            'provider' => $provider,
             'modelName' => $modelName,
             'jobs' => $jobs,
         ]);

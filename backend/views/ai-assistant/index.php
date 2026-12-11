@@ -27,7 +27,7 @@ $csrfToken = Yii::$app->request->getCsrfToken();
                         <i class="fas fa-robot"></i> AI ผู้ช่วย MCO ERP
                     </h1>
                     <p class="text-[11px] text-blue-100">
-                        Model: <?= Html::encode($modelName) ?> • เชื่อมต่อข้อมูล Job / สต๊อก / PR-PO / รถยนต์
+                        <?= ($provider ?? 'openrouter') === 'gemini' ? 'Google Gemini API' : 'OpenRouter' ?> • <?= Html::encode($modelName) ?>
                     </p>
                 </div>
             </div>
@@ -58,8 +58,8 @@ $csrfToken = Yii::$app->request->getCsrfToken();
 
     <?php if (!$hasApiKey): ?>
         <div class="m-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs leading-relaxed">
-            <div class="font-bold mb-1"><i class="fas fa-exclamation-triangle mr-1"></i>ยังไม่ได้ตั้งค่า OpenRouter API Key</div>
-            กรุณาเพิ่มค่า <code>'openrouter_api_key' =&gt; 'sk-or-v1-...'</code> ในไฟล์ <code>backend/config/params-local.php</code> ก่อนเริ่มใช้งานครับ
+            <div class="font-bold mb-1"><i class="fas fa-exclamation-triangle mr-1"></i>ยังไม่ได้ตั้งค่า AI API Key</div>
+            กรุณาเพิ่มค่า <code>'gemini_api_key' =&gt; 'AIza...'</code> (Google Gemini โดยตรง) หรือ <code>'openrouter_api_key' =&gt; 'sk-or-v1-...'</code> (OpenRouter) ในไฟล์ <code>backend/config/params-local.php</code> ก่อนเริ่มใช้งานครับ
         </div>
     <?php endif; ?>
 

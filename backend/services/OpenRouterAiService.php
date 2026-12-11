@@ -13,17 +13,164 @@ use yii\db\Query;
 class OpenRouterAiService
 {
     const API_URL = 'https://openrouter.ai/api/v1/chat/completions';
+    const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models/';
     const MAX_TOOL_ROUNDS = 5;
 
     /**
      * ส่งข้อความคุยกับ AI พร้อมประวัติการสนทนาและ context (เช่น job_no ที่เปิดอยู่)
+     * รองรับทั้ง Google Gemini API โดยตรง และ OpenRouter API
      *
      * @param string $userMessage
      * @param array $history [['role' => 'user'|'assistant', 'content' => '...'], ...]
      * @param array $context ['job_no' => '...']
-     * @return array ['success' => bool, 'reply' => string, 'tools_used' => array, 'model' => string, 'error' => string|null]
+     * @return array ['success' => bool, 'reply' => string, 'tools_used' => array, 'model' => string, 'provider' => string, 'error' => string|null]
      */
     public function chat(string $userMessage, array $history = [], array $context = []): array
+    {
+        $provider = $this->getProvider();
+        if ($provider === 'gemini') {
+            return $this->chatViaGemini($userMessage, $history, $context);
+        }
+
+        return $this->chatViaOpenRouter($userMessage, $history, $context);
+    }
+
+    /**
+     * ส่งข้อความผ่าน Google Gemini API โดยตรง (รองรับ Function Calling)
+     */
+    protected function chatViaGemini(string $userMessage, array $history, array $context): array
+    {
+        $apiKey = $this->getGeminiApiKey();
+        $model = $this->getGeminiModel();
+        if (empty($apiKey)) {
+            return [
+                'success' => false,
+                'reply' => '',
+                'tools_used' => [],
+                'model' => $model,
+                'provider' => 'gemini',
+                'error' => 'ยังไม่ได้ตั้งค่า Google Gemini API Key กรุณาเพิ่มค่า gemini_api_key ใน backend/config/params-local.php',
+            ];
+        }
+
+        $systemPrompt = $this->buildSystemPrompt($context);
+        $contents = [];
+
+        $recentHistory = array_slice($history, -10);
+        foreach ($recentHistory as $msg) {
+            if (!empty($msg['role']) && isset($msg['content']) && in_array($msg['role'], ['user', 'assistant'], true)) {
+                $contents[] = [
+                    'role' => $msg['role'] === 'assistant' ? 'model' : 'user',
+                    'parts' => [['text' => (string)$msg['content']]],
+                ];
+            }
+        }
+        $contents[] = [
+            'role' => 'user',
+            'parts' => [['text' => $userMessage]],
+        ];
+
+        $functionDeclarations = [];
+        foreach ($this->getToolDefinitions() as $toolDef) {
+            if (!empty($toolDef['function'])) {
+                $functionDeclarations[] = $toolDef['function'];
+            }
+        }
+
+        $toolsUsed = [];
+
+        for ($round = 0; $round < self::MAX_TOOL_ROUNDS; $round++) {
+            $response = $this->callGeminiApi($apiKey, $model, $systemPrompt, $contents, $functionDeclarations);
+            if (!$response['success']) {
+                return [
+                    'success' => false,
+                    'reply' => '',
+                    'tools_used' => $toolsUsed,
+                    'model' => $model,
+                    'provider' => 'gemini',
+                    'error' => $response['error'],
+                ];
+            }
+
+            $candidate = $response['data']['candidates'][0] ?? null;
+            $modelContent = $candidate['content'] ?? null;
+            $parts = $modelContent['parts'] ?? [];
+            if (empty($parts)) {
+                return [
+                    'success' => false,
+                    'reply' => '',
+                    'tools_used' => $toolsUsed,
+                    'model' => $model,
+                    'provider' => 'gemini',
+                    'error' => 'ไม่ได้รับคำตอบจาก Google Gemini API',
+                ];
+            }
+
+            $functionCalls = [];
+            $textReply = '';
+            foreach ($parts as $part) {
+                if (isset($part['functionCall'])) {
+                    $functionCalls[] = $part['functionCall'];
+                }
+                if (isset($part['text'])) {
+                    $textReply .= $part['text'];
+                }
+            }
+
+            if (empty($functionCalls)) {
+                return [
+                    'success' => true,
+                    'reply' => trim($textReply),
+                    'tools_used' => $toolsUsed,
+                    'model' => $model,
+                    'provider' => 'gemini',
+                    'error' => null,
+                ];
+            }
+
+            // เพิ่ม model turn ที่มี functionCall
+            $contents[] = $modelContent;
+
+            // รันทุก tool แล้วส่งกลับเป็น functionResponse
+            $responseParts = [];
+            foreach ($functionCalls as $fc) {
+                $fnName = (string)($fc['name'] ?? '');
+                $fnArgs = is_array($fc['args'] ?? null) ? $fc['args'] : [];
+
+                $toolsUsed[] = [
+                    'name' => $fnName,
+                    'args' => $fnArgs,
+                ];
+
+                $toolResult = $this->executeTool($fnName, $fnArgs);
+                $responseParts[] = [
+                    'functionResponse' => [
+                        'name' => $fnName,
+                        'response' => ['result' => $toolResult],
+                    ],
+                ];
+            }
+
+            $contents[] = [
+                'role' => 'user',
+                'parts' => $responseParts,
+            ];
+        }
+
+        return [
+            'success' => true,
+            'reply' => 'ค้นหาข้อมูลหลายรอบเกินกำหนด กรุณาระบุเลขที่ Job หรือรหัสสินค้าให้ชัดเจนขึ้นครับ',
+            'tools_used' => $toolsUsed,
+            'model' => $model,
+            'provider' => 'gemini',
+            'error' => null,
+        ];
+    }
+
+    /**
+     * ส่งข้อความผ่าน OpenRouter API
+     */
+    protected function chatViaOpenRouter(string $userMessage, array $history, array $context): array
     {
         $apiKey = $this->getApiKey();
         if (empty($apiKey)) {
@@ -32,7 +179,8 @@ class OpenRouterAiService
                 'reply' => '',
                 'tools_used' => [],
                 'model' => $this->getModel(),
-                'error' => 'ยังไม่ได้ตั้งค่า OpenRouter API Key กรุณาเพิ่มค่า openrouter_api_key ใน backend/config/params-local.php หรือกำหนดในหน้าตั้งค่า',
+                'provider' => 'openrouter',
+                'error' => 'ยังไม่ได้ตั้งค่า API Key กรุณาเพิ่ม gemini_api_key หรือ openrouter_api_key ใน backend/config/params-local.php',
             ];
         }
 
@@ -131,6 +279,43 @@ class OpenRouterAiService
         ];
     }
 
+    public function getProvider(): string
+    {
+        $configured = strtolower(trim((string)(Yii::$app->params['ai_provider'] ?? 'auto')));
+        if ($configured === 'gemini' || $configured === 'openrouter') {
+            return $configured;
+        }
+        // auto: ถ้ามี gemini_api_key ให้ใช้ Google Gemini โดยตรงก่อน
+        if ($this->getGeminiApiKey() !== '') {
+            return 'gemini';
+        }
+        return 'openrouter';
+    }
+
+    public function hasAnyApiKey(): bool
+    {
+        return $this->getGeminiApiKey() !== '' || $this->getApiKey() !== '';
+    }
+
+    public function getGeminiApiKey(): string
+    {
+        if (!empty(Yii::$app->params['gemini_api_key'])) {
+            return trim((string)Yii::$app->params['gemini_api_key']);
+        }
+        $envKey = getenv('GEMINI_API_KEY');
+        if (!empty($envKey)) {
+            return trim((string)$envKey);
+        }
+        return '';
+    }
+
+    public function getGeminiModel(): string
+    {
+        return !empty(Yii::$app->params['gemini_model'])
+            ? (string)Yii::$app->params['gemini_model']
+            : 'gemini-2.5-flash';
+    }
+
     public function getApiKey(): string
     {
         if (!empty(Yii::$app->params['openrouter_api_key'])) {
@@ -145,9 +330,60 @@ class OpenRouterAiService
 
     public function getModel(): string
     {
+        if ($this->getProvider() === 'gemini') {
+            return $this->getGeminiModel();
+        }
         return !empty(Yii::$app->params['openrouter_model'])
             ? (string)Yii::$app->params['openrouter_model']
             : 'google/gemini-2.5-flash';
+    }
+
+    protected function callGeminiApi(string $apiKey, string $model, string $systemPrompt, array $contents, array $functionDeclarations): array
+    {
+        $url = self::GEMINI_API_BASE . rawurlencode($model) . ':generateContent?key=' . rawurlencode($apiKey);
+        $payload = [
+            'system_instruction' => [
+                'parts' => [['text' => $systemPrompt]],
+            ],
+            'contents' => $contents,
+            'generationConfig' => [
+                'temperature' => 0.2,
+            ],
+        ];
+        if (!empty($functionDeclarations)) {
+            $payload['tools'] = [
+                ['function_declarations' => $functionDeclarations],
+            ];
+        }
+
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST => true,
+            CURLOPT_HTTPHEADER => [
+                'Content-Type: application/json',
+            ],
+            CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE),
+            CURLOPT_TIMEOUT => 60,
+            CURLOPT_SSL_VERIFYPEER => false,
+        ]);
+
+        $raw = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curlErr = curl_error($ch);
+        curl_close($ch);
+
+        if ($curlErr) {
+            return ['success' => false, 'error' => 'เชื่อมต่อ Google Gemini API ไม่สำเร็จ: ' . $curlErr];
+        }
+
+        $decoded = json_decode((string)$raw, true);
+        if ($httpCode < 200 || $httpCode >= 300) {
+            $errMsg = $decoded['error']['message'] ?? ('HTTP ' . $httpCode . ': ' . mb_substr((string)$raw, 0, 200));
+            return ['success' => false, 'error' => 'Google Gemini API Error: ' . $errMsg];
+        }
+
+        return ['success' => true, 'data' => $decoded];
     }
 
     protected function getCompanyId(): ?int
