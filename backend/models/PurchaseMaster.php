@@ -380,6 +380,7 @@ class PurchaseMaster extends \yii\db\ActiveRecord
         $refs = \backend\models\PaymentVoucherRef::find()
             ->alias('r')
             ->innerJoin('payment_voucher pv', 'r.payment_voucher_id = pv.id')
+            ->with('paymentVoucher')
             ->where(['r.ref_type' => \backend\models\PaymentVoucherRef::REF_TYPE_NONE_PR, 'r.ref_id' => $this->id])
             ->andWhere(['!=', 'pv.status', \backend\models\PaymentVoucher::STATUS_CANCELLED])
             ->all();
@@ -388,19 +389,58 @@ class PurchaseMaster extends \yii\db\ActiveRecord
             return '';
         }
 
-        $has_draft = false;
+        $badges = [];
+        $pvIds = [];
+        $seenPv = [];
         foreach ($refs as $ref) {
-            if ($ref->paymentVoucher->status == \backend\models\PaymentVoucher::STATUS_DRAFT) {
-                $has_draft = true;
-                break;
+            $pv = $ref->paymentVoucher;
+            if (!$pv || isset($seenPv[$pv->id])) {
+                continue;
+            }
+            $seenPv[$pv->id] = true;
+            $pvIds[] = $pv->id;
+
+            $isDraft = ($pv->status == \backend\models\PaymentVoucher::STATUS_DRAFT);
+            $label = $isDraft ? 'สร้าง PV แล้ว (ยังไม่จ่าย)' : 'สร้าง PV แล้ว (จ่ายแล้ว)';
+            $cls = $isDraft ? 'badge badge-warning text-dark' : 'badge badge-success text-white';
+            $title = ($pv->voucher_no ? $pv->voucher_no . ' - ' : '') . 'คลิกเพื่อเปิดดู PV และไฟล์แนบ';
+
+            $badges[] = \yii\helpers\Html::a(
+                '<i class="fas fa-external-link-alt mr-1"></i>' . $label,
+                ['/paymentvoucher/view', 'id' => $pv->id],
+                [
+                    'class' => $cls . ' mb-1',
+                    'style' => 'text-decoration: none; display: inline-block;',
+                    'target' => '_blank',
+                    'data-pjax' => '0',
+                    'title' => $title,
+                ]
+            );
+        }
+
+        // ถ้ามี WHT ที่ผูกกับ PV ให้แสดงลิงก์เปิดดู WHT ได้เลย
+        if (!empty($pvIds)) {
+            $whts = \backend\models\Wht::find()
+                ->where(['ref_type' => 'PV', 'ref_id' => $pvIds])
+                ->andWhere(['!=', 'status', \backend\models\Wht::STATUS_CANCELLED])
+                ->all();
+            foreach ($whts as $wht) {
+                $whtLabel = 'WHT' . (!empty($wht->wht_no) ? ': ' . $wht->wht_no : '');
+                $badges[] = \yii\helpers\Html::a(
+                    '<i class="fas fa-file-invoice mr-1"></i>' . \yii\helpers\Html::encode($whtLabel),
+                    ['/wht/view', 'id' => $wht->id],
+                    [
+                        'class' => 'badge badge-info text-white mb-1',
+                        'style' => 'text-decoration: none; display: inline-block;',
+                        'target' => '_blank',
+                        'data-pjax' => '0',
+                        'title' => 'คลิกเพื่อเปิดดูเอกสารหัก ณ ที่จ่าย (WHT)',
+                    ]
+                );
             }
         }
 
-        if ($has_draft) {
-            return '<span class="badge badge-warning text-dark" title="สร้าง PV แล้วแต่ยังไม่ชำระเงิน">สร้าง PV แล้ว (ยังไม่จ่าย)</span>';
-        }
-
-        return '<span class="badge badge-success" title="สร้าง PV และชำระเงินแล้ว">สร้าง PV แล้ว (จ่ายแล้ว)</span>';
+        return implode('<br/>', $badges);
     }
 
     const RECEIVE_STATUS_NONE = 0;
