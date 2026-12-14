@@ -385,10 +385,6 @@ class PurchaseMaster extends \yii\db\ActiveRecord
             ->andWhere(['!=', 'pv.status', \backend\models\PaymentVoucher::STATUS_CANCELLED])
             ->all();
 
-        if (empty($refs)) {
-            return '';
-        }
-
         $badges = [];
         $pvIds = [];
         $seenPv = [];
@@ -418,26 +414,34 @@ class PurchaseMaster extends \yii\db\ActiveRecord
             );
         }
 
-        // ถ้ามี WHT ที่ผูกกับ PV ให้แสดงลิงก์เปิดดู WHT ได้เลย
+        // ค้นหา WHT ที่เกี่ยวข้อง (รองรับทั้งผูกกับ PV, ผูกตรงกับ NONE_PR, หรือระบุเลขที่เอกสารในรายละเอียด กรณีออก WHT ก่อนทำ PV)
+        $whtOr = ['or', ['and', ['ref_type' => ['NONE_PR', 'NOR', 'PURCHASE_MASTER']], ['ref_id' => $this->id]]];
         if (!empty($pvIds)) {
-            $whts = \backend\models\Wht::find()
-                ->where(['ref_type' => 'PV', 'ref_id' => $pvIds])
-                ->andWhere(['!=', 'status', \backend\models\Wht::STATUS_CANCELLED])
-                ->all();
-            foreach ($whts as $wht) {
-                $whtLabel = 'WHT' . (!empty($wht->wht_no) ? ': ' . $wht->wht_no : '');
-                $badges[] = \yii\helpers\Html::a(
-                    '<i class="fas fa-file-invoice mr-1"></i>' . \yii\helpers\Html::encode($whtLabel),
-                    ['/wht/view', 'id' => $wht->id],
-                    [
-                        'class' => 'badge badge-info text-white mb-1',
-                        'style' => 'text-decoration: none; display: inline-block;',
-                        'target' => '_blank',
-                        'data-pjax' => '0',
-                        'title' => 'คลิกเพื่อเปิดดูเอกสารหัก ณ ที่จ่าย (WHT)',
-                    ]
-                );
-            }
+            $whtOr[] = ['and', ['ref_type' => 'PV'], ['ref_id' => $pvIds]];
+        }
+        if (!empty($this->docnum)) {
+            $whtOr[] = ['like', 'wht_desc', $this->docnum];
+            $whtOr[] = ['like', 'other_desc', $this->docnum];
+        }
+
+        $whts = \backend\models\Wht::find()
+            ->where($whtOr)
+            ->andWhere(['!=', 'status', \backend\models\Wht::STATUS_CANCELLED])
+            ->all();
+
+        foreach ($whts as $wht) {
+            $whtLabel = 'WHT' . (!empty($wht->wht_no) ? ': ' . $wht->wht_no : '');
+            $badges[] = \yii\helpers\Html::a(
+                '<i class="fas fa-file-invoice mr-1"></i>' . \yii\helpers\Html::encode($whtLabel),
+                ['/wht/view', 'id' => $wht->id],
+                [
+                    'class' => 'badge badge-info text-white mb-1',
+                    'style' => 'text-decoration: none; display: inline-block;',
+                    'target' => '_blank',
+                    'data-pjax' => '0',
+                    'title' => 'คลิกเพื่อเปิดดูเอกสารหัก ณ ที่จ่าย (WHT)',
+                ]
+            );
         }
 
         return implode('<br/>', $badges);
