@@ -54,10 +54,12 @@ $months = [
                             <th>ลำดับ</th>
                             <th>วันที่จ่ายเงิน</th>
                             <th>เลขที่ 50 ทวิ</th>
+                            <th>แบบ ภ.ง.ด.</th>
                             <th>ชื่อผู้ถูกหักภาษี</th>
                             <th>เลขประจำตัวผู้เสียภาษี</th>
                             <th>สาขา</th>
                             <th>ประเภทเงินได้</th>
+                            <th>อัตราที่หัก (%)</th>
                             <th>จำนวนเงินที่จ่าย (ก่อนภาษี)</th>
                             <th>จำนวนภาษีที่หัก (WHT)</th>
                         </tr>
@@ -77,15 +79,34 @@ $months = [
                             } else {
                                 $vendorBranch = '-';
                             }
+
+                            $pndLabel = '-';
+                            if (!empty($model->wht_type)) {
+                                $pndLabel = 'ภ.ง.ด. ' . $model->wht_type;
+                            }
+
+                            $whtPercentDisplay = ($model->wht_percent !== null && $model->wht_percent !== '')
+                                ? (rtrim(rtrim(number_format((float)$model->wht_percent, 2), '0'), '.') . '%')
+                                : '-';
+
+                            $whtDescRaw = trim((string)$model->wht_desc);
+                            $otherDescRaw = trim((string)$model->other_desc);
+                            if ($whtDescRaw === 'อื่นๆ' || $whtDescRaw === 'อื่นๆ (ระบุ)') {
+                                $incomeTypeDisplay = $otherDescRaw !== '' ? $otherDescRaw : $whtDescRaw;
+                            } else {
+                                $incomeTypeDisplay = $whtDescRaw !== '' ? $whtDescRaw : ($otherDescRaw !== '' ? $otherDescRaw : '-');
+                            }
                         ?>
                         <tr>
                             <td class="text-center"><?= $index++ ?></td>
                             <td class="text-center"><?= $model->trans_date ? date('d/m/Y', strtotime($model->trans_date)) : '' ?></td>
                             <td><?= Html::encode($model->wht_no) ?></td>
+                            <td class="text-center"><?= Html::encode($pndLabel) ?></td>
                             <td><?= $model->vendor ? Html::encode($model->vendor->name) : '-' ?></td>
                             <td class="text-center"><?= $model->vendor ? Html::encode($model->vendor->taxid) : '-' ?></td>
                             <td class="text-center"><?= Html::encode($vendorBranch) ?></td>
-                            <td><?= Html::encode($model->wht_desc == 'อื่นๆ' || $model->wht_desc == 'อื่นๆ (ระบุ)' ? $model->other_desc : $model->wht_desc) ?></td>
+                            <td><?= Html::encode($incomeTypeDisplay) ?></td>
+                            <td class="text-center"><?= Html::encode($whtPercentDisplay) ?></td>
                             <td class="text-right"><?= number_format($model->base_amount, 2) ?></td>
                             <td class="text-right"><?= number_format($model->wht_amount, 2) ?></td>
                         </tr>
@@ -93,17 +114,16 @@ $months = [
                         
                         <?php if (empty($dataProvider->models)): ?>
                         <tr>
-                            <td colspan="9" class="text-center">ไม่พบข้อมูลในเดือนที่เลือก</td>
+                            <td colspan="11" class="text-center">ไม่พบข้อมูลในเดือนที่เลือก</td>
                         </tr>
-                        <?php endif; ?>
-                    </tbody>
-                    <tfoot>
+                        <?php else: ?>
                         <tr class="font-weight-bold bg-light">
-                            <td colspan="7" class="text-right">รวมทั้งสิ้น</td>
+                            <td colspan="9" class="text-right">รวมทั้งสิ้น</td>
                             <td class="text-right text-primary"><?= number_format($total_base, 2) ?></td>
                             <td class="text-right text-danger"><?= number_format($total_wht, 2) ?></td>
                         </tr>
-                    </tfoot>
+                        <?php endif; ?>
+                    </tbody>
                 </table>
             </div>
             
