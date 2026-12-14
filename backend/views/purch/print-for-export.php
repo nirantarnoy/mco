@@ -618,7 +618,11 @@ $isCancelled = ($purchase->status == \backend\models\Purch::STATUS_CANCELLED || 
                 <div class="section-title">SUPPLIER :</div>
                 <div class="address-boxx">
                     <?= Html::encode($purchase->vendor->name ?? '') ?><br>
-                    <?= Html::encode($vendor_address) ?>
+                    <?php
+                    $cleanExportAddress = preg_replace('/(เลขที่|หมู่ที่|หมู่|ซอย|ถนน|ตำบล|ต\.|แขวง|อำเภอ|อ\.|เขต|จังหวัด|จ\.)\s*/u', '', (string)$vendor_address);
+                    $cleanExportAddress = trim(preg_replace('/\s{2,}/u', ' ', $cleanExportAddress));
+                    ?>
+                    <?= Html::encode($cleanExportAddress) ?>
                 </div>
             </div>
         </div>
