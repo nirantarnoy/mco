@@ -494,6 +494,7 @@ class VendorController extends BaseController
     public function actionShowdistrict($id)
     {
         $id = (int)$id;
+        \backend\helpers\AddressHelper::ensureMissingDistricts($id);
         $rawModels = \common\models\District::find()->where(['AMPHUR_ID' => $id])->orderBy(['DISTRICT_NAME' => SORT_ASC, 'DISTRICT_ID' => SORT_ASC])->all();
         $models = [];
         $seenNames = [];

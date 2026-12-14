@@ -1291,13 +1291,27 @@ class PurchasemasterController extends BaseController
         Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
         $vendor = \backend\models\Vendor::findOne($id);
         if ($vendor) {
-            $addr01 = trim($vendor->home_number . ' ' . $vendor->street . ' ' . $vendor->aisle);
-            $addr02 = trim($vendor->district_name . ' ' . $vendor->city_name);
-            $addr03 = trim($vendor->province_name);
-            
+            $formattedFull = \backend\helpers\AddressHelper::formatVendorAddress($vendor);
+
+            // จัดรูปแบบ addr01/addr02/addr03 ด้วย pattern เดียวกัน (มีคำนำหน้าครบ: ซอย/ถนน, ตำบล/แขวง, อำเภอ/เขต, จังหวัด)
+            $addr01 = \backend\helpers\AddressHelper::formatFullAddress([
+                'home_number' => $vendor->home_number ?? '',
+                'aisle' => $vendor->aisle ?? '',
+                'street' => $vendor->street ?? '',
+            ]);
+            $addr02 = \backend\helpers\AddressHelper::formatFullAddress([
+                'district_name' => $vendor->district_name ?? '',
+                'city_name' => $vendor->city_name ?? '',
+                'province_name' => '',
+                'zipcode' => '',
+            ]);
+            $addr03 = \backend\helpers\AddressHelper::formatFullAddress([
+                'province_name' => $vendor->province_name ?? '',
+            ]);
+
             // ถ้าไม่มีการแยกฟิลด์ย่อย ให้ fallback ใช้ full_address
             if (empty($addr01) && empty($addr02) && empty($addr03)) {
-                $addr01 = trim($vendor->full_address ?? '');
+                $addr01 = $formattedFull;
             }
 
             return [
@@ -1313,7 +1327,7 @@ class PurchasemasterController extends BaseController
                 'account_num' => $vendor->account_num,
                 'bank_name' => $vendor->bank_name,
                 'bank_branch' => $vendor->bank_branch,
-                'full_address' => $vendor->full_address,
+                'full_address' => $formattedFull,
             ];
         }
         return null;

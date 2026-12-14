@@ -268,4 +268,55 @@ class AddressHelper
 
         return isset($vendor->full_address) ? trim((string)$vendor->full_address) : '';
     }
+
+    /**
+     * เติมตำบล/แขวงที่ขาดหายไปในฐานข้อมูลอัตโนมัติ (เช่น แขวงสนามบิน และ แขวงดอนเมือง ในเขตดอนเมือง กทม.)
+     */
+    public static function ensureMissingDistricts($amphurId)
+    {
+        $amphurId = (int)$amphurId;
+        if ($amphurId <= 0) {
+            return;
+        }
+        try {
+            $amphur = \common\models\Amphur::findOne($amphurId);
+            if (!$amphur) {
+                return;
+            }
+            $amphurName = trim((string)$amphur->AMPHUR_NAME);
+            $missingList = [];
+
+            // เขตดอนเมือง กรุงเทพมหานคร ต้องมี แขวงสีกัน, แขวงดอนเมือง, แขวงสนามบิน (10210)
+            if (mb_strpos($amphurName, 'ดอนเมือง') !== false) {
+                $missingList = [
+                    ['name' => 'สนามบิน', 'zipcode' => '10210'],
+                    ['name' => 'ดอนเมือง', 'zipcode' => '10210'],
+                ];
+            }
+
+            foreach ($missingList as $item) {
+                $exists = \common\models\District::find()
+                    ->where(['AMPHUR_ID' => $amphurId, 'DISTRICT_NAME' => $item['name']])
+                    ->exists();
+                if (!$exists) {
+                    $d = new \common\models\District();
+                    $d->DISTRICT_NAME = $item['name'];
+                    $d->AMPHUR_ID = $amphurId;
+                    $d->PROVINCE_ID = $amphur->PROVINCE_ID ?? 1;
+                    if ($d->hasAttribute('GEO_ID')) {
+                        $d->GEO_ID = $amphur->GEO_ID ?? 2;
+                    }
+                    if ($d->hasAttribute('ZIPCODE')) {
+                        $d->ZIPCODE = $item['zipcode'];
+                    }
+                    if ($d->hasAttribute('DISTRICT_CODE')) {
+                        $d->DISTRICT_CODE = (string)($amphurId . rand(10, 99));
+                    }
+                    $d->save(false);
+                }
+            }
+        } catch (\Throwable $e) {
+            \Yii::error('ensureMissingDistricts error: ' . $e->getMessage(), __METHOD__);
+        }
+    }
 }
