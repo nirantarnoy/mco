@@ -24,7 +24,7 @@ use yii\widgets\ActiveForm;
 
     <div class="row">
         <div class="col-lg-4">
-            <?= $form->field($model, 'globalSearch')->textInput(['placeholder' => 'ค้นหาเลขที่เอกสาร, ชื่อลูกค้า...'])->label(false) ?>
+            <?= $form->field($model, 'globalSearch')->textInput(['placeholder' => 'ค้นหาเลขที่เอกสาร, ชื่อลูกค้า, PO, RY-QT...'])->label(false) ?>
         </div>
         <div class="col-lg-2">
             <div class="form-group">

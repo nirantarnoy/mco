@@ -106,24 +106,50 @@ class InvoiceSearch extends Invoice
         }
 
         if ($this->globalSearch) {
+            $term = trim((string)$this->globalSearch);
+
             $relChildIds = InvoiceRelation::find()
                 ->alias('ir')
                 ->innerJoin('invoices p', 'ir.parent_invoice_id = p.id')
-                ->where(['like', 'p.invoice_number', $this->globalSearch])
+                ->where(['or',
+                    ['like', 'p.invoice_number', $term],
+                    ['like', 'p.po_number', $term],
+                ])
                 ->select('ir.child_invoice_id')
+                ->column();
+
+            // ค้นหาจากเลขที่ใบเสนอราคา (เช่น RY-QT..., ARC-QT...)
+            $matchedQuotationIds = (new \yii\db\Query())
+                ->select('id')
+                ->from('quotation')
+                ->where(['like', 'quotation_no', $term])
+                ->column();
+
+            // ค้นหาจากเลขที่ใบงาน (Job No.)
+            $matchedJobIds = (new \yii\db\Query())
+                ->select('id')
+                ->from('job')
+                ->where(['like', 'job_no', $term])
                 ->column();
 
             $searchConditions = [
                 'or',
-                ['like', 'invoice_number', $this->globalSearch],
-                ['like', 'customer_name', $this->globalSearch],
-                ['like', 'customer_code', $this->globalSearch],
+                ['like', 'invoice_number', $term],
+                ['like', 'customer_name', $term],
+                ['like', 'customer_code', $term],
+                ['like', 'po_number', $term],
             ];
             if (!empty($relChildIds)) {
                 $searchConditions[] = ['in', 'id', $relChildIds];
             }
+            if (!empty($matchedQuotationIds)) {
+                $searchConditions[] = ['in', 'quotation_id', $matchedQuotationIds];
+            }
+            if (!empty($matchedJobIds)) {
+                $searchConditions[] = ['in', 'job_id', $matchedJobIds];
+            }
 
-            $query->andFilterWhere($searchConditions);
+            $query->andWhere($searchConditions);
         }
 
         return $dataProvider;
