@@ -185,6 +185,141 @@ foreach ($modelline as $line) {
         </div>
     </div>
 
+    <?php
+    // ดึงเอกสารที่เชื่อมโยงกับใบเสนอราคานี้ (ใบงาน / ใบแจ้งหนี้ / ใบกำกับภาษี / ใบวางบิล / ใบเสร็จ)
+    $linkedJobs = \backend\models\Job::find()
+        ->where(['quotation_id' => $model->id])
+        ->orderBy(['id' => SORT_DESC])
+        ->all();
+    $linkedJobIds = array_map(function ($j) { return (int)$j->id; }, $linkedJobs);
+
+    // 1. ดึงเอกสารในตาราง invoices ที่ผูกตรงกับ quotation_id หรือ job_id
+    $directInvQuery = \backend\models\Invoice::find()
+        ->where(['quotation_id' => $model->id]);
+    if (!empty($linkedJobIds)) {
+        $directInvQuery->orWhere(['job_id' => $linkedJobIds]);
+    }
+    $directInvoices = $directInvQuery->orderBy(['invoice_date' => SORT_DESC, 'id' => SORT_DESC])->all();
+
+    $allInvoicesMap = [];
+    foreach ($directInvoices as $inv) {
+        $allInvoicesMap[$inv->id] = $inv;
+    }
+
+    // 2. ดึงเอกสารลูก (เช่น ใบวางบิล BP / ใบเสร็จ RE) ผ่าน invoice_relations (รองรับหลายชั้น)
+    $frontierIds = array_keys($allInvoicesMap);
+    for ($depth = 0; $depth < 3 && !empty($frontierIds); $depth++) {
+        $childIds = \backend\models\InvoiceRelation::find()
+            ->select('child_invoice_id')
+            ->where(['parent_invoice_id' => $frontierIds])
+            ->column();
+        $newIds = array_values(array_diff(array_map('intval', $childIds), array_keys($allInvoicesMap)));
+        if (empty($newIds)) {
+            break;
+        }
+        $childInvs = \backend\models\Invoice::find()->where(['id' => $newIds])->all();
+        $frontierIds = [];
+        foreach ($childInvs as $cinv) {
+            $allInvoicesMap[$cinv->id] = $cinv;
+            $frontierIds[] = $cinv->id;
+        }
+    }
+
+    $allLinkedInvoices = array_values($allInvoicesMap);
+    usort($allLinkedInvoices, function ($a, $b) {
+        return strcmp((string)$b->invoice_date, (string)$a->invoice_date) ?: ($b->id <=> $a->id);
+    });
+
+    $invTypeLabels = [
+        'quotation' => ['label' => 'ใบแจ้งหนี้', 'badge' => 'badge-primary'],
+        'bill_placement' => ['label' => 'ใบวางบิล', 'badge' => 'badge-info'],
+        'tax_invoice' => ['label' => 'ใบกำกับภาษี', 'badge' => 'badge-success'],
+        'receipt' => ['label' => 'ใบเสร็จรับเงิน', 'badge' => 'badge-warning'],
+    ];
+    ?>
+
+    <div class="card mt-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="card-title mb-0">
+                <i class="fas fa-link mr-1"></i> เอกสารที่เชื่อมโยง (ใบงาน / ใบแจ้งหนี้ / ใบกำกับภาษี / ใบวางบิล / ใบเสร็จ)
+            </h5>
+            <span class="badge badge-secondary"><?= count($allLinkedInvoices) ?> เอกสาร</span>
+        </div>
+        <div class="card-body">
+            <?php if (!empty($linkedJobs)): ?>
+                <div class="mb-3">
+                    <strong>ใบงาน (Job):</strong>
+                    <?php foreach ($linkedJobs as $lj): ?>
+                        <?= Html::a(
+                            '<i class="fas fa-briefcase mr-1"></i>' . Html::encode($lj->job_no ?: ('Job #' . $lj->id)),
+                            ['/job/view', 'id' => $lj->id],
+                            ['class' => 'badge badge-dark p-2 mr-1', 'target' => '_blank']
+                        ) ?>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+
+            <?php if (!empty($allLinkedInvoices)): ?>
+                <div class="table-responsive">
+                    <table class="table table-bordered table-striped table-sm mb-0">
+                        <thead class="thead-light">
+                            <tr>
+                                <th style="width: 50px; text-align: center;">#</th>
+                                <th style="width: 140px; text-align: center;">ประเภทเอกสาร</th>
+                                <th>เลขที่เอกสาร</th>
+                                <th style="width: 120px; text-align: center;">วันที่</th>
+                                <th style="width: 150px; text-align: right;">ยอดรวมทั้งสิ้น</th>
+                                <th style="width: 110px; text-align: center;">สถานะ</th>
+                                <th style="width: 100px; text-align: center;">เปิดดู</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($allLinkedInvoices as $idx => $inv): ?>
+                                <?php
+                                $tInfo = $invTypeLabels[$inv->invoice_type] ?? ['label' => $inv->invoice_type, 'badge' => 'badge-secondary'];
+                                $isCancelled = ((int)$inv->status === 0);
+                                ?>
+                                <tr>
+                                    <td class="text-center"><?= $idx + 1 ?></td>
+                                    <td class="text-center">
+                                        <span class="badge <?= $tInfo['badge'] ?>"><?= Html::encode($tInfo['label']) ?></span>
+                                    </td>
+                                    <td>
+                                        <?= Html::a(
+                                            '<strong>' . Html::encode($inv->invoice_number) . '</strong>',
+                                            ['/invoice/view', 'id' => $inv->id],
+                                            ['target' => '_blank', 'title' => 'คลิกเพื่อเปิดดูเอกสาร']
+                                        ) ?>
+                                    </td>
+                                    <td class="text-center">
+                                        <?= !empty($inv->invoice_date) ? date('d/m/Y', strtotime($inv->invoice_date)) : '-' ?>
+                                    </td>
+                                    <td class="text-right"><?= number_format((float)$inv->total_amount, 2) ?></td>
+                                    <td class="text-center">
+                                        <?php if ($isCancelled): ?>
+                                            <span class="badge badge-danger">ยกเลิก</span>
+                                        <?php else: ?>
+                                            <span class="badge badge-success">ใช้งาน</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="text-center">
+                                        <?= Html::a(
+                                            '<i class="fas fa-external-link-alt"></i> เปิดดู',
+                                            ['/invoice/view', 'id' => $inv->id],
+                                            ['class' => 'btn btn-xs btn-outline-primary', 'target' => '_blank']
+                                        ) ?>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php else: ?>
+                <p class="text-muted mb-0">ยังไม่มีเอกสารวางบิล / ใบกำกับภาษี / ใบเสร็จ ที่เชื่อมโยงกับใบเสนอราคานี้</p>
+            <?php endif; ?>
+        </div>
+    </div>
+
     <div class="card mt-4">
         <div class="card-header">
             <h5 class="card-title mb-0">รายการสินค้า</h5>
