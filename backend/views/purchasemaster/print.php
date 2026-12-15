@@ -504,7 +504,8 @@ $isCancelled = ($model->status == \backend\models\PurchaseMaster::STATUS_CANCELL
             <div class="row-group" style="margin-top: 20px;">
                 <div class="field-label">Date :</div>
                 <div class="field-value">
-                    <?= $model->created_at ? $fmt->asDate($model->created_at, 'php:d/m/Y') : '' ?>
+                    <?php $prepareDate = !empty($model->updated_at) ? $model->updated_at : $model->created_at; ?>
+                    <?= $prepareDate ? $fmt->asDate($prepareDate, 'php:d/m/Y') : '' ?>
                 </div>
             </div>
         </div>

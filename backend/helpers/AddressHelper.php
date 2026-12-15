@@ -294,25 +294,32 @@ class AddressHelper
                 ];
             }
 
+            $schema = \Yii::$app->db->getTableSchema('district', true);
+            $cols = $schema ? array_keys($schema->columns) : [];
+
             foreach ($missingList as $item) {
-                $exists = \common\models\District::find()
+                $exists = (new \yii\db\Query())
+                    ->from('district')
                     ->where(['AMPHUR_ID' => $amphurId, 'DISTRICT_NAME' => $item['name']])
                     ->exists();
                 if (!$exists) {
-                    $d = new \common\models\District();
-                    $d->DISTRICT_NAME = $item['name'];
-                    $d->AMPHUR_ID = $amphurId;
-                    $d->PROVINCE_ID = $amphur->PROVINCE_ID ?? 1;
-                    if ($d->hasAttribute('GEO_ID')) {
-                        $d->GEO_ID = $amphur->GEO_ID ?? 2;
+                    $maxId = (int)(new \yii\db\Query())->from('district')->max('DISTRICT_ID');
+                    $row = [
+                        'DISTRICT_ID' => $maxId + 1,
+                        'DISTRICT_NAME' => $item['name'],
+                        'AMPHUR_ID' => $amphurId,
+                        'PROVINCE_ID' => (int)($amphur->PROVINCE_ID ?? 1),
+                    ];
+                    if (in_array('GEO_ID', $cols, true)) {
+                        $row['GEO_ID'] = (int)($amphur->GEO_ID ?? 2);
                     }
-                    if ($d->hasAttribute('ZIPCODE')) {
-                        $d->ZIPCODE = $item['zipcode'];
+                    if (in_array('ZIPCODE', $cols, true)) {
+                        $row['ZIPCODE'] = $item['zipcode'];
                     }
-                    if ($d->hasAttribute('DISTRICT_CODE')) {
-                        $d->DISTRICT_CODE = (string)($amphurId . rand(10, 99));
+                    if (in_array('DISTRICT_CODE', $cols, true)) {
+                        $row['DISTRICT_CODE'] = (string)($maxId + 1);
                     }
-                    $d->save(false);
+                    \Yii::$app->db->createCommand()->insert('district', $row)->execute();
                 }
             }
         } catch (\Throwable $e) {
