@@ -38,7 +38,7 @@ if ($dateFrom !== '' || $dateTo !== '') {
 $certStyles = '';
 $certBodies = [];
 foreach ($models as $m) {
-    $rawHtml = $this->renderPartial('print', ['model' => $m]);
+    $rawHtml = $this->render('print', ['model' => $m]);
     if ($certStyles === '' && preg_match('/<style[^>]*>(.*?)<\/style>/is', $rawHtml, $sm)) {
         $certStyles = $sm[1];
     }
