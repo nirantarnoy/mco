@@ -59,20 +59,99 @@ class WhtController extends BaseController
         ]);
     }
 
-    public function actionReport()
+    protected function buildReportQuery($params)
     {
-        $month = Yii::$app->request->get('month', date('m'));
-        $year = Yii::$app->request->get('year', date('Y'));
+        $month = $params['month'] ?? date('m');
+        $year = $params['year'] ?? date('Y');
+        $dateFrom = trim((string)($params['date_from'] ?? ''));
+        $dateTo = trim((string)($params['date_to'] ?? ''));
+        $vendorName = trim((string)($params['vendor_name'] ?? ''));
+        $whtType = trim((string)($params['wht_type'] ?? ''));
+        $sortBy = trim((string)($params['sort_by'] ?? 'date_asc'));
         $companyId = Yii::$app->session->get('company_id');
 
         $query = \backend\models\Wht::find()
-            ->andWhere(['MONTH(trans_date)' => (int)$month])
-            ->andWhere(['YEAR(trans_date)' => (int)$year])
-            ->orderBy(['trans_date' => SORT_ASC, 'wht_no' => SORT_ASC]);
+            ->alias('w')
+            ->leftJoin('vendor v', 'v.id = w.vendor_id')
+            ->with('vendor')
+            ->andWhere(['!=', 'w.status', \backend\models\Wht::STATUS_CANCELLED]);
+
+        // 1. กรองตามช่วงเวลา (วัน / เดือน / ปี)
+        if ($dateFrom !== '' || $dateTo !== '') {
+            if ($dateFrom !== '') {
+                $query->andWhere(['>=', 'w.trans_date', $dateFrom]);
+            }
+            if ($dateTo !== '') {
+                $query->andWhere(['<=', 'w.trans_date', $dateTo]);
+            }
+        } else {
+            if ($year !== '' && $year !== 'all') {
+                $query->andWhere(['YEAR(w.trans_date)' => (int)$year]);
+            }
+            if ($month !== '' && $month !== 'all') {
+                $query->andWhere(['MONTH(w.trans_date)' => (int)$month]);
+            }
+        }
+
+        // 2. กรองตามชื่อบุคคล / บริษัท / ห้างร้าน / เลขที่เอกสาร
+        if ($vendorName !== '') {
+            $query->andWhere([
+                'or',
+                ['like', 'v.name', $vendorName],
+                ['like', 'v.taxid', $vendorName],
+                ['like', 'w.wht_no', $vendorName],
+            ]);
+        }
+
+        // 4. กรองตามแบบฟอร์ม (ทั้งหมด / ภ.ง.ด. 3 / ภ.ง.ด. 53)
+        if ($whtType === '3' || $whtType === '53') {
+            $query->andWhere(['w.wht_type' => (int)$whtType]);
+        }
 
         if (!empty($companyId) && $companyId != 100) {
-            $query->andWhere(['or', ['company_id' => $companyId], ['company_id' => null]]);
+            $query->andWhere(['or', ['w.company_id' => $companyId], ['w.company_id' => null]]);
         }
+
+        // 3. จัดเรียงลำดับตามวันที่ หรือ ตามเลขที่เอกสาร
+        switch ($sortBy) {
+            case 'date_desc':
+                $query->orderBy(['w.trans_date' => SORT_DESC, 'w.wht_no' => SORT_DESC]);
+                break;
+            case 'no_asc':
+                $query->orderBy(['w.wht_no' => SORT_ASC, 'w.trans_date' => SORT_ASC]);
+                break;
+            case 'no_desc':
+                $query->orderBy(['w.wht_no' => SORT_DESC, 'w.trans_date' => SORT_DESC]);
+                break;
+            case 'date_asc':
+            default:
+                $query->orderBy(['w.trans_date' => SORT_ASC, 'w.wht_no' => SORT_ASC]);
+                break;
+        }
+
+        return $query;
+    }
+
+    public function actionReport()
+    {
+        $req = Yii::$app->request;
+        $month = $req->get('month', date('m'));
+        $year = $req->get('year', date('Y'));
+        $dateFrom = trim((string)$req->get('date_from', ''));
+        $dateTo = trim((string)$req->get('date_to', ''));
+        $vendorName = trim((string)$req->get('vendor_name', ''));
+        $whtType = trim((string)$req->get('wht_type', ''));
+        $sortBy = trim((string)$req->get('sort_by', 'date_asc'));
+
+        $query = $this->buildReportQuery([
+            'month' => $month,
+            'year' => $year,
+            'date_from' => $dateFrom,
+            'date_to' => $dateTo,
+            'vendor_name' => $vendorName,
+            'wht_type' => $whtType,
+            'sort_by' => $sortBy,
+        ]);
 
         $dataProvider = new \yii\data\ActiveDataProvider([
             'query' => $query,
@@ -81,8 +160,51 @@ class WhtController extends BaseController
 
         return $this->render('report', [
             'dataProvider' => $dataProvider,
-            'month' => sprintf('%02d', (int)$month),
+            'month' => ($month === 'all' || $month === '') ? 'all' : sprintf('%02d', (int)$month),
             'year' => $year,
+            'dateFrom' => $dateFrom,
+            'dateTo' => $dateTo,
+            'vendorName' => $vendorName,
+            'whtType' => $whtType,
+            'sortBy' => $sortBy,
+        ]);
+    }
+
+    /**
+     * พิมพ์ชุดเอกสาร: หน้าสรุปรายงาน + ใบ 50 ทวิ รายละเอียดทุกใบที่ค้นพบในครั้งเดียว
+     */
+    public function actionPrintBatch()
+    {
+        $req = Yii::$app->request;
+        $month = $req->get('month', date('m'));
+        $year = $req->get('year', date('Y'));
+        $dateFrom = trim((string)$req->get('date_from', ''));
+        $dateTo = trim((string)$req->get('date_to', ''));
+        $vendorName = trim((string)$req->get('vendor_name', ''));
+        $whtType = trim((string)$req->get('wht_type', ''));
+        $sortBy = trim((string)$req->get('sort_by', 'date_asc'));
+        $includeSummary = (int)$req->get('include_summary', 1);
+
+        $models = $this->buildReportQuery([
+            'month' => $month,
+            'year' => $year,
+            'date_from' => $dateFrom,
+            'date_to' => $dateTo,
+            'vendor_name' => $vendorName,
+            'wht_type' => $whtType,
+            'sort_by' => $sortBy,
+        ])->all();
+
+        $this->layout = false;
+        return $this->render('print-batch', [
+            'models' => $models,
+            'month' => ($month === 'all' || $month === '') ? 'all' : sprintf('%02d', (int)$month),
+            'year' => $year,
+            'dateFrom' => $dateFrom,
+            'dateTo' => $dateTo,
+            'vendorName' => $vendorName,
+            'whtType' => $whtType,
+            'includeSummary' => $includeSummary,
         ]);
     }
 
