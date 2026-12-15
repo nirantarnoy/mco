@@ -81,9 +81,10 @@ foreach ($models as $m) {
         }
         .batch-summary-page {
             background: #fff;
-            width: 210mm;
+            width: 100%;
+            max-width: 1280px;
             margin: 15px auto;
-            padding: 12mm;
+            padding: 15px 24px;
             box-sizing: border-box;
             font-family: 'THSarabunNew', 'Sarabun', sans-serif;
             font-size: 14pt;
@@ -92,22 +93,26 @@ foreach ($models as $m) {
         .batch-summary-table {
             width: 100%;
             border-collapse: collapse;
-            font-size: 11pt;
+            font-size: 12pt;
+            table-layout: auto;
         }
         .batch-summary-table th, .batch-summary-table td {
             border: 1px solid #000;
-            padding: 4px 6px;
+            padding: 5px 8px;
         }
         .batch-summary-table th {
             background: #f2f2f2;
             text-align: center;
+            white-space: nowrap;
         }
         .cert-page-break {
             page-break-before: always;
         }
         @media print {
             .batch-toolbar { display: none !important; }
-            .batch-summary-page { margin: 0; width: 100%; padding: 5mm; }
+            .batch-summary-page { margin: 0; width: 100%; max-width: none; padding: 5mm; }
+            .batch-summary-table { font-size: 10pt; }
+            .batch-summary-table th, .batch-summary-table td { padding: 3px 5px; }
         }
     </style>
 </head>
