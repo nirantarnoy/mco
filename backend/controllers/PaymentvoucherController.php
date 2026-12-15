@@ -60,6 +60,11 @@ class PaymentvoucherController extends BaseController
         $advancePos = [];
         foreach ($pendingAdvancePos as $po) {
             $paid = $this->getPaidAmount(\backend\models\PaymentVoucherRef::REF_TYPE_PO, $po->id);
+            // หากมีการออก PV โอนเงินมัดจำ/ล่วงหน้าไปแล้ว ($paid > 0) ให้เคลียร์ออกจากกล่องแจ้งเตือนรอโอนมัดจำ
+            // (ยอดคงเหลือที่ยังไม่ครบ 100% ยังสามารถดึงไปทำ PV รอบถัดไปได้ตามปกติ)
+            if ($paid > 0) {
+                continue;
+            }
             $rem = $po->net_amount - $paid;
             if ($rem > 0) {
                 $advancePos[] = [
@@ -83,6 +88,10 @@ class PaymentvoucherController extends BaseController
         $advanceNprs = [];
         foreach ($pendingAdvanceNprs as $npr) {
             $paid = $this->getPaidAmount(\backend\models\PaymentVoucherRef::REF_TYPE_NONE_PR, $npr->id);
+            // หากมีการออก PV โอนเงินมัดจำ/ล่วงหน้าไปแล้ว ($paid > 0) ให้เคลียร์ออกจากกล่องแจ้งเตือนรอโอนมัดจำ
+            if ($paid > 0) {
+                continue;
+            }
             $rem = $npr->total_amount - $paid;
             if ($rem > 0) {
                 $advanceNprs[] = [
