@@ -187,6 +187,13 @@ class BaseController extends Controller
         $permissionName = $controllerName . '/' . $actionName;
 
         if (!Yii::$app->user->can($permissionName)) {
+            // อนุโลมสิทธิ์พิมพ์ชุด 50 ทวิ (wht/print-batch) หากมีสิทธิ์เข้าหน้ารายงานหรือพิมพ์ WHT อยู่แล้ว
+            if ($controllerName == 'wht' && $actionName == 'printbatch') {
+                if (Yii::$app->user->can('wht/report') || Yii::$app->user->can('wht/print') || Yii::$app->user->can('wht/index') || \backend\models\User::isUserAdmin()) {
+                    return parent::beforeAction($action);
+                }
+            }
+
             // อนุโลมสิทธิ์เข้า Executive Dashboard สำหรับ 4 ผู้ใช้หลัก หรือผู้ที่ได้รับสิทธิ์ใน Matrix Permission
             if ($controllerName == 'executivedashboard' && \backend\models\User::canAccessExecutiveDashboard(Yii::$app->user->id)) {
                 return parent::beforeAction($action);
