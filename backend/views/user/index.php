@@ -108,7 +108,7 @@ $isAdmin = \backend\models\User::isUserAdmin();
                     if ($data->status == 1) {
                         return '<div class="badge badge-pill badge-success" style="padding: 10px;">ใช้งาน</div>';
                     } else {
-                        return '<div class="badge badge-pill badge-success" style="padding: 10px;">ไม่ใช้งาน</div>';
+                        return '<div class="badge badge-pill badge-secondary" style="padding: 10px;">ไม่ใช้งาน</div>';
                     }
                 }
             ],
