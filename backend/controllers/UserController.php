@@ -116,17 +116,33 @@ class UserController extends BaseController
         $model = new User();
 
         if ($model->load(Yii::$app->request->post())) {
+            $model->username = trim((string)$model->username);
+
+            // ตรวจสอบชื่อผู้ใช้งานซ้ำก่อนบันทึก เพื่อแสดงแจ้งเตือนที่อ่านง่ายแทนหน้า Error SQL
+            if ($model->username !== '' && User::find()->where(['username' => $model->username])->exists()) {
+                $msg = "ชื่อผู้ใช้งาน (Username) \"{$model->username}\" มีอยู่ในระบบแล้ว กรุณาใช้ชื่ออื่น";
+                $model->addError('username', $msg);
+                Yii::$app->session->setFlash('error', $msg);
+                return $this->render('create', ['model' => $model]);
+            }
+
             $model->setPassword($model->pwd);
             $model->generateAuthKey();
             $model->email = $model->username . '@vorapat.com';
             //$model->status = $model->status == 1?10:9;
             $model->created_at = date('Y-m-d H:i:s');
             $model->updated_at = date('Y-m-d H:i:s');
-            if ($model->save()) {
-                //$model->assignment();
-                $session = Yii::$app->session;
-                $session->setFlash('msg', 'บันทึกรายการเรียบร้อย');
-                return $this->redirect(['index']);
+            try {
+                if ($model->save()) {
+                    //$model->assignment();
+                    $session = Yii::$app->session;
+                    $session->setFlash('msg', 'บันทึกรายการเรียบร้อย');
+                    return $this->redirect(['index']);
+                }
+            } catch (\yii\db\IntegrityException $e) {
+                $msg = "ไม่สามารถบันทึกได้: ชื่อผู้ใช้งาน \"{$model->username}\" หรืออีเมลซ้ำกับที่มีอยู่ในระบบแล้ว";
+                $model->addError('username', $msg);
+                Yii::$app->session->setFlash('error', $msg);
             }
         }
 
@@ -140,17 +156,32 @@ class UserController extends BaseController
         $model = $this->findModel($id);
         $model->getRoleByUser();
 
-      //  print_r($model);return;
         if ($model->load(Yii::$app->request->post())) {
+            $model->username = trim((string)$model->username);
+
+            // ตรวจสอบชื่อผู้ใช้งานซ้ำกับ user อื่น
+            if ($model->username !== '' && User::find()->where(['username' => $model->username])->andWhere(['!=', 'id', $model->id])->exists()) {
+                $msg = "ชื่อผู้ใช้งาน (Username) \"{$model->username}\" มีอยู่ในระบบแล้ว กรุณาใช้ชื่ออื่น";
+                $model->addError('username', $msg);
+                Yii::$app->session->setFlash('error', $msg);
+                return $this->render('update', ['model' => $model]);
+            }
+
             if (!empty($model->pwd)) {
                 $model->setPassword($model->pwd);
                 $model->generateAuthKey();
             }
-            if ($model->save()) {
-                $model->assignment();
-                $session = \Yii::$app->session;
-                $session->setFlash('msg', 'บันทึกรายการเรียบร้อย');
-                return $this->redirect(['index']);
+            try {
+                if ($model->save()) {
+                    $model->assignment();
+                    $session = \Yii::$app->session;
+                    $session->setFlash('msg', 'บันทึกรายการเรียบร้อย');
+                    return $this->redirect(['index']);
+                }
+            } catch (\yii\db\IntegrityException $e) {
+                $msg = "ไม่สามารถบันทึกได้: ชื่อผู้ใช้งาน \"{$model->username}\" หรือการกำหนดสิทธิ์ (Role) ซ้ำกับข้อมูลที่มีอยู่แล้ว";
+                $model->addError('username', $msg);
+                Yii::$app->session->setFlash('error', $msg);
             }
         }
 
