@@ -187,6 +187,11 @@ class BaseController extends Controller
         $permissionName = $controllerName . '/' . $actionName;
 
         if (!Yii::$app->user->can($permissionName)) {
+            // อนุโลมสิทธิ์เข้า Executive Dashboard สำหรับ 4 ผู้ใช้หลัก หรือผู้ที่ได้รับสิทธิ์ใน Matrix Permission
+            if ($controllerName == 'executivedashboard' && \backend\models\User::canAccessExecutiveDashboard(Yii::$app->user->id)) {
+                return parent::beforeAction($action);
+            }
+
             // อนุโลมให้เข้าหน้ารายงานค่าแรงคนขับรถได้หากเข้าสู่ระบบแล้ว
             if ($controllerName == 'driverwagereport') {
                 return parent::beforeAction($action);

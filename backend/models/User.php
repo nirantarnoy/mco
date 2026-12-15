@@ -254,6 +254,41 @@ class User extends \common\models\User
     }
 
     /**
+     * ตรวจสอบสิทธิ์การเข้าถึง Executive Dashboard
+     * อนุญาตสำหรับ 4 ผู้ใช้หลัก (Sorakrit, Isareeya, Nattachai, Napaphat) หรือผู้ที่ได้รับสิทธิ์จาก Matrix Permission
+     * @param int|null $userId
+     * @return bool
+     */
+    public static function canAccessExecutiveDashboard($userId = null)
+    {
+        if ($userId === null && \Yii::$app->has('user') && !\Yii::$app->user->isGuest) {
+            $userId = \Yii::$app->user->id;
+        }
+        if (empty($userId)) {
+            return false;
+        }
+
+        $allowedUsers = ['sorakrit', 'isareeya', 'nattachai', 'napaphat'];
+        $user = self::findOne($userId);
+        if ($user) {
+            $uname = strtolower(trim((string)$user->username));
+            if (in_array($uname, $allowedUsers, true)) {
+                return true;
+            }
+        }
+
+        // ตรวจสอบสิทธิ์ที่กำหนดจาก Matrix Permission (RBAC)
+        if (\Yii::$app->has('authManager') && \Yii::$app->authManager) {
+            if (\Yii::$app->authManager->checkAccess($userId, 'executivedashboard/index') ||
+                \Yii::$app->authManager->checkAccess($userId, 'executive-dashboard/index')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * ตรวจสอบว่าผู้ใช้งานนี้เป็น Admin หรือไม่ (เพื่อป้องกันไม่ให้ถูกรีเซ็ตรหัสผ่าน)
      * @param int|null $userId
      * @return bool

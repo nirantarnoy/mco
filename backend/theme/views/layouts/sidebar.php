@@ -630,7 +630,7 @@
                         </ul>
                     </li>
                 <?php endif;?>
-                <?php if (!Yii::$app->user->isGuest && \backend\models\User::isUserAdmin()): ?>
+                <?php if (!Yii::$app->user->isGuest && \backend\models\User::canAccessExecutiveDashboard()): ?>
                     <li class="nav-item">
                         <a href="index.php?r=executive-dashboard/index" class="nav-link executive-dashboard text-warning font-weight-bold">
                             <i class="nav-icon fas fa-chart-line text-warning"></i>

@@ -300,8 +300,8 @@ class ModulePermissionConfig
                 'name' => 'Executive Dash สำหรับผู้บริหาร',
                 'group' => '8. รายงาน & ผู้บริหาร',
                 'description' => 'Executive Dashboard ภาพรวมผู้บริหาร',
-                'routes_view' => ['executivedashboard/index'],
-                'routes_manage' => ['executivedashboard/index'],
+                'routes_view' => ['executivedashboard/index', 'executivedashboard/jobpipeline'],
+                'routes_manage' => ['executivedashboard/index', 'executivedashboard/jobpipeline', 'executivedashboard/monthlyclosing', 'executivedashboard/deletemonthlyclosing', 'executivedashboard/cancelstep'],
             ],
             'report_portal' => [
                 'name' => 'Report Portal (ศูนย์รวมรายงาน, สถานะใบงานรวม, ค่าแรงคนขับรถ)',

@@ -36,8 +36,8 @@ class ExecutiveDashboardController extends BaseController
             return $this->redirect(['/site/login']);
         }
 
-        if (!\backend\models\User::isUserAdmin()) {
-            throw new \yii\web\ForbiddenHttpException('คุณไม่มีสิทธิ์เข้าถึงหน้า Executive Dashboard (สิทธิ์เฉพาะผู้ดูแลระบบ / System Administrator เท่านั้น)');
+        if (!\backend\models\User::canAccessExecutiveDashboard()) {
+            throw new \yii\web\ForbiddenHttpException('คุณไม่มีสิทธิ์เข้าถึงหน้า Executive Dashboard');
         }
 
         return true;
