@@ -57,7 +57,7 @@ class UserController extends BaseController
      */
     public function actionIndex()
     {
-        $viewstatus = 1;
+        $viewstatus = 0; // แสดงทุกสถานะเป็นค่าเริ่มต้น (รวม status = 0)
 
         if(\Yii::$app->request->get('viewstatus')!=null){
             $viewstatus = \Yii::$app->request->get('viewstatus');
