@@ -300,6 +300,21 @@ class WhtController extends BaseController
         ]);
     }
 
+    /**
+     * ยกเลิกเอกสาร (Void / Cancelled) โดยไม่ลบเลขที่เอกสารออกจากระบบ
+     */
+    public function actionCancel($id)
+    {
+        $model = $this->findModel($id);
+        $model->status = Wht::STATUS_CANCELLED;
+        if ($model->save(false)) {
+            Yii::$app->session->setFlash('success', 'ยกเลิก (Void) เอกสาร ' . $model->wht_no . ' เรียบร้อยแล้ว');
+        } else {
+            Yii::$app->session->setFlash('error', 'ไม่สามารถยกเลิกเอกสารได้');
+        }
+        return $this->redirect(['index']);
+    }
+
     public function actionClearData()
     {
         $db = Yii::$app->db;

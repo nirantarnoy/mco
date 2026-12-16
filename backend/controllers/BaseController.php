@@ -187,9 +187,9 @@ class BaseController extends Controller
         $permissionName = $controllerName . '/' . $actionName;
 
         if (!Yii::$app->user->can($permissionName)) {
-            // อนุโลมสิทธิ์พิมพ์ชุด 50 ทวิ (wht/print-batch) หากมีสิทธิ์เข้าหน้ารายงานหรือพิมพ์ WHT อยู่แล้ว
-            if ($controllerName == 'wht' && $actionName == 'printbatch') {
-                if (Yii::$app->user->can('wht/report') || Yii::$app->user->can('wht/print') || Yii::$app->user->can('wht/index') || \backend\models\User::isUserAdmin()) {
+            // อนุโลมสิทธิ์พิมพ์ชุด 50 ทวิ (wht/print-batch) และยกเลิก (wht/cancel) หากมีสิทธิ์ใช้งาน WHT อยู่แล้ว
+            if ($controllerName == 'wht' && in_array($actionName, ['printbatch', 'cancel'], true)) {
+                if (Yii::$app->user->can('wht/report') || Yii::$app->user->can('wht/print') || Yii::$app->user->can('wht/update') || Yii::$app->user->can('wht/index') || \backend\models\User::isUserAdmin()) {
                     return parent::beforeAction($action);
                 }
             }

@@ -45,8 +45,20 @@ $this->params['breadcrumbs'][] = $this->title;
                 'format' => ['decimal', 2],
             ],
             [
+                'attribute' => 'status',
+                'label' => 'สถานะ',
+                'format' => 'raw',
+                'contentOptions' => ['style' => 'text-align: center;'],
+                'value' => function ($model) {
+                    if ((int)$model->status === \backend\models\Wht::STATUS_CANCELLED) {
+                        return '<span class="badge badge-danger">ยกเลิก (VOID)</span>';
+                    }
+                    return '<span class="badge badge-success">ใช้งาน</span>';
+                }
+            ],
+            [
                 'class' => 'yii\grid\ActionColumn',
-                'template' => '{view} {update} {print} {delete}',
+                'template' => '{view} {update} {print} {cancel} {delete}',
                 'buttons' => [
                     'print' => function ($url, $model, $key) {
                         return Html::a('<span class="fas fa-print" aria-hidden="true"></span> Print', ['print', 'id' => $model->id], [
@@ -54,6 +66,19 @@ $this->params['breadcrumbs'][] = $this->title;
                             'class' => 'btn btn-sm btn-info',
                             'target' => '_blank',
                             'data-pjax' => '0'
+                        ]);
+                    },
+                    'cancel' => function ($url, $model, $key) {
+                        if ((int)$model->status === \backend\models\Wht::STATUS_CANCELLED) {
+                            return '';
+                        }
+                        return Html::a('<span class="fas fa-ban" aria-hidden="true"></span>', ['cancel', 'id' => $model->id], [
+                            'title' => 'ยกเลิกเอกสาร (Void / Cancelled)',
+                            'class' => 'btn btn-sm btn-warning',
+                            'data' => [
+                                'confirm' => 'ยืนยันยกเลิก (Void) เอกสาร ' . $model->wht_no . ' ใช่หรือไม่?',
+                                'method' => 'post',
+                            ],
                         ]);
                     },
                     'update' => function ($url, $model, $key) {
