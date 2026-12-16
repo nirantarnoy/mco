@@ -348,10 +348,11 @@ $isCancelled = ($model->status == \backend\models\PurchaseMaster::STATUS_CANCELL
     <table class="items-table">
         <thead>
             <tr>
-                <th style="width: 45%;">Description</th>
-                <th style="width: 15%;">Qt'y</th>
-                <th style="width: 15%;">Unit</th>
-                <th style="width: 25%;">Amount</th>
+                <th style="width: 42%;">Description</th>
+                <th style="width: 10%;">Qt'y</th>
+                <th style="width: 12%;">Unit</th>
+                <th style="width: 18%; text-align: right;">Unit Price</th>
+                <th style="width: 18%; text-align: right;">Amount</th>
             </tr>
         </thead>
         <tbody>
@@ -359,12 +360,16 @@ $isCancelled = ($model->status == \backend\models\PurchaseMaster::STATUS_CANCELL
             $subtotal = 0;
             foreach ($model->purchaseDetails as $detail): 
                 $subtotal += (float)$detail->amount;
+                $unitPrice = (isset($detail->unitpr) && $detail->unitpr !== null && $detail->unitpr !== '')
+                    ? (float)$detail->unitpr
+                    : ((float)$detail->uqnty > 0 ? ((float)$detail->amount / (float)$detail->uqnty) : 0);
             ?>
             <tr>
                 <td><?= Html::encode($detail->stkdes) ?></td>
                 <td><?= number_format($detail->uqnty, 1) ?></td>
                 <td><?= Html::encode($detail->unit ?? '') ?></td>
-                <td><?= number_format($detail->amount, 2) ?></td>
+                <td style="text-align: right;"><?= number_format($unitPrice, 2) ?></td>
+                <td style="text-align: right;"><?= number_format($detail->amount, 2) ?></td>
             </tr>
             <?php endforeach; ?>
             
@@ -375,6 +380,7 @@ $isCancelled = ($model->status == \backend\models\PurchaseMaster::STATUS_CANCELL
             ?>
             <tr>
                 <td><br></td>
+                <td></td>
                 <td></td>
                 <td></td>
                 <td></td>
