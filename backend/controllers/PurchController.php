@@ -2257,11 +2257,23 @@ class PurchController extends BaseController
         // upload
         $id = \Yii::$app->request->post('id');
         $doc_type_id = \Yii::$app->request->post('doc_type_id', 3);
+        $other_doc_name = trim((string)\Yii::$app->request->post('other_doc_name', ''));
         $redirect_to = \Yii::$app->request->post('redirect_to', 'update');
         $uploaded = UploadedFile::getInstancesByName('file_doc');
         $uploaded1 = [];
         $uploaded2 = [];
         if($id){
+            // ตรวจสอบให้มีคอลัมน์ description ใน purch_doc สำหรับเก็บชื่อเอกสาร "อื่นๆ"
+            try {
+                $schema = \Yii::$app->db->getTableSchema('purch_doc', true);
+                if ($schema && !isset($schema->columns['description'])) {
+                    \Yii::$app->db->createCommand("ALTER TABLE `purch_doc` ADD COLUMN `description` VARCHAR(255) NULL AFTER `doc_type_id`")->execute();
+                    \Yii::$app->db->schema->refreshTableSchema('purch_doc');
+                }
+            } catch (\Throwable $e) {
+                \Yii::error('Ensure purch_doc.description error: ' . $e->getMessage(), __METHOD__);
+            }
+
             $uploadPathPurch = 'uploads/purch_doc/';
             if (!file_exists($uploadPathPurch)) {
                 \yii\helpers\FileHelper::createDirectory($uploadPathPurch, 0777, true);
@@ -2275,6 +2287,9 @@ class PurchController extends BaseController
                         $model_doc->purch_id = $id;
                         $model_doc->doc_name = $upfiles;
                         $model_doc->doc_type_id = $doc_type_id;
+                        if ($model_doc->hasAttribute('description') && $other_doc_name !== '') {
+                            $model_doc->description = $other_doc_name;
+                        }
                         $model_doc->created_by = \Yii::$app->user->id;
                         $model_doc->created_at = time();
                         $model_doc->save(false);

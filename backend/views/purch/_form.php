@@ -1087,11 +1087,13 @@ $this->registerJs($autocompleteJs);
                                     <input type="hidden" name="<?= Yii::$app->request->csrfParam; ?>" value="<?= Yii::$app->request->csrfToken; ?>" />
                                     <input type="hidden" name="id" value="<?= $model->id ?>">
                                     <label for="">ประเภทเอกสารแนบ</label>
-                                    <select name="doc_type_id" class="form-control" style="margin-bottom: 10px;">
+                                    <select name="doc_type_id" class="form-control" style="margin-bottom: 10px;" onchange="var inp = document.getElementById('po-other-doc-name'); if (this.value === '6') { inp.style.display = 'block'; inp.required = true; inp.focus(); } else { inp.style.display = 'none'; inp.required = false; inp.value = ''; }">
                                         <option value="4">ใบแจ้งหนี้ / ใบวางบิล</option>
                                         <option value="2">ใบกำกับภาษี</option>
                                         <option value="5">ใบเสร็จรับเงิน</option>
+                                        <option value="6">อื่นๆ (ระบุ)</option>
                                     </select>
+                                    <input type="text" name="other_doc_name" id="po-other-doc-name" class="form-control" placeholder="ระบุชื่อเอกสารที่แนบ..." style="margin-bottom: 10px; display: none;">
                                     <input type="file" name="file_doc[]" multiple>
                                     <div style="height: 10px;"></div>
                                     <div class="row">
@@ -1154,7 +1156,16 @@ $this->registerJs($autocompleteJs);
                             <tr>
                                 <td style="width: 10px;text-align: center"><?= $key + 1 ?></td>
                                 <td><?= $value->doc_name ?></td>
-                                <td><?= \backend\helpers\PurchDocType::getTypeById($value->doc_type_id) ?></td>
+                                <td>
+                                    <?php
+                                    $docTypeLabel = \backend\helpers\PurchDocType::getTypeById($value->doc_type_id);
+                                    if ($value->hasAttribute('description') && !empty($value->description)) {
+                                        echo Html::encode($docTypeLabel . ' : ' . $value->description);
+                                    } else {
+                                        echo Html::encode($docTypeLabel);
+                                    }
+                                    ?>
+                                </td>
                                 <td style="text-align: center">
                                     <?php
                                     echo Html::a(
