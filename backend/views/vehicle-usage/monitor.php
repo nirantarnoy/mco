@@ -27,6 +27,9 @@ $this->params['breadcrumbs'][] = $this->title;
             <a href="<?= Url::to(['vehicle-maintenance/index']) ?>" class="btn btn-warning btn-sm mr-1">
                 <i class="fas fa-wrench mr-1"></i> แจ้งซ่อมรถ
             </a>
+            <a href="<?= Url::to(['team-job-log/index']) ?>" class="btn btn-info btn-sm mr-1">
+                <i class="fas fa-users-gear mr-1"></i> ลงชั่วโมงทีม (เมนู 02)
+            </a>
             <a href="<?= Url::to(['vehicle-usage/form']) ?>" class="btn btn-primary btn-sm">
                 <i class="fas fa-mobile-alt mr-1"></i> บันทึกใช้รถ (Mobile)
             </a>
