@@ -396,18 +396,18 @@ class PurchaseMaster extends \yii\db\ActiveRecord
             }
         }
 
-        // fallback: กรณี PV ผูกตรงผ่าน payment_voucher.ref_id / ref_type หรือ ref_no (ไม่ได้ลงตาราง payment_voucher_ref)
-        $directPvs = \backend\models\PaymentVoucher::find()
-            ->where(['or',
-                ['and', ['ref_type' => \backend\models\PaymentVoucherRef::REF_TYPE_NONE_PR], ['ref_id' => $this->id]],
-                ['and', ['is not', 'ref_no', null], ['like', 'ref_no', (string)$this->docnum]],
-            ])
-            ->andWhere(['or', ['status' => null], ['!=', 'status', \backend\models\PaymentVoucher::STATUS_CANCELLED]])
-            ->all();
-        foreach ($directPvs as $dpv) {
-            if (!isset($seenPv[$dpv->id])) {
-                $seenPv[$dpv->id] = true;
-                $pvModels[] = $dpv;
+        // fallback: กรณี PV ผูกตรงผ่าน payment_voucher.ref_id / ref_type (ไม่ได้ลงตาราง payment_voucher_ref)
+        $pvSchema = \Yii::$app->db->getTableSchema('payment_voucher', true);
+        if ($pvSchema && isset($pvSchema->columns['ref_type']) && isset($pvSchema->columns['ref_id'])) {
+            $directPvs = \backend\models\PaymentVoucher::find()
+                ->where(['ref_type' => \backend\models\PaymentVoucherRef::REF_TYPE_NONE_PR, 'ref_id' => $this->id])
+                ->andWhere(['or', ['status' => null], ['!=', 'status', \backend\models\PaymentVoucher::STATUS_CANCELLED]])
+                ->all();
+            foreach ($directPvs as $dpv) {
+                if (!isset($seenPv[$dpv->id])) {
+                    $seenPv[$dpv->id] = true;
+                    $pvModels[] = $dpv;
+                }
             }
         }
 
