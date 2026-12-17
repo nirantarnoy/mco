@@ -855,6 +855,56 @@ class PettyCashVoucherController extends BaseController
         
         // แต่ถ้าใช้ Current Balance จากระบบ มันคือยอดจริงที่มีอยู่
         
+        // บันทึกและดึงหมายเหตุใบสรุปจากฐานข้อมูล (สร้างตารางอัตโนมัติหากยังไม่มี)
+        $companyId = (int)(Yii::$app->session->get('company_id') ?: 1);
+        $inputRemark = trim((string)Yii::$app->request->get('remark', ''));
+        $savedRemark = $inputRemark;
+        try {
+            $db = Yii::$app->db;
+            if ($db->getTableSchema('petty_cash_summary_note', true) === null) {
+                $db->createCommand("
+                    CREATE TABLE IF NOT EXISTS `petty_cash_summary_note` (
+                        `id` int(11) NOT NULL AUTO_INCREMENT,
+                        `company_id` int(11) NOT NULL DEFAULT 1,
+                        `from_date` date NOT NULL,
+                        `to_date` date NOT NULL,
+                        `remark` text DEFAULT NULL,
+                        `updated_by` int(11) DEFAULT NULL,
+                        `updated_at` int(11) DEFAULT NULL,
+                        PRIMARY KEY (`id`),
+                        UNIQUE KEY `uk_company_date_range` (`company_id`, `from_date`, `to_date`)
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+                ")->execute();
+            }
+
+            if ($inputRemark !== '') {
+                $db->createCommand("
+                    INSERT INTO `petty_cash_summary_note` (`company_id`, `from_date`, `to_date`, `remark`, `updated_by`, `updated_at`)
+                    VALUES (:cid, :fd, :td, :rm, :uid, :now)
+                    ON DUPLICATE KEY UPDATE `remark` = VALUES(`remark`), `updated_by` = VALUES(`updated_by`), `updated_at` = VALUES(`updated_at`)
+                ", [
+                    ':cid' => $companyId,
+                    ':fd' => $from_date,
+                    ':td' => $to_date,
+                    ':rm' => $inputRemark,
+                    ':uid' => Yii::$app->user->id ?? null,
+                    ':now' => time(),
+                ])->execute();
+                $savedRemark = $inputRemark;
+            } else {
+                $existing = (new \yii\db\Query())
+                    ->select('remark')
+                    ->from('petty_cash_summary_note')
+                    ->where(['company_id' => $companyId, 'from_date' => $from_date, 'to_date' => $to_date])
+                    ->scalar();
+                if ($existing !== false && $existing !== null) {
+                    $savedRemark = (string)$existing;
+                }
+            }
+        } catch (\Throwable $e) {
+            Yii::error('petty_cash_summary_note error: ' . $e->getMessage(), __METHOD__);
+        }
+
         return $this->renderPartial('print-summary', [
             'vouchers' => $vouchers,
             'from_date' => $from_date,
@@ -862,6 +912,7 @@ class PettyCashVoucherController extends BaseController
             'totalAmount' => $totalAmount,
             'pettyCashLimit' => $pettyCashLimit,
             'currentBalance' => $currentBalance,
+            'remark' => $savedRemark,
         ]);
     }
 }

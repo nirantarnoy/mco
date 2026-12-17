@@ -243,7 +243,7 @@ function dateToThaiShort($date) {
         </tfoot>
     </table>
 
-    <?php $remark = trim((string)Yii::$app->request->get('remark', '')); ?>
+    <?php $remark = isset($remark) ? trim((string)$remark) : trim((string)Yii::$app->request->get('remark', '')); ?>
     <div class="footer-box">
         <div class="note-section" style="display: flex; align-items: flex-start; gap: 8px;">
             <strong style="white-space: nowrap;">หมายเหตุ :</strong>
