@@ -382,21 +382,39 @@ class PurchaseMaster extends \yii\db\ActiveRecord
             ->innerJoin('payment_voucher pv', 'r.payment_voucher_id = pv.id')
             ->with('paymentVoucher')
             ->where(['r.ref_type' => \backend\models\PaymentVoucherRef::REF_TYPE_NONE_PR, 'r.ref_id' => $this->id])
-            ->andWhere(['!=', 'pv.status', \backend\models\PaymentVoucher::STATUS_CANCELLED])
+            ->andWhere(['or', ['pv.status' => null], ['!=', 'pv.status', \backend\models\PaymentVoucher::STATUS_CANCELLED]])
             ->all();
 
         $badges = [];
         $pvIds = [];
         $seenPv = [];
+        $pvModels = [];
         foreach ($refs as $ref) {
-            $pv = $ref->paymentVoucher;
-            if (!$pv || isset($seenPv[$pv->id])) {
-                continue;
+            if ($ref->paymentVoucher && !isset($seenPv[$ref->paymentVoucher->id])) {
+                $seenPv[$ref->paymentVoucher->id] = true;
+                $pvModels[] = $ref->paymentVoucher;
             }
-            $seenPv[$pv->id] = true;
+        }
+
+        // fallback: กรณี PV ผูกตรงผ่าน payment_voucher.ref_id / ref_type หรือ ref_no (ไม่ได้ลงตาราง payment_voucher_ref)
+        $directPvs = \backend\models\PaymentVoucher::find()
+            ->where(['or',
+                ['and', ['ref_type' => \backend\models\PaymentVoucherRef::REF_TYPE_NONE_PR], ['ref_id' => $this->id]],
+                ['and', ['is not', 'ref_no', null], ['like', 'ref_no', (string)$this->docnum]],
+            ])
+            ->andWhere(['or', ['status' => null], ['!=', 'status', \backend\models\PaymentVoucher::STATUS_CANCELLED]])
+            ->all();
+        foreach ($directPvs as $dpv) {
+            if (!isset($seenPv[$dpv->id])) {
+                $seenPv[$dpv->id] = true;
+                $pvModels[] = $dpv;
+            }
+        }
+
+        foreach ($pvModels as $pv) {
             $pvIds[] = $pv->id;
 
-            $isDraft = ($pv->status == \backend\models\PaymentVoucher::STATUS_DRAFT);
+            $isDraft = ($pv->status !== null && (int)$pv->status === \backend\models\PaymentVoucher::STATUS_DRAFT);
             $label = $isDraft ? 'สร้าง PV แล้ว (ยังไม่จ่าย)' : 'สร้าง PV แล้ว (จ่ายแล้ว)';
             $cls = $isDraft ? 'badge badge-warning text-dark' : 'badge badge-success text-white';
             $title = ($pv->voucher_no ? $pv->voucher_no . ' - ' : '') . 'คลิกเพื่อเปิดดู PV และไฟล์แนบ';

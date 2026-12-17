@@ -616,7 +616,7 @@ class Purch extends ActiveRecord
             ->innerJoin('payment_voucher pv', 'r.payment_voucher_id = pv.id')
             ->with('paymentVoucher')
             ->where(['r.ref_type' => \backend\models\PaymentVoucherRef::REF_TYPE_PO, 'r.ref_id' => $this->id])
-            ->andWhere(['!=', 'pv.status', \backend\models\PaymentVoucher::STATUS_CANCELLED])
+            ->andWhere(['or', ['pv.status' => null], ['!=', 'pv.status', \backend\models\PaymentVoucher::STATUS_CANCELLED]])
             ->all();
 
         $badges = [];
