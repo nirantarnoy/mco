@@ -76,9 +76,9 @@ class PaymentvoucherController extends BaseController
             }
         }
 
-        // 2. None PR ที่เป็น Advance และยังไม่ปิดยอดชำระ
+        // 2. None PR ที่เป็น Advance (1=มัดจำบางส่วน, 2=โอนก่อน 100%) และยังไม่ปิดยอดชำระ
         $pendingAdvanceNprs = \backend\models\PurchaseMaster::find()
-            ->where(['is_advance' => 1])
+            ->where(['>', 'is_advance', 0])
             ->andWhere(['approve_status' => \backend\models\PurchaseMaster::APPROVE_STATUS_APPROVED])
             ->andWhere(['status' => \backend\models\PurchaseMaster::STATUS_ACTIVE])
             ->andWhere(['>', 'total_amount', 0])
