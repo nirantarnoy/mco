@@ -45,6 +45,12 @@ class InvoiceSearch extends Invoice
     {
         $query = Invoice::find();
 
+        // กรองตามบริษัทที่เลือกใน session (ยกเว้น 100 = ทุกบริษัท)
+        $companyId = \Yii::$app->session->get('company_id');
+        if (!empty($companyId) && (int)$companyId !== 100) {
+            $query->andWhere(['company_id' => (int)$companyId]);
+        }
+
         // add conditions that should always apply here
 
         $dataProvider = new ActiveDataProvider([

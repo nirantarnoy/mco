@@ -42,6 +42,12 @@ class WhtController extends BaseController
     public function actionIndex()
     {
         $query = Wht::find()->orderBy(['id' => SORT_DESC]);
+
+        // กรองตามบริษัทที่เลือกใน session (ยกเว้น 100 = ทุกบริษัท)
+        $companyId = Yii::$app->session->get('company_id');
+        if (!empty($companyId) && (int)$companyId !== 100) {
+            $query->andWhere(['company_id' => (int)$companyId]);
+        }
         
         $dataProvider = new \yii\data\ActiveDataProvider([
             'query' => $query,
