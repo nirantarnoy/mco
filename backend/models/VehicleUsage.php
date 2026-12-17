@@ -53,6 +53,7 @@ class VehicleUsage extends \yii\db\ActiveRecord
         Vehicle::ensureTable();
         VehicleDriverRate::ensureTable();
         VehicleUsagePhoto::ensureTable();
+        VehicleUsageJob::ensureTable();
 
         if (self::$_tableEnsured) {
             return;
@@ -127,6 +128,30 @@ class VehicleUsage extends \yii\db\ActiveRecord
                         $db->createCommand()->addColumn(self::tableName(), 'companions', 'TEXT NULL AFTER companion_ids')->execute();
                         $altered = true;
                     }
+                    if (!isset($tbl->columns['fuel_station'])) {
+                        $db->createCommand()->addColumn(self::tableName(), 'fuel_station', 'VARCHAR(150) NULL AFTER fuel_liters')->execute();
+                        $altered = true;
+                    }
+                    if (!isset($tbl->columns['mileage_ocr_note'])) {
+                        $db->createCommand()->addColumn(self::tableName(), 'mileage_ocr_note', 'VARCHAR(255) NULL AFTER end_mileage')->execute();
+                        $altered = true;
+                    }
+                    if (!isset($tbl->columns['mileage_gap_km'])) {
+                        $db->createCommand()->addColumn(self::tableName(), 'mileage_gap_km', 'DECIMAL(12,1) DEFAULT 0 AFTER distance_km')->execute();
+                        $altered = true;
+                    }
+                    if (!isset($tbl->columns['is_mileage_anomaly'])) {
+                        $db->createCommand()->addColumn(self::tableName(), 'is_mileage_anomaly', 'TINYINT(1) DEFAULT 0 AFTER mileage_gap_km')->execute();
+                        $altered = true;
+                    }
+                    if (!isset($tbl->columns['fuel_variance_pct'])) {
+                        $db->createCommand()->addColumn(self::tableName(), 'fuel_variance_pct', 'DECIMAL(8,2) NULL AFTER actual_fuel_cost')->execute();
+                        $altered = true;
+                    }
+                    if (!isset($tbl->columns['is_fuel_anomaly'])) {
+                        $db->createCommand()->addColumn(self::tableName(), 'is_fuel_anomaly', 'TINYINT(1) DEFAULT 0 AFTER fuel_variance_pct')->execute();
+                        $altered = true;
+                    }
                     if ($altered) {
                         $db->getSchema()->refreshTableSchema(self::tableName());
                     }
@@ -156,15 +181,17 @@ class VehicleUsage extends \yii\db\ActiveRecord
         return [
             [['usage_date', 'vehicle_id', 'driver_name'], 'required'],
             [['usage_date'], 'safe'],
-            [['vehicle_id', 'driver_rate_id', 'job_id', 'passenger_count', 'status', 'created_at', 'updated_at', 'created_by', 'updated_by'], 'integer'],
+            [['vehicle_id', 'driver_rate_id', 'job_id', 'passenger_count', 'status', 'is_mileage_anomaly', 'is_fuel_anomaly', 'created_at', 'updated_at', 'created_by', 'updated_by'], 'integer'],
             [['daily_rate', 'fuel_rate', 'start_mileage', 'end_mileage', 'distance_km', 'fuel_cost', 'fuel_liters', 'refuel_mileage', 'actual_fuel_cost', 'toll_cost', 'other_cost', 'total_cost'], 'number', 'min' => 0],
-            [['daily_rate', 'fuel_rate', 'start_mileage', 'distance_km', 'fuel_cost', 'fuel_liters', 'actual_fuel_cost', 'toll_cost', 'other_cost', 'total_cost'], 'default', 'value' => 0],
+            [['mileage_gap_km', 'fuel_variance_pct'], 'number'],
+            [['daily_rate', 'fuel_rate', 'start_mileage', 'distance_km', 'mileage_gap_km', 'fuel_cost', 'fuel_liters', 'actual_fuel_cost', 'toll_cost', 'other_cost', 'total_cost'], 'default', 'value' => 0],
+            [['is_mileage_anomaly', 'is_fuel_anomaly'], 'default', 'value' => 0],
             [['passenger_count'], 'default', 'value' => 1],
             [['purpose', 'companion_ids', 'companions'], 'string'],
-            [['driver_name'], 'string', 'max' => 150],
+            [['driver_name', 'fuel_station'], 'string', 'max' => 150],
             [['start_time', 'end_time'], 'string', 'max' => 10],
             [['job_no'], 'string', 'max' => 100],
-            [['job_description', 'destination'], 'string', 'max' => 255],
+            [['job_description', 'destination', 'mileage_ocr_note'], 'string', 'max' => 255],
             [['driver_name', 'job_no', 'job_description', 'destination'], 'trim'],
         ];
     }
@@ -235,6 +262,68 @@ class VehicleUsage extends \yii\db\ActiveRecord
         return $this->hasMany(VehicleUsagePhoto::class, ['vehicle_usage_id' => 'id'])->orderBy(['id' => SORT_ASC]);
     }
 
+    public function getJobSplits()
+    {
+        return $this->hasMany(VehicleUsageJob::class, ['vehicle_usage_id' => 'id'])->orderBy(['id' => SORT_ASC]);
+    }
+
+    /**
+     * ดึงเลขไมล์ล่าสุดของรถคันนี้ (ใช้ตรวจไมล์ถอยหลังหรือไมล์ขาดช่วง)
+     */
+    public static function getPreviousEndMileage($vehicleId, $excludeId = null): ?float
+    {
+        $query = self::find()
+            ->where(['vehicle_id' => (int)$vehicleId])
+            ->andWhere(['is not', 'end_mileage', null])
+            ->andWhere(['>', 'end_mileage', 0])
+            ->orderBy(['usage_date' => SORT_DESC, 'id' => SORT_DESC]);
+        if ($excludeId) {
+            $query->andWhere(['!=', 'id', (int)$excludeId]);
+        }
+        $last = $query->one();
+        return $last ? (float)$last->end_mileage : null;
+    }
+
+    /**
+     * ตรวจความผิดปกติของเลขไมล์ และค่าน้ำมันจริงต่อ กม. เทียบค่ากลางเกิน ±25% (TOR Rev.04 หน้า 6)
+     */
+    public function evaluateAnomalies()
+    {
+        // 1. ตรวจไมล์ถอยหลัง / ไมล์ขาดช่วง
+        $this->mileage_gap_km = 0;
+        $this->is_mileage_anomaly = 0;
+        if (!empty($this->vehicle_id) && (float)$this->start_mileage > 0) {
+            $prevEnd = self::getPreviousEndMileage($this->vehicle_id, $this->id);
+            if ($prevEnd !== null) {
+                $gap = round((float)$this->start_mileage - $prevEnd, 1);
+                $this->mileage_gap_km = $gap;
+                // ผิดปกติเมื่อไมล์ถอยหลัง (< 0) หรือขาดช่วงเกิน 5 กม.
+                if ($gap < 0 || $gap > 5) {
+                    $this->is_mileage_anomaly = 1;
+                }
+            }
+        }
+        // ผิดปกติเมื่อไมล์ปลายทางน้อยกว่าไมล์ต้นทาง
+        if ($this->end_mileage !== null && $this->end_mileage !== '' && (float)$this->end_mileage < (float)$this->start_mileage) {
+            $this->is_mileage_anomaly = 1;
+        }
+
+        // 2. ตรวจค่าน้ำมันจริงต่อ กม. ต่างจากค่ากลางน้ำมันรายคันเกิน ±25%
+        $this->fuel_variance_pct = null;
+        $this->is_fuel_anomaly = 0;
+        $actualFuel = (float)$this->actual_fuel_cost;
+        $dist = (float)$this->distance_km;
+        $rate = (float)$this->fuel_rate;
+        if ($actualFuel > 0 && $dist > 0 && $rate > 0) {
+            $actualPerKm = $actualFuel / $dist;
+            $variancePct = round((($actualPerKm - $rate) / $rate) * 100, 2);
+            $this->fuel_variance_pct = $variancePct;
+            if (abs($variancePct) > 25) {
+                $this->is_fuel_anomaly = 1;
+            }
+        }
+    }
+
     public function calculateTotals()
     {
         $start = (float)$this->start_mileage;
@@ -258,6 +347,8 @@ class VehicleUsage extends \yii\db\ActiveRecord
             + (float)$this->other_cost,
             2
         );
+
+        $this->evaluateAnomalies();
     }
 
     public function beforeSave($insert)

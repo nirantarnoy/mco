@@ -184,17 +184,39 @@ $deletePhotoUrl = Url::to(['vehicle-usage/delete-photo']);
 
         <div class="grid grid-cols-2 gap-3.5">
             <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">เลขไมล์ก่อนออก (กม.)</label>
+                <div class="flex items-center justify-between mb-1">
+                    <label class="block text-xs font-medium text-slate-600">เลขไมล์ก่อนออก (กม.)</label>
+                    <label class="text-[11px] text-indigo-600 font-semibold cursor-pointer hover:underline">
+                        <i class="fa-solid fa-camera mr-0.5"></i>OCR
+                        <input type="file" accept="image/*" capture="environment" class="hidden" onchange="runMileageOcr(this, 'vu-start-mileage')">
+                    </label>
+                </div>
                 <input type="number" step="0.1" min="0" name="VehicleUsage[start_mileage]" id="vu-start-mileage"
                        value="<?= Html::encode($model->start_mileage) ?>" placeholder="0"
                        class="w-full h-12 px-3.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 outline-none text-base font-bold text-right">
             </div>
             <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">เลขไมล์หลังใช้ (กม.)</label>
+                <div class="flex items-center justify-between mb-1">
+                    <label class="block text-xs font-medium text-slate-600">เลขไมล์หลังใช้ (กม.)</label>
+                    <label class="text-[11px] text-indigo-600 font-semibold cursor-pointer hover:underline">
+                        <i class="fa-solid fa-camera mr-0.5"></i>OCR
+                        <input type="file" accept="image/*" capture="environment" class="hidden" onchange="runMileageOcr(this, 'vu-end-mileage')">
+                    </label>
+                </div>
                 <input type="number" step="0.1" min="0" name="VehicleUsage[end_mileage]" id="vu-end-mileage"
                        value="<?= Html::encode($model->end_mileage) ?>" placeholder="กรอกตอนคืนรถ"
                        class="w-full h-12 px-3.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 outline-none text-base font-bold text-right">
             </div>
+        </div>
+
+        <!-- Mileage OCR status & anomaly alert -->
+        <div id="mileage-ocr-status" class="hidden text-xs px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200"></div>
+        <div id="mileage-anomaly-alert" class="hidden text-xs px-3 py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 font-medium"></div>
+        <div id="mileage-ocr-note-wrap" class="<?= empty($model->mileage_ocr_note) ? 'hidden' : '' ?>">
+            <label class="block text-xs font-medium text-slate-600 mb-1">เหตุผลกรณีกรอกเลขไมล์เอง / ไมล์ไม่ต่อเนื่อง</label>
+            <input type="text" name="VehicleUsage[mileage_ocr_note]" id="vu-mileage-ocr-note"
+                   value="<?= Html::encode($model->mileage_ocr_note) ?>" placeholder="เช่น หน้าปัดมืด OCR อ่านไม่ได้ หรือมีรถอีกเที่ยวแทรก"
+                   class="w-full h-10 px-3 rounded-xl border border-amber-300 bg-amber-50/40 text-xs outline-none">
         </div>
 
         <!-- Live Distance & Fuel Cost Summary Box -->
@@ -268,6 +290,46 @@ $deletePhotoUrl = Url::to(['vehicle-usage/delete-photo']);
                       class="w-full p-3.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 outline-none text-sm"><?= Html::encode($model->purpose) ?></textarea>
         </div>
 
+        <!-- แบ่งระยะทางหลาย Job (กรณี 1 เที่ยววิ่งหลายงาน) -->
+        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-slate-700">
+                    <i class="fa-solid fa-code-branch text-indigo-600 mr-1"></i>แบ่งระยะทางหลาย Job (ถ้าวิ่งมากกว่า 1 งาน)
+                </span>
+                <button type="button" onclick="addJobSplitRow()" class="text-[11px] bg-indigo-600 hover:bg-indigo-700 text-white px-2.5 py-1 rounded-lg font-medium">
+                    + เพิ่ม Job
+                </button>
+            </div>
+            <div id="job-splits-container" class="space-y-2">
+                <?php $jobSplits = $jobSplits ?? []; ?>
+                <?php foreach ($jobSplits as $sIdx => $sp): ?>
+                    <div class="job-split-row grid grid-cols-12 gap-1.5 items-center bg-white p-2 rounded-lg border border-slate-200">
+                        <input type="text" name="job_splits[<?= $sIdx ?>][job_no]" value="<?= Html::encode($sp->job_no) ?>" placeholder="เลขที่ Job" class="col-span-5 h-9 px-2 rounded-lg border border-slate-300 text-xs">
+                        <input type="number" step="0.1" min="0" name="job_splits[<?= $sIdx ?>][distance_km]" value="<?= Html::encode($sp->distance_km) ?>" placeholder="กม." oninput="checkJobSplitSum()" class="job-split-km col-span-3 h-9 px-2 rounded-lg border border-slate-300 text-xs text-right">
+                        <input type="number" step="0.01" min="0" name="job_splits[<?= $sIdx ?>][toll_cost]" value="<?= Html::encode($sp->toll_cost) ?>" placeholder="ทางด่วน" class="col-span-3 h-9 px-2 rounded-lg border border-slate-300 text-xs text-right">
+                        <button type="button" onclick="this.closest('.job-split-row').remove(); checkJobSplitSum();" class="col-span-1 text-rose-500 hover:text-rose-700 text-center"><i class="fa-solid fa-times"></i></button>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+            <div id="job-split-summary" class="hidden text-[11px] font-medium px-2 py-1 rounded-lg"></div>
+        </div>
+
+        <!-- บิลน้ำมัน & OCR -->
+        <div class="flex items-center justify-between pt-1">
+            <span class="text-xs font-semibold text-slate-700"><i class="fa-solid fa-gas-pump text-amber-600 mr-1"></i>ข้อมูลการเติมน้ำมัน</span>
+            <label class="text-[11px] bg-amber-100 hover:bg-amber-200 text-amber-800 font-semibold px-2.5 py-1 rounded-lg cursor-pointer transition">
+                <i class="fa-solid fa-camera mr-1"></i>สแกน OCR บิลน้ำมัน
+                <input type="file" accept="image/*" capture="environment" class="hidden" onchange="runFuelReceiptOcr(this)">
+            </label>
+        </div>
+        <div id="fuel-ocr-status" class="hidden text-xs px-3 py-2 rounded-xl bg-amber-50 text-amber-800 border border-amber-200"></div>
+        <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">ชื่อปั๊มน้ำมัน (ถ้ามี)</label>
+            <input type="text" name="VehicleUsage[fuel_station]" id="vu-fuel-station" value="<?= Html::encode($model->fuel_station) ?>"
+                   placeholder="เช่น ปตท., บางจาก, เชลล์"
+                   class="w-full h-10 px-3 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 outline-none text-xs">
+        </div>
+
         <div class="grid grid-cols-3 gap-2.5">
             <div>
                 <label class="block text-[11px] font-medium text-slate-600 mb-1">จำนวนผู้ใช้รถ (คน)</label>
@@ -277,7 +339,7 @@ $deletePhotoUrl = Url::to(['vehicle-usage/delete-photo']);
             </div>
             <div>
                 <label class="block text-[11px] font-medium text-slate-600 mb-1">น้ำมันที่เติม (ลิตร)</label>
-                <input type="number" step="0.01" min="0" name="VehicleUsage[fuel_liters]"
+                <input type="number" step="0.01" min="0" name="VehicleUsage[fuel_liters]" id="vu-fuel-liters"
                        value="<?= Html::encode($model->fuel_liters) ?>" placeholder="0.00"
                        class="w-full h-11 px-2.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 outline-none text-sm text-right">
             </div>
@@ -288,6 +350,8 @@ $deletePhotoUrl = Url::to(['vehicle-usage/delete-photo']);
                        class="w-full h-11 px-2.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 outline-none text-sm text-right">
             </div>
         </div>
+
+        <div id="fuel-anomaly-alert" class="hidden text-xs px-3 py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 font-medium"></div>
 
         <div class="grid grid-cols-3 gap-2.5">
             <div>
@@ -580,4 +644,168 @@ function deleteExistingPhoto(photoId) {
 }
 
 recalcAll();
+
+// ===== Phase 1: OCR Scan, Mileage & Fuel ±25% Anomaly Check, Multi-Job Split =====
+const ocrScanUrl = '<?= Url::to(['vehicle-usage/ocr-scan']) ?>';
+const csrfTokenVal = '<?= Yii::$app->request->getCsrfToken() ?>';
+const lastMileagesMap = <?= json_encode($lastMileages ?? []) ?>;
+let splitRowIdx = <?= count($jobSplits ?? []) ?>;
+
+function addJobSplitRow() {
+    const container = document.getElementById('job-splits-container');
+    const div = document.createElement('div');
+    div.className = 'job-split-row grid grid-cols-12 gap-1.5 items-center bg-white p-2 rounded-lg border border-slate-200';
+    div.innerHTML =
+        '<input type="text" name="job_splits[' + splitRowIdx + '][job_no]" placeholder="เลขที่ Job" class="col-span-5 h-9 px-2 rounded-lg border border-slate-300 text-xs">' +
+        '<input type="number" step="0.1" min="0" name="job_splits[' + splitRowIdx + '][distance_km]" placeholder="กม." oninput="checkJobSplitSum()" class="job-split-km col-span-3 h-9 px-2 rounded-lg border border-slate-300 text-xs text-right">' +
+        '<input type="number" step="0.01" min="0" name="job_splits[' + splitRowIdx + '][toll_cost]" placeholder="ทางด่วน" class="col-span-3 h-9 px-2 rounded-lg border border-slate-300 text-xs text-right">' +
+        '<button type="button" onclick="this.closest(\'.job-split-row\').remove(); checkJobSplitSum();" class="col-span-1 text-rose-500 hover:text-rose-700 text-center"><i class="fa-solid fa-times"></i></button>';
+    container.appendChild(div);
+    splitRowIdx++;
+    checkJobSplitSum();
+}
+
+function checkJobSplitSum() {
+    const inputs = document.querySelectorAll('.job-split-km');
+    const sumEl = document.getElementById('job-split-summary');
+    if (inputs.length === 0) {
+        sumEl.classList.add('hidden');
+        return;
+    }
+    let splitTotal = 0;
+    inputs.forEach(i => splitTotal += (parseFloat(i.value) || 0));
+    const startM = parseFloat(document.getElementById('vu-start-mileage')?.value) || 0;
+    const endM = parseFloat(document.getElementById('vu-end-mileage')?.value) || 0;
+    const tripDist = endM > startM ? (endM - startM) : 0;
+
+    sumEl.classList.remove('hidden', 'bg-emerald-50', 'text-emerald-700', 'bg-rose-50', 'text-rose-700');
+    if (tripDist > 0 && Math.abs(splitTotal - tripDist) > 0.1) {
+        sumEl.classList.add('bg-rose-50', 'text-rose-700');
+        sumEl.innerHTML = '⚠️ ผลรวมระยะทางที่แบ่ง (' + splitTotal.toFixed(1) + ' กม.) ไม่เท่ากับระยะเที่ยว (' + tripDist.toFixed(1) + ' กม.)';
+    } else {
+        sumEl.classList.add('bg-emerald-50', 'text-emerald-700');
+        sumEl.innerHTML = '✅ ผลรวมระยะทางที่แบ่ง: ' + splitTotal.toFixed(1) + ' กม.' + (tripDist > 0 ? ' (ตรงกับระยะเที่ยว)' : '');
+    }
+}
+
+function checkAnomaliesLive() {
+    const vehSel = document.getElementById('vu-vehicle-id');
+    const vid = vehSel ? vehSel.value : '';
+    const prevEnd = lastMileagesMap[vid] ? parseFloat(lastMileagesMap[vid]) : 0;
+    const startM = parseFloat(document.getElementById('vu-start-mileage')?.value) || 0;
+    const endM = parseFloat(document.getElementById('vu-end-mileage')?.value) || 0;
+    const mAlert = document.getElementById('mileage-anomaly-alert');
+    const noteWrap = document.getElementById('mileage-ocr-note-wrap');
+
+    let mWarnings = [];
+    if (prevEnd > 0 && startM > 0) {
+        const gap = startM - prevEnd;
+        if (gap < 0) {
+            mWarnings.push('เลขไมล์ก่อนออก (' + startM + ') น้อยกว่าไมล์ล่าสุดของรถคันนี้ (' + prevEnd + ')');
+        } else if (gap > 5) {
+            mWarnings.push('พบไมล์ขาดช่วง +' + gap.toFixed(1) + ' กม. จากเที่ยวล่าสุด (' + prevEnd + ')');
+        }
+    }
+    if (endM > 0 && endM < startM) {
+        mWarnings.push('เลขไมล์หลังใช้ (' + endM + ') น้อยกว่าเลขไมล์ก่อนออก (' + startM + ')');
+    }
+
+    if (mWarnings.length > 0) {
+        mAlert.innerHTML = '⚠️ ' + mWarnings.join(' | ');
+        mAlert.classList.remove('hidden');
+        noteWrap.classList.remove('hidden');
+    } else {
+        mAlert.classList.add('hidden');
+    }
+
+    // ตรวจค่าน้ำมันจริง/กม. ต่างจากค่ากลางเกิน ±25%
+    const actualFuel = parseFloat(document.getElementById('vu-actual-fuel')?.value) || 0;
+    const liters = parseFloat(document.getElementById('vu-fuel-liters')?.value) || 0;
+    const rate = parseFloat(document.getElementById('vu-fuel-rate')?.value) || 0;
+    const dist = endM > startM ? (endM - startM) : 0;
+    const fAlert = document.getElementById('fuel-anomaly-alert');
+
+    if (actualFuel > 0 && dist > 0 && rate > 0) {
+        const actualPerKm = actualFuel / dist;
+        const variancePct = ((actualPerKm - rate) / rate) * 100;
+        const kmPerLiter = liters > 0 ? (dist / liters).toFixed(2) + ' กม./ลิตร' : '';
+        if (Math.abs(variancePct) > 25) {
+            fAlert.innerHTML = '⚠️ ค่าน้ำมันจริง ' + actualPerKm.toFixed(2) + ' บ./กม. ต่างจากค่ากลาง (' + rate.toFixed(2) + ' บ./กม.) ' + (variancePct > 0 ? '+' : '') + variancePct.toFixed(1) + '% (เกิน ±25%)' + (kmPerLiter ? ' | ' + kmPerLiter : '');
+            fAlert.classList.remove('hidden');
+        } else {
+            fAlert.classList.add('hidden');
+        }
+    } else {
+        fAlert.classList.add('hidden');
+    }
+    checkJobSplitSum();
+}
+
+['vu-vehicle-id', 'vu-start-mileage', 'vu-end-mileage', 'vu-actual-fuel', 'vu-fuel-liters', 'vu-fuel-rate'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('input', checkAnomaliesLive);
+    if (el) el.addEventListener('change', checkAnomaliesLive);
+});
+
+async function runMileageOcr(inputEl, targetInputId) {
+    if (!inputEl.files || !inputEl.files[0]) return;
+    const statusEl = document.getElementById('mileage-ocr-status');
+    statusEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>กำลังอ่านเลขไมล์จากภาพหน้าปัดด้วย AI OCR...';
+    statusEl.classList.remove('hidden');
+
+    const fd = new FormData();
+    fd.append('mode', 'mileage');
+    fd.append('image', inputEl.files[0]);
+    fd.append('_csrf-backend', csrfTokenVal);
+
+    try {
+        const res = await fetch(ocrScanUrl, { method: 'POST', body: fd });
+        const json = await res.json();
+        if (json && json.success && json.data && json.data.mileage) {
+            document.getElementById(targetInputId).value = json.data.mileage;
+            statusEl.innerHTML = '✅ OCR อ่านเลขไมล์ได้: <b>' + json.data.mileage + '</b> (กรุณาตรวจสอบความถูกต้อง)';
+            recalcAll();
+            checkAnomaliesLive();
+        } else {
+            statusEl.innerHTML = '⚠️ ' + ((json && json.error) ? json.error : 'อ่านเลขไมล์ไม่ได้ กรุณากรอกเองพร้อมระบุเหตุผล');
+            document.getElementById('mileage-ocr-note-wrap').classList.remove('hidden');
+        }
+    } catch (e) {
+        statusEl.innerHTML = '⚠️ เชื่อมต่อ OCR ไม่สำเร็จ กรุณากรอกเลขไมล์ด้วยตนเอง';
+        document.getElementById('mileage-ocr-note-wrap').classList.remove('hidden');
+    }
+    inputEl.value = '';
+}
+
+async function runFuelReceiptOcr(inputEl) {
+    if (!inputEl.files || !inputEl.files[0]) return;
+    const statusEl = document.getElementById('fuel-ocr-status');
+    statusEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>กำลังอ่านบิลน้ำมันด้วย AI OCR...';
+    statusEl.classList.remove('hidden');
+
+    const fd = new FormData();
+    fd.append('mode', 'fuel_receipt');
+    fd.append('image', inputEl.files[0]);
+    fd.append('_csrf-backend', csrfTokenVal);
+
+    try {
+        const res = await fetch(ocrScanUrl, { method: 'POST', body: fd });
+        const json = await res.json();
+        if (json && json.success && json.data) {
+            if (json.data.station) document.getElementById('vu-fuel-station').value = json.data.station;
+            if (json.data.liters) document.getElementById('vu-fuel-liters').value = json.data.liters;
+            if (json.data.amount) document.getElementById('vu-actual-fuel').value = json.data.amount;
+            statusEl.innerHTML = '✅ OCR อ่านบิลน้ำมันสำเร็จ' + (json.data.station ? ' (' + json.data.station + ')' : '');
+            recalcAll();
+            checkAnomaliesLive();
+        } else {
+            statusEl.innerHTML = '⚠️ ' + ((json && json.error) ? json.error : 'อ่านบิลน้ำมันไม่ได้ กรุณากรอกด้วยตนเอง');
+        }
+    } catch (e) {
+        statusEl.innerHTML = '⚠️ เชื่อมต่อ OCR ไม่สำเร็จ กรุณากรอกข้อมูลบิลน้ำมันด้วยตนเอง';
+    }
+    inputEl.value = '';
+}
+
+checkAnomaliesLive();
 </script>

@@ -138,7 +138,38 @@ class VehicleUsageController extends Controller
 
                 if ($model->save()) {
                     $this->saveUploadedPhotos($model);
-                    Yii::$app->session->setFlash('success', $id ? 'อัปเดตข้อมูลการใช้รถเรียบร้อยแล้ว' : 'บันทึกการใช้รถเรียบร้อยแล้ว');
+                    // บันทึกการแบ่งระยะทางหลาย Job (ถ้ามี)
+                    \backend\models\VehicleUsageJob::deleteAll(['vehicle_usage_id' => $model->id]);
+                    $splitJobs = Yii::$app->request->post('job_splits', []);
+                    if (is_array($splitJobs) && !empty($splitJobs)) {
+                        foreach ($splitJobs as $sj) {
+                            $jno = trim((string)($sj['job_no'] ?? ''));
+                            $dkm = (float)($sj['distance_km'] ?? 0);
+                            if ($jno === '' && $dkm <= 0) {
+                                continue;
+                            }
+                            $vuj = new \backend\models\VehicleUsageJob();
+                            $vuj->vehicle_usage_id = $model->id;
+                            $vuj->job_no = $jno ?: 'ไม่ระบุ';
+                            $vuj->distance_km = $dkm;
+                            $vuj->fuel_cost = round($dkm * (float)$model->fuel_rate, 2);
+                            $vuj->toll_cost = (float)($sj['toll_cost'] ?? 0);
+                            $vuj->other_cost = (float)($sj['other_cost'] ?? 0);
+                            $vuj->total_cost = round($vuj->fuel_cost + $vuj->toll_cost + $vuj->other_cost, 2);
+                            $vuj->note = trim((string)($sj['note'] ?? ''));
+                            $vuj->created_at = time();
+                            $vuj->save(false);
+                        }
+                    }
+
+                    $flashMsg = $id ? 'อัปเดตข้อมูลการใช้รถเรียบร้อยแล้ว' : 'บันทึกการใช้รถเรียบร้อยแล้ว';
+                    if ($model->is_mileage_anomaly) {
+                        $flashMsg .= ' (⚠️ พบความผิดปกติของเลขไมล์: ส่วนต่าง ' . $model->mileage_gap_km . ' กม.)';
+                    }
+                    if ($model->is_fuel_anomaly) {
+                        $flashMsg .= ' (⚠️ ค่าน้ำมันจริง/กม. ต่างจากค่ากลาง ' . $model->fuel_variance_pct . '%)';
+                    }
+                    Yii::$app->session->setFlash('success', $flashMsg);
                     return $this->redirect(['history']);
                 } else {
                     $errMsg = implode(', ', array_map(function ($errs) {
@@ -166,6 +197,7 @@ class VehicleUsageController extends Controller
             'driverRates' => $driverRates,
             'jobs' => $jobs,
             'lastMileages' => $lastMileages,
+            'jobSplits' => $model->id ? $model->jobSplits : [],
         ]);
     }
 
@@ -760,5 +792,92 @@ class VehicleUsageController extends Controller
 
         $service = new \backend\services\LineOaSummaryService();
         return $service->sendVehicleSummary($dateFrom, $dateTo, $vehicleId, $jobNo);
+    }
+
+    /**
+     * ดึงเลขไมล์ล่าสุดของรถคันที่เลือก (สำหรับตรวจสอบไมล์ถอยหลัง/ขาดช่วงแบบ Real-time)
+     */
+    public function actionGetLastMileage($vehicle_id, $exclude_id = null)
+    {
+        Yii::$app->response->format = Response::FORMAT_JSON;
+        $prev = VehicleUsage::getPreviousEndMileage((int)$vehicle_id, $exclude_id ? (int)$exclude_id : null);
+        return [
+            'success' => true,
+            'last_mileage' => $prev,
+        ];
+    }
+
+    /**
+     * OCR อ่านเลขไมล์หน้าปัดรถ หรือ บิลน้ำมัน ผ่าน Google Gemini Vision API
+     * mode: 'mileage' | 'fuel_receipt'
+     */
+    public function actionOcrScan()
+    {
+        Yii::$app->response->format = Response::FORMAT_JSON;
+        $mode = Yii::$app->request->post('mode', 'mileage');
+        $file = UploadedFile::getInstanceByName('image');
+        if (!$file) {
+            return ['success' => false, 'error' => 'ไม่พบไฟล์รูปภาพ'];
+        }
+
+        $aiService = new \backend\services\OpenRouterAiService();
+        $apiKey = $aiService->getGeminiApiKey();
+        $model = $aiService->getGeminiModel();
+        if (empty($apiKey)) {
+            return ['success' => false, 'error' => 'ยังไม่ได้ตั้งค่า Gemini API Key'];
+        }
+
+        $mime = $file->type ?: 'image/jpeg';
+        $b64 = base64_encode(file_get_contents($file->tempName));
+
+        if ($mode === 'fuel_receipt') {
+            $prompt = 'อ่านข้อมูลจากบิลน้ำมันนี้แล้วตอบกลับเป็น JSON เท่านั้น ห้ามมีข้อความอื่น รูปแบบ: {"station":"ชื่อปั๊มน้ำมัน","liters":ตัวเลขจำนวนลิตรหรือnull,"amount":ตัวเลขยอดเงินบาทหรือnull,"date":"YYYY-MM-DDหรือnull"}';
+        } else {
+            $prompt = 'อ่านเลขไมล์รวม (Odometer) จากหน้าปัดรถยนต์ในภาพนี้ ตอบกลับเป็น JSON เท่านั้น ห้ามมีข้อความอื่น รูปแบบ: {"mileage":ตัวเลขไมล์หรือnull,"confidence":"high|medium|low"}';
+        }
+
+        $url = 'https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode($model) . ':generateContent?key=' . rawurlencode($apiKey);
+        $payload = [
+            'contents' => [[
+                'role' => 'user',
+                'parts' => [
+                    ['text' => $prompt],
+                    ['inline_data' => ['mime_type' => $mime, 'data' => $b64]],
+                ],
+            ]],
+            'generationConfig' => ['temperature' => 0.1],
+        ];
+
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST => true,
+            CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+            CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE),
+            CURLOPT_TIMEOUT => 45,
+            CURLOPT_SSL_VERIFYPEER => false,
+        ]);
+        $raw = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curlErr = curl_error($ch);
+        curl_close($ch);
+
+        if ($curlErr || $httpCode < 200 || $httpCode >= 300) {
+            $dec = json_decode((string)$raw, true);
+            $errMsg = $curlErr ?: ($dec['error']['message'] ?? ('HTTP ' . $httpCode));
+            return ['success' => false, 'error' => 'OCR Error: ' . $errMsg];
+        }
+
+        $dec = json_decode((string)$raw, true);
+        $text = $dec['candidates'][0]['content']['parts'][0]['text'] ?? '';
+        // ดึง JSON ออกจาก markdown code fence ถ้ามี
+        if (preg_match('/\{.*\}/s', $text, $m)) {
+            $parsed = json_decode($m[0], true);
+            if (is_array($parsed)) {
+                return ['success' => true, 'data' => $parsed];
+            }
+        }
+
+        return ['success' => false, 'error' => 'ไม่สามารถอ่านข้อมูลจากภาพได้ กรุณากรอกด้วยตนเองพร้อมระบุเหตุผล'];
     }
 }
