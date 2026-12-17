@@ -65,6 +65,9 @@ $tabs = [
             <?php endforeach; ?>
         </ul>
         <div class="mt-2 mt-md-0">
+            <a href="<?= Url::to(['vehicle-usage/monitor']) ?>" class="btn btn-warning btn-sm mr-1">
+                <i class="fas fa-shield-alt mr-1"></i> Vehicle Monitor
+            </a>
             <button type="button" id="btn-send-line-summary" class="btn btn-success btn-sm mr-1"
                     data-url="<?= Url::to(['vehicle-usage/send-line-summary']) ?>"
                     data-date-from="<?= Html::encode($date_from) ?>"

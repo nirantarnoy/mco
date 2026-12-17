@@ -880,4 +880,87 @@ class VehicleUsageController extends Controller
 
         return ['success' => false, 'error' => 'ไม่สามารถอ่านข้อมูลจากภาพได้ กรุณากรอกด้วยตนเองพร้อมระบุเหตุผล'];
     }
+
+    /**
+     * Phase 3: Vehicle Monitor Dashboard (รวมเที่ยวค้าง, ไมล์ขาดช่วง/ถอยหลัง, ค่าน้ำมันผิดปกติ ±25%, รถครบระยะซ่อม, และประวัติปรับ Rate รถ)
+     */
+    public function actionMonitor()
+    {
+        $this->layout = 'main';
+        VehicleUsage::ensureTables();
+        \backend\models\VehicleMaintenance::ensureTable();
+        \backend\models\VehicleRateHistory::ensureTable();
+
+        // บันทึกการปรับ Rate รถใหม่ (พร้อมวันที่เริ่มใช้และเหตุผล)
+        if (Yii::$app->request->isPost && Yii::$app->request->post('action_type') === 'update_rate') {
+            $vid = (int)Yii::$app->request->post('vehicle_id');
+            $newRate = (float)Yii::$app->request->post('fuel_rate');
+            $effDate = trim((string)Yii::$app->request->post('effective_date')) ?: date('Y-m-d');
+            $reason = trim((string)Yii::$app->request->post('reason'));
+            if ($vid > 0 && $newRate >= 0) {
+                \backend\models\VehicleRateHistory::recordRateChange($vid, $newRate, $effDate, $reason);
+                Yii::$app->session->setFlash('success', 'บันทึกอัตราต้นทุนรถใหม่และเก็บประวัติเรียบร้อยแล้ว (ไม่กระทบเที่ยวย้อนหลัง)');
+            }
+            return $this->redirect(['monitor']);
+        }
+
+        // 1. เที่ยวค้าง (กำลังใช้งาน / ยังไม่ลงเลขไมล์ปลายทาง)
+        $openTrips = VehicleUsage::find()
+            ->with(['vehicle'])
+            ->where(['or', ['status' => VehicleUsage::STATUS_IN_USE], ['end_mileage' => null], ['end_mileage' => 0]])
+            ->orderBy(['usage_date' => SORT_DESC, 'id' => SORT_DESC])
+            ->limit(100)
+            ->all();
+
+        // 2. รายการไมล์ผิดปกติ (ถอยหลัง / ขาดช่วง)
+        $mileageAnomalies = VehicleUsage::find()
+            ->with(['vehicle'])
+            ->where(['is_mileage_anomaly' => 1])
+            ->orderBy(['usage_date' => SORT_DESC, 'id' => SORT_DESC])
+            ->limit(100)
+            ->all();
+
+        // 3. รายการค่าน้ำมันจริง/กม. ผิดปกติเกิน ±25%
+        $fuelAnomalies = VehicleUsage::find()
+            ->with(['vehicle'])
+            ->where(['is_fuel_anomaly' => 1])
+            ->orderBy(['usage_date' => SORT_DESC, 'id' => SORT_DESC])
+            ->limit(100)
+            ->all();
+
+        // 4. รถครบ/ใกล้ครบระยะซ่อม
+        $vehicles = Vehicle::find()->orderBy(['license_plate' => SORT_ASC])->all();
+        $latestMileages = [];
+        foreach ($vehicles as $v) {
+            $latestMileages[$v->id] = VehicleUsage::getPreviousEndMileage($v->id) ?? 0;
+        }
+        $allMaint = \backend\models\VehicleMaintenance::find()
+            ->with(['vehicle'])
+            ->where(['!=', 'reminder_type', \backend\models\VehicleMaintenance::REMINDER_NONE])
+            ->orderBy(['report_date' => SORT_DESC])
+            ->all();
+        $dueMaint = [];
+        foreach ($allMaint as $m) {
+            $alert = $m->getDueReminderAlert($latestMileages[$m->vehicle_id] ?? 0);
+            if ($alert !== null) {
+                $dueMaint[] = ['model' => $m, 'alert' => $alert];
+            }
+        }
+
+        // 5. ประวัติการปรับ Rate รถล่าสุด
+        $rateHistories = \backend\models\VehicleRateHistory::find()
+            ->with(['vehicle'])
+            ->orderBy(['effective_date' => SORT_DESC, 'id' => SORT_DESC])
+            ->limit(50)
+            ->all();
+
+        return $this->render('monitor', [
+            'openTrips' => $openTrips,
+            'mileageAnomalies' => $mileageAnomalies,
+            'fuelAnomalies' => $fuelAnomalies,
+            'dueMaint' => $dueMaint,
+            'vehicles' => $vehicles,
+            'rateHistories' => $rateHistories,
+        ]);
+    }
 }
