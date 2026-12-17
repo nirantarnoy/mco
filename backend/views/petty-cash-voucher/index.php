@@ -194,6 +194,10 @@ $this->params['breadcrumbs'][] = $this->title;
                         ]
                     ]) ?>
                 </div>
+                <div class="form-group">
+                    <label>หมายเหตุ</label>
+                    <textarea name="remark" class="form-control" rows="3" placeholder="ระบุหมายเหตุเพิ่มเติม (ถ้ามี)..."></textarea>
+                </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-dismiss="modal">ปิด</button>

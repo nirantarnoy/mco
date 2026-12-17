@@ -243,9 +243,11 @@ function dateToThaiShort($date) {
         </tfoot>
     </table>
 
+    <?php $remark = trim((string)Yii::$app->request->get('remark', '')); ?>
     <div class="footer-box">
-        <div class="note-section">
-            <strong>หมายเหตุ :</strong>
+        <div class="note-section" style="display: flex; align-items: flex-start; gap: 8px;">
+            <strong style="white-space: nowrap;">หมายเหตุ :</strong>
+            <div contenteditable="true" style="flex: 1; min-height: 22px; white-space: pre-wrap; outline: none;"><?= \yii\helpers\Html::encode($remark) ?></div>
         </div>
         <div class="signature-section">
             <div class="signature-block">
