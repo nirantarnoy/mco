@@ -655,21 +655,19 @@ JS
                             
                             <!-- ตัวเลือก Advance สำหรับ None PR -->
                             <div class="card card-outline card-warning p-2 mb-2 bg-light border-warning">
-                                <label class="font-weight-bold text-dark small mb-1">เงื่อนไขการโอนเงินล่วงหน้า / มัดจำ:</label>
-                                <?= $form->field($model, 'is_advance')->radioList([
-                                    0 => 'ปกติ (ไม่ได้โอนล่วงหน้า)',
-                                    2 => 'จ่ายเงินล่วงหน้า 100% / ยังไม่ได้รับสินค้า (โอนก่อนทั้งก้อน)',
-                                    1 => 'จ่ายเงินล่วงหน้า / มัดจำบางส่วน (Advance)',
-                                ], [
-                                    'id' => 'npr-is_advance',
-                                    'item' => function ($index, $label, $name, $checked, $value) {
-                                        $chk = $checked ? 'checked' : '';
-                                        return '<div class="form-check mb-1">'
-                                            . '<input class="form-check-input" type="radio" name="' . $name . '" id="npr-adv-' . $value . '" value="' . $value . '" ' . $chk . ' onchange="$(\'#npr-advance-due-wrap\').toggle(this.value != 0);">'
-                                            . '<label class="form-check-label font-weight-bold text-dark" for="npr-adv-' . $value . '">' . $label . '</label>'
-                                            . '</div>';
-                                    },
-                                ])->label(false) ?>
+                                <?= Html::activeHiddenInput($model, 'is_advance', ['id' => 'npr-is_advance']) ?>
+                                <div class="d-flex flex-wrap align-items-center mb-1" style="gap: 16px;">
+                                    <label class="mb-0 font-weight-bold text-dark" style="cursor: pointer;">
+                                        <input type="checkbox" id="npr-adv-full" value="2" <?= (int)$model->is_advance === 2 ? 'checked' : '' ?>
+                                               onchange="if(this.checked){$('#npr-adv-deposit').prop('checked',false);$('#npr-is_advance').val(2);}else{$('#npr-is_advance').val($('#npr-adv-deposit').is(':checked')?1:0);}$('#npr-advance-due-wrap').toggle($('#npr-is_advance').val()!=0);">
+                                        จ่ายเงินล่วงหน้า/ยังไม่ได้รับสินค้า (Advance)
+                                    </label>
+                                    <label class="mb-0 font-weight-bold text-dark" style="cursor: pointer;">
+                                        <input type="checkbox" id="npr-adv-deposit" value="1" <?= (int)$model->is_advance === 1 ? 'checked' : '' ?>
+                                               onchange="if(this.checked){$('#npr-adv-full').prop('checked',false);$('#npr-is_advance').val(1);}else{$('#npr-is_advance').val($('#npr-adv-full').is(':checked')?2:0);}$('#npr-advance-due-wrap').toggle($('#npr-is_advance').val()!=0);">
+                                        จ่ายเงินล่วงหน้า/มัดจำ (Advance)
+                                    </label>
+                                </div>
                                 <div id="npr-advance-due-wrap" style="<?= !empty($model->is_advance) ? '' : 'display: none;' ?>">
                                     <label class="small text-danger font-weight-bold mb-1">วันที่นัดจ่ายเงิน/โอนมัดจำ:</label>
                                     <?= $form->field($model, 'payment_due_date')->input('date', [
