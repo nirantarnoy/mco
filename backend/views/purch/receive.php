@@ -491,7 +491,15 @@ $('#toggle-checklist').click(function() {
     }
 
     .form-check-input {
-        margin: 0 auto;
+        position: static !important;
+        margin: 0 !important;
+        display: inline-block;
+        vertical-align: middle;
+    }
+
+    #checklist-section .table-responsive {
+        overflow-x: auto;
+        max-width: 100%;
     }
 
     #toggle-checklist:hover {
