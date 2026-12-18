@@ -29,22 +29,28 @@ foreach ($payments as $p) {
     if (!empty($p->payment_method)) {
         $paymentMethods[] = $p->payment_method;
     }
-    if (!empty($p->bank_name)) {
-        $bankDetails[] = trim($p->bank_name . ($p->account_number ? ' ' . $p->account_number : ''));
+    if ($p->hasAttribute('bank_account') && !empty($p->bank_account)) {
+        $bankDetails[] = 'บ/ช: ' . $p->bank_account;
+    } elseif ($p->hasAttribute('bank_name') && !empty($p->bank_name)) {
+        $bankDetails[] = trim($p->bank_name . ($p->hasAttribute('account_number') && !empty($p->account_number) ? ' ' . $p->account_number : ''));
     }
     if ($p->hasAttribute('cheque_no') && !empty($p->cheque_no)) {
         $chequeNo = $p->cheque_no;
     }
-    if (method_exists($p, 'getExtras')) {
-        foreach ($p->extras as $ex) {
-            $amt = (float)$ex->amount;
-            $totalExtras += $amt;
-            $optName = ($ex->option && !empty($ex->option->name)) ? $ex->option->name : 'รายการหัก/ปรับปรุงยอด';
-            $extraRows[] = [
-                'name' => $optName,
-                'amount' => $amt,
-            ];
-        }
+
+    // ดึงรายการหัก/ปรับปรุงยอด เช่น ภาษีถูกหัก ณ ที่จ่าย จากตาราง invoice_payment_extra
+    $extras = \backend\models\InvoicePaymentExtra::find()
+        ->where(['payment_receipt_id' => $p->id])
+        ->all();
+    foreach ($extras as $ex) {
+        $amt = (float)$ex->amount;
+        $totalExtras += $amt;
+        $opt = !empty($ex->extra_option_id) ? \backend\models\PaymentExtraOption::findOne($ex->extra_option_id) : null;
+        $optName = ($opt && !empty($opt->name)) ? $opt->name : 'ภาษีถูกหัก ณ ที่จ่าย / รายการปรับปรุงยอด';
+        $extraRows[] = [
+            'name' => $optName,
+            'amount' => $amt,
+        ];
     }
 }
 
@@ -55,16 +61,19 @@ $creditTotal = ($totalReceived + $totalExtras) > 0 ? ($totalReceived + $totalExt
 $debitCash = $totalReceived > 0 ? $totalReceived : (float)$invoice->total_amount;
 
 $isCash = false;
-$isBankOrCheque = false;
+$isTransfer = false;
+$isCheque = false;
 foreach ($paymentMethods as $pm) {
     if (mb_stripos($pm, 'เงินสด') !== false || mb_stripos($pm, 'cash') !== false) {
         $isCash = true;
-    } else {
-        $isBankOrCheque = true;
+    } elseif (mb_stripos($pm, 'โอน') !== false || mb_stripos($pm, 'transfer') !== false || mb_stripos($pm, 'ธนาคาร') !== false) {
+        $isTransfer = true;
+    } elseif (mb_stripos($pm, 'เช็ค') !== false || mb_stripos($pm, 'cheque') !== false) {
+        $isCheque = true;
     }
 }
-if (!$isCash && !$isBankOrCheque) {
-    $isBankOrCheque = true;
+if (!$isCash && !$isTransfer && !$isCheque) {
+    $isTransfer = true;
 }
 
 $receivedForText = $invoice->invoice_number;
@@ -276,11 +285,10 @@ $postingRows[] = [
         </tr>
         <tr>
             <td style="font-weight: bold;">By</td>
-            <td style="width: 110px;">
-                <span class="radio-dot <?= $isCash ? 'checked' : '' ?>"></span> Cash
-            </td>
-            <td style="width: 170px;">
-                <span class="radio-dot <?= $isBankOrCheque ? 'checked' : '' ?>"></span> Bank of Cheque
+            <td colspan="2" style="white-space: nowrap;">
+                <span class="radio-dot <?= $isCash ? 'checked' : '' ?>"></span> Cash &nbsp;&nbsp;
+                <span class="radio-dot <?= $isTransfer ? 'checked' : '' ?>"></span> โอนเงิน (Transfer) &nbsp;&nbsp;
+                <span class="radio-dot <?= $isCheque ? 'checked' : '' ?>"></span> Bank of Cheque
             </td>
             <td class="ul" colspan="2"><?= Html::encode(implode(', ', $bankDetails)) ?></td>
         </tr>

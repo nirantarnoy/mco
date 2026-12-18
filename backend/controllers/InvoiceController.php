@@ -2047,7 +2047,8 @@ class InvoiceController extends BaseController
             $sheet->setCellValue('H' . $row, (float)$m->subtotal);
             $sheet->setCellValue('I' . $row, (float)$m->vat_amount);
             $sheet->setCellValue('J' . $row, (float)$m->total_amount);
-            $sheet->setCellValue('K' . $row, ((int)$m->status === 0) ? 'ยกเลิก' : 'ใช้งาน');
+            $statusText = trim(strip_tags((string)$m->getPaymentStatusLabel()));
+            $sheet->setCellValue('K' . $row, $statusText !== '' ? $statusText : (((int)$m->status === 0) ? 'ยกเลิก' : 'ใช้งาน'));
             $row++;
         }
 

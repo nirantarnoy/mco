@@ -15,6 +15,7 @@ class InvoiceSearch extends Invoice
     public $date_from;
     public $date_to;
     public $ref_search;
+    public $payment_status;
 
     /**
      * {@inheritdoc}
@@ -23,7 +24,7 @@ class InvoiceSearch extends Invoice
     {
         return [
             [['id', 'status', 'created_by', 'updated_by', 'job_id', 'payment_term_id', 'quotation_id', 'pay_for_emp_id', 'customer_id'], 'integer'],
-            [['invoice_type', 'invoice_number', 'invoice_date', 'customer_code', 'customer_name', 'customer_address', 'customer_tax_id', 'po_number', 'po_date', 'credit_terms', 'due_date', 'total_amount_text', 'payment_due_date', 'check_due_date', 'notes', 'created_at', 'updated_at', 'special_note', 'globalSearch', 'date_from', 'date_to', 'ref_search'], 'safe'],
+            [['invoice_type', 'invoice_number', 'invoice_date', 'customer_code', 'customer_name', 'customer_address', 'customer_tax_id', 'po_number', 'po_date', 'credit_terms', 'due_date', 'total_amount_text', 'payment_due_date', 'check_due_date', 'notes', 'created_at', 'updated_at', 'special_note', 'globalSearch', 'date_from', 'date_to', 'ref_search', 'payment_status'], 'safe'],
             [['subtotal', 'discount_percent', 'discount_amount', 'vat_percent', 'vat_amount', 'total_amount'], 'number'],
         ];
     }
@@ -151,6 +152,22 @@ class InvoiceSearch extends Invoice
                 $refCond[] = ['in', 'job_id', $refJobIds];
             }
             $query->andWhere($refCond);
+        }
+
+        // กรองสถานะการรับเงิน (สำหรับเช็คประวัติการรับเงิน: ชำระครบ / ค้างชำระ / ยกเลิก)
+        if (!empty($this->payment_status)) {
+            if ($this->payment_status === 'cancelled') {
+                $query->andWhere(['status' => 0]);
+            } elseif ($this->payment_status === 'paid' || $this->payment_status === 'unpaid') {
+                $query->andWhere(['!=', 'status', 0]);
+                // คำนวณยอดรับเงินรวม (amount + extras) ต่อ invoice_id
+                $paidSub = "COALESCE((SELECT SUM(pr.amount) FROM invoice_payment_receipt pr WHERE pr.invoice_id = invoices.id), 0) + COALESCE((SELECT SUM(pe.amount) FROM invoice_payment_extra pe INNER JOIN invoice_payment_receipt pr2 ON pr2.id = pe.payment_receipt_id WHERE pr2.invoice_id = invoices.id), 0)";
+                if ($this->payment_status === 'paid') {
+                    $query->andWhere(new \yii\db\Expression("({$paidSub}) >= (invoices.total_amount - 0.01) AND invoices.total_amount > 0"));
+                } else {
+                    $query->andWhere(new \yii\db\Expression("({$paidSub}) < (invoices.total_amount - 0.01)"));
+                }
+            }
         }
 
         if ($this->globalSearch) {
