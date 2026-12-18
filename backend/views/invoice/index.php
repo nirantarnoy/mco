@@ -128,7 +128,7 @@ $this->params['breadcrumbs'][] = $this->title;
                         'class' => 'yii\grid\ActionColumn',
                         'headerOptions' => ['width' => '200px'],
                         'contentOptions' => ['class' => 'text-center'],
-                        'template' => '{payment} {view} {update} {print} {copy} {cancel} {delete}',
+                        'template' => '{payment} {rv} {view} {update} {print} {copy} {cancel} {delete}',
                         'buttons' => [
                                 'payment' => function ($url, $model, $key) {
                                     if ($model->invoice_type === \backend\models\Invoice::TYPE_RECEIPT) {
@@ -136,6 +136,18 @@ $this->params['breadcrumbs'][] = $this->title;
                                                 'title' => 'บันทึกรับเงิน',
                                                 'class' => 'btn btn-sm btn-outline-success',
                                                 'style' => 'margin-right: 3px;',
+                                                'data-pjax' => '0',
+                                        ]);
+                                    }
+                                    return '';
+                                },
+                                'rv' => function ($url, $model, $key) {
+                                    if ($model->invoice_type === \backend\models\Invoice::TYPE_RECEIPT) {
+                                        return Html::a('<i class="fas fa-file-invoice-dollar"></i>', ['receipt-voucher', 'id' => $model->id], [
+                                                'title' => 'พิมพ์ใบสำคัญรับ (Receipt Voucher)',
+                                                'class' => 'btn btn-sm btn-outline-primary',
+                                                'style' => 'margin-right: 3px;',
+                                                'target' => '_blank',
                                                 'data-pjax' => '0',
                                         ]);
                                     }

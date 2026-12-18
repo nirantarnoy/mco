@@ -2072,4 +2072,35 @@ class InvoiceController extends BaseController
         $writer->save('php://output');
         exit;
     }
+
+    /**
+     * พิมพ์ใบสำคัญรับ (Receipt Voucher / RV) ดึงข้อมูลจากการบันทึกรับเงินใบเสร็จ
+     */
+    public function actionReceiptVoucher($id)
+    {
+        $invoice = Invoice::findOne((int)$id);
+        if (!$invoice || $invoice->invoice_type !== Invoice::TYPE_RECEIPT) {
+            throw new \yii\web\NotFoundHttpException('ไม่พบข้อมูลใบเสร็จรับเงิน');
+        }
+
+        $payments = InvoicePaymentReceipt::find()
+            ->where(['invoice_id' => $invoice->id])
+            ->orderBy(['payment_date' => SORT_ASC, 'id' => SORT_ASC])
+            ->all();
+
+        // ดึงเลขที่ใบกำกับภาษี/ใบแจ้งหนี้ที่อ้างอิง
+        $parentInvs = \backend\models\InvoiceRelation::find()
+            ->alias('ir')
+            ->innerJoin('invoices p', 'ir.parent_invoice_id = p.id')
+            ->where(['ir.child_invoice_id' => $invoice->id])
+            ->select('p.invoice_number')
+            ->column();
+
+        $this->layout = false;
+        return $this->render('print-receipt-voucher', [
+            'invoice' => $invoice,
+            'payments' => $payments,
+            'parentInvs' => $parentInvs,
+        ]);
+    }
 }

@@ -187,9 +187,9 @@ class BaseController extends Controller
         $permissionName = $controllerName . '/' . $actionName;
 
         if (!Yii::$app->user->can($permissionName)) {
-            // อนุโลมสิทธิ์ Export Excel หน้าจัดการเอกสาร (invoice/export-excel) หากมีสิทธิ์ invoice/index
-            if ($controllerName == 'invoice' && $actionName == 'exportexcel') {
-                if (Yii::$app->user->can('invoice/index') || \backend\models\User::isUserAdmin()) {
+            // อนุโลมสิทธิ์ Export Excel และพิมพ์ใบสำคัญรับ (Receipt Voucher) หากมีสิทธิ์ invoice/index
+            if ($controllerName == 'invoice' && in_array($actionName, ['exportexcel', 'receiptvoucher'], true)) {
+                if (Yii::$app->user->can('invoice/index') || Yii::$app->user->can('invoice/payment') || \backend\models\User::isUserAdmin()) {
                     return parent::beforeAction($action);
                 }
             }
