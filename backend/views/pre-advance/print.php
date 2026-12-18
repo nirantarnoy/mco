@@ -130,11 +130,12 @@ $formatter = \Yii::$app->formatter;
                         }
 
                         if ($vatAmt == 0) {
-                            if ($totNetAmt > $valBeforeVat && $valBeforeVat > 0) {
-                                $vatAmt = $totNetAmt - $valBeforeVat;
-                            } elseif ($isVendorVat || ($m->vat_percent ?? 0) > 0 || (isset($m->vat_type) && $m->vat_type > 0)) {
-                                $vatAmt = round($valBeforeVat * 0.07, 2);
+                            if ($totNetAmt > ($valBeforeVat + 0.01) && $valBeforeVat > 0) {
+                                $vatAmt = round($totNetAmt - $valBeforeVat, 2);
+                            } elseif ((float)($m->vat_percent ?? 0) > 0) {
+                                $vatAmt = round($valBeforeVat * ((float)$m->vat_percent / 100), 2);
                             }
+                            // ห้ามบังคับคิด VAT 7% จาก vendor.is_vat หากในเอกสาร None PR กำหนด VAT = 0% (ไม่มี VAT)
                         }
 
                         $finalTotal = $totNetAmt > 0 ? $totNetAmt : ($valBeforeVat + $vatAmt - $taxAmt);
