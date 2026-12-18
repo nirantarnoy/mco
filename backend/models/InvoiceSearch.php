@@ -12,6 +12,9 @@ use backend\models\Invoice;
 class InvoiceSearch extends Invoice
 {
     public $globalSearch;
+    public $date_from;
+    public $date_to;
+    public $ref_search;
 
     /**
      * {@inheritdoc}
@@ -20,7 +23,7 @@ class InvoiceSearch extends Invoice
     {
         return [
             [['id', 'status', 'created_by', 'updated_by', 'job_id', 'payment_term_id', 'quotation_id', 'pay_for_emp_id', 'customer_id'], 'integer'],
-            [['invoice_type', 'invoice_number', 'invoice_date', 'customer_code', 'customer_name', 'customer_address', 'customer_tax_id', 'po_number', 'po_date', 'credit_terms', 'due_date', 'total_amount_text', 'payment_due_date', 'check_due_date', 'notes', 'created_at', 'updated_at', 'special_note', 'globalSearch'], 'safe'],
+            [['invoice_type', 'invoice_number', 'invoice_date', 'customer_code', 'customer_name', 'customer_address', 'customer_tax_id', 'po_number', 'po_date', 'credit_terms', 'due_date', 'total_amount_text', 'payment_due_date', 'check_due_date', 'notes', 'created_at', 'updated_at', 'special_note', 'globalSearch', 'date_from', 'date_to', 'ref_search'], 'safe'],
             [['subtotal', 'discount_percent', 'discount_amount', 'vat_percent', 'vat_amount', 'total_amount'], 'number'],
         ];
     }
@@ -109,6 +112,45 @@ class InvoiceSearch extends Invoice
 
         if ($this->invoice_date) {
             $query->andFilterWhere(['invoice_date' => $this->invoice_date]);
+        }
+
+        // กรองช่วงวันที่ (วันที่ - ถึงวันที่)
+        if (!empty($this->date_from)) {
+            $query->andWhere(['>=', 'invoice_date', $this->date_from]);
+        }
+        if (!empty($this->date_to)) {
+            $query->andWhere(['<=', 'invoice_date', $this->date_to]);
+        }
+
+        // กรองเอกสารอ้างอิง (อ้างอิงใบแจ้งหนี้, PO, RY-QT, Job No.)
+        if (!empty($this->ref_search)) {
+            $refTerm = trim((string)$this->ref_search);
+            $refRelChildIds = InvoiceRelation::find()
+                ->alias('ir')
+                ->innerJoin('invoices p', 'ir.parent_invoice_id = p.id')
+                ->where(['or',
+                    ['like', 'p.invoice_number', $refTerm],
+                    ['like', 'p.po_number', $refTerm],
+                ])
+                ->select('ir.child_invoice_id')
+                ->column();
+            $refQtIds = (new \yii\db\Query())->select('id')->from('quotation')->where(['like', 'quotation_no', $refTerm])->column();
+            $refJobIds = (new \yii\db\Query())->select('id')->from('job')->where(['like', 'job_no', $refTerm])->column();
+
+            $refCond = [
+                'or',
+                ['like', 'po_number', $refTerm],
+            ];
+            if (!empty($refRelChildIds)) {
+                $refCond[] = ['in', 'id', $refRelChildIds];
+            }
+            if (!empty($refQtIds)) {
+                $refCond[] = ['in', 'quotation_id', $refQtIds];
+            }
+            if (!empty($refJobIds)) {
+                $refCond[] = ['in', 'job_id', $refJobIds];
+            }
+            $query->andWhere($refCond);
         }
 
         if ($this->globalSearch) {

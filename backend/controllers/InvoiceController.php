@@ -1971,4 +1971,105 @@ class InvoiceController extends BaseController
         $writer->save('php://output');
         exit;
     }
+
+    /**
+     * ส่งออกรายการเอกสาร (ใบแจ้งหนี้ / ใบวางบิล / ใบกำกับภาษี / ใบเสร็จ) เป็นไฟล์ Excel ตามตัวกรอง
+     */
+    public function actionExportExcel()
+    {
+        $searchModel = new \backend\models\InvoiceSearch();
+        $dataProvider = $searchModel->search(Yii::$app->request->queryParams);
+        $dataProvider->pagination = false;
+        $models = $dataProvider->models;
+
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('เอกสาร');
+
+        $headers = [
+            'A1' => 'ลำดับ',
+            'B1' => 'ประเภทเอกสาร',
+            'C1' => 'เลขที่เอกสาร',
+            'D1' => 'อ้างอิงเอกสาร',
+            'E1' => 'เลขที่ PO',
+            'F1' => 'วันที่',
+            'G1' => 'ชื่อลูกค้า',
+            'H1' => 'ยอดก่อน VAT',
+            'I1' => 'VAT',
+            'J1' => 'รวมทั้งสิ้น',
+            'K1' => 'สถานะ',
+        ];
+        foreach ($headers as $cell => $text) {
+            $sheet->setCellValue($cell, $text);
+        }
+        $sheet->getStyle('A1:K1')->getFont()->setBold(true);
+
+        $typeMap = [
+            'quotation' => 'ใบแจ้งหนี้',
+            'bill_placement' => 'ใบวางบิล',
+            'tax_invoice' => 'ใบกำกับภาษี',
+            'receipt' => 'ใบเสร็จ',
+        ];
+
+        $row = 2;
+        $sumSub = 0;
+        $sumVat = 0;
+        $sumTotal = 0;
+        foreach ($models as $idx => $m) {
+            // ดึงเลขอ้างอิงเอกสาร (parent invoice หรือ quotation)
+            $refText = '';
+            $parents = \backend\models\InvoiceRelation::find()
+                ->alias('ir')
+                ->innerJoin('invoices p', 'ir.parent_invoice_id = p.id')
+                ->where(['ir.child_invoice_id' => $m->id])
+                ->select('p.invoice_number')
+                ->column();
+            if (!empty($parents)) {
+                $refText = implode(', ', $parents);
+            } elseif (!empty($m->quotation_id)) {
+                $qt = \backend\models\Quotation::findOne($m->quotation_id);
+                if ($qt) {
+                    $refText = $qt->quotation_no;
+                }
+            }
+
+            $sumSub += (float)$m->subtotal;
+            $sumVat += (float)$m->vat_amount;
+            $sumTotal += (float)$m->total_amount;
+
+            $sheet->setCellValue('A' . $row, $idx + 1);
+            $sheet->setCellValue('B' . $row, $typeMap[$m->invoice_type] ?? $m->invoice_type);
+            $sheet->setCellValue('C' . $row, $m->invoice_number);
+            $sheet->setCellValue('D' . $row, $refText ?: '-');
+            $sheet->setCellValue('E' . $row, $m->po_number ?: '-');
+            $sheet->setCellValue('F' . $row, $m->invoice_date ? date('d/m/Y', strtotime($m->invoice_date)) : '-');
+            $sheet->setCellValue('G' . $row, $m->customer_name ?: '-');
+            $sheet->setCellValue('H' . $row, (float)$m->subtotal);
+            $sheet->setCellValue('I' . $row, (float)$m->vat_amount);
+            $sheet->setCellValue('J' . $row, (float)$m->total_amount);
+            $sheet->setCellValue('K' . $row, ((int)$m->status === 0) ? 'ยกเลิก' : 'ใช้งาน');
+            $row++;
+        }
+
+        // แถวรวม
+        $sheet->setCellValue('G' . $row, 'รวมทั้งสิ้น (' . count($models) . ' รายการ)');
+        $sheet->setCellValue('H' . $row, $sumSub);
+        $sheet->setCellValue('I' . $row, $sumVat);
+        $sheet->setCellValue('J' . $row, $sumTotal);
+        $sheet->getStyle('A' . $row . ':K' . $row)->getFont()->setBold(true);
+        $sheet->getStyle('H2:J' . $row)->getNumberFormat()->setFormatCode('#,##0.00');
+
+        foreach (range('A', 'K') as $colId) {
+            $sheet->getColumnDimension($colId)->setAutoSize(true);
+        }
+
+        $filename = 'invoices_' . ($searchModel->invoice_type ?: 'all') . '_' . date('Ymd_His') . '.xlsx';
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment;filename="' . $filename . '"');
+        header('Cache-Control: max-age=0');
+
+        $writer = new Xlsx($spreadsheet);
+        $writer->save('php://output');
+        exit;
+    }
 }

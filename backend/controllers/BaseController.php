@@ -187,6 +187,13 @@ class BaseController extends Controller
         $permissionName = $controllerName . '/' . $actionName;
 
         if (!Yii::$app->user->can($permissionName)) {
+            // อนุโลมสิทธิ์ Export Excel หน้าจัดการเอกสาร (invoice/export-excel) หากมีสิทธิ์ invoice/index
+            if ($controllerName == 'invoice' && $actionName == 'exportexcel') {
+                if (Yii::$app->user->can('invoice/index') || \backend\models\User::isUserAdmin()) {
+                    return parent::beforeAction($action);
+                }
+            }
+
             // อนุโลมสิทธิ์พิมพ์ชุด 50 ทวิ (wht/print-batch) และยกเลิก (wht/cancel) หากมีสิทธิ์ใช้งาน WHT อยู่แล้ว
             if ($controllerName == 'wht' && in_array($actionName, ['printbatch', 'cancel'], true)) {
                 if (Yii::$app->user->can('wht/report') || Yii::$app->user->can('wht/print') || Yii::$app->user->can('wht/update') || Yii::$app->user->can('wht/index') || \backend\models\User::isUserAdmin()) {
