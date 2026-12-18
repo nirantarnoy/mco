@@ -307,6 +307,8 @@ class ProductController extends BaseController
                         $model_journal_trans->remark = 'ปรับปรุงยอดสต๊อกตอนแก้ไขสินค้า [' . $model->code . ']';
                         $model_journal_trans->trans_type_id = \backend\models\JournalTrans::TRANS_TYPE_ADJUST_STOCK;
                         $model_journal_trans->status = \backend\models\JournalTrans::STATUS_APPROVED;
+                        $model_journal_trans->approve_by = \Yii::$app->user->id;
+                        $model_journal_trans->approve_date = date('Y-m-d H:i:s');
                         $model_journal_trans->stock_type_id = \backend\models\JournalTrans::STOCK_TYPE_IN;
                         $model_journal_trans->warehouse_id = 0;
 
@@ -375,6 +377,8 @@ class ProductController extends BaseController
                                 $model_journal_trans_rm->remark = 'ลบรายการคลังสินค้าออกจากสินค้า [' . $model->code . ']';
                                 $model_journal_trans_rm->trans_type_id = \backend\models\JournalTrans::TRANS_TYPE_ADJUST_STOCK;
                                 $model_journal_trans_rm->status = \backend\models\JournalTrans::STATUS_APPROVED;
+                                $model_journal_trans_rm->approve_by = \Yii::$app->user->id;
+                                $model_journal_trans_rm->approve_date = date('Y-m-d H:i:s');
                                 $model_journal_trans_rm->stock_type_id = \backend\models\JournalTrans::STOCK_TYPE_OUT;
                                 $model_journal_trans_rm->warehouse_id = $stock_record->warehouse_id;
 

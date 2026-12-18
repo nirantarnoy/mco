@@ -473,8 +473,11 @@ class JournalTrans extends ActiveRecord
                     throw new \Exception("Failed to save transaction status.");
                 }
 
-                // Process stock movements
-                $this->processStockMovements();
+                // Process stock movements (ป้องกันการตัด/เพิ่มสต๊อกซ้ำหากมี stock_trans ของเอกสารนี้อยู่แล้ว)
+                $alreadyPosted = StockTrans::find()->where(['journal_trans_id' => $this->id])->exists();
+                if (!$alreadyPosted) {
+                    $this->processStockMovements();
+                }
 
                 $transaction->commit();
                 return true;
