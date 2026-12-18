@@ -17,6 +17,8 @@ $totalExtras = 0.0;
 $paymentDate = $invoice->invoice_date;
 $paymentMethods = [];
 $bankDetails = [];
+$chequeNo = '';
+$dueDate = $invoice->due_date ?: $invoice->check_due_date;
 $extraRows = [];
 
 foreach ($payments as $p) {
@@ -29,6 +31,9 @@ foreach ($payments as $p) {
     }
     if (!empty($p->bank_name)) {
         $bankDetails[] = trim($p->bank_name . ($p->account_number ? ' ' . $p->account_number : ''));
+    }
+    if ($p->hasAttribute('cheque_no') && !empty($p->cheque_no)) {
+        $chequeNo = $p->cheque_no;
     }
     if (method_exists($p, 'getExtras')) {
         foreach ($p->extras as $ex) {
@@ -46,24 +51,57 @@ foreach ($payments as $p) {
 $paymentMethods = array_values(array_unique($paymentMethods));
 $bankDetails = array_values(array_unique($bankDetails));
 
-// ยอดรวมฝั่ง Credit (ยอดใบเสร็จ หรือยอดรับจริง + รายการหัก)
 $creditTotal = ($totalReceived + $totalExtras) > 0 ? ($totalReceived + $totalExtras) : (float)$invoice->total_amount;
 $debitCash = $totalReceived > 0 ? $totalReceived : (float)$invoice->total_amount;
 
-$amountText = \backend\models\PurchReq::numtothai(number_format($creditTotal, 2, '.', ''));
-$isCashOrTransfer = true;
-$isCheque = false;
+$isCash = false;
+$isBankOrCheque = false;
 foreach ($paymentMethods as $pm) {
-    if (mb_stripos($pm, 'เช็ค') !== false || mb_stripos($pm, 'cheque') !== false) {
-        $isCheque = true;
-        $isCashOrTransfer = false;
+    if (mb_stripos($pm, 'เงินสด') !== false || mb_stripos($pm, 'cash') !== false) {
+        $isCash = true;
+    } else {
+        $isBankOrCheque = true;
     }
+}
+if (!$isCash && !$isBankOrCheque) {
+    $isBankOrCheque = true;
+}
+
+$receivedForText = $invoice->invoice_number;
+if (!empty($parentInvs)) {
+    $receivedForText .= ' (' . implode(', ', $parentInvs) . ')';
 }
 
 $preparedBy = '';
 if (!Yii::$app->user->isGuest) {
     $preparedBy = \backend\models\User::findEmployeeNameByUserId(Yii::$app->user->id) ?: Yii::$app->user->identity->username;
 }
+
+// สร้างแถวตารางบัญชี (Code Acc. | Code Bill | Description | Debit | Credit)
+$postingRows = [];
+$postingRows[] = [
+    'code_acc' => $isCash ? '1111-01' : '1112-01',
+    'code_bill' => $invoice->invoice_number,
+    'desc' => ($isCash ? 'เงินสด' : 'เงินฝากธนาคาร') . (!empty($bankDetails) ? ' ' . implode(', ', $bankDetails) : ''),
+    'debit' => $debitCash,
+    'credit' => null,
+];
+foreach ($extraRows as $er) {
+    $postingRows[] = [
+        'code_acc' => '',
+        'code_bill' => '',
+        'desc' => $er['name'],
+        'debit' => $er['amount'] > 0 ? $er['amount'] : null,
+        'credit' => $er['amount'] < 0 ? abs($er['amount']) : null,
+    ];
+}
+$postingRows[] = [
+    'code_acc' => '1130-01',
+    'code_bill' => !empty($parentInvs) ? implode(', ', $parentInvs) : $invoice->invoice_number,
+    'desc' => 'ลูกหนี้การค้า - ' . $invoice->customer_name,
+    'debit' => null,
+    'credit' => $creditTotal,
+];
 ?>
 <!DOCTYPE html>
 <html lang="th">
@@ -73,7 +111,7 @@ if (!Yii::$app->user->isGuest) {
     <style>
         @page {
             size: A4 portrait;
-            margin: 10mm;
+            margin: 12mm;
         }
         body {
             font-family: 'THSarabunNew', 'Sarabun', Arial, sans-serif;
@@ -103,102 +141,96 @@ if (!Yii::$app->user->isGuest) {
         }
         .page {
             width: 210mm;
-            min-height: 277mm;
             margin: 15px auto;
             background: #fff;
             padding: 12mm;
             box-sizing: border-box;
             box-shadow: 0 2px 12px rgba(0,0,0,0.1);
         }
-        .header-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
-            margin-bottom: 12px;
+        .header-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 10px;
         }
-        .title-center {
-            text-align: center;
-            flex: 1;
+        .header-table td {
+            vertical-align: top;
         }
         .title-main {
-            font-size: 18pt;
+            font-size: 19pt;
             font-weight: bold;
-            letter-spacing: 1px;
-        }
-        .title-sub {
-            font-size: 13pt;
-        }
-        .doc-meta {
-            width: 220px;
-            font-size: 13pt;
-        }
-        .doc-meta table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-        .doc-meta td {
-            padding: 2px 4px;
-        }
-        .meta-val {
-            border-bottom: 1px solid #000;
             text-align: center;
-            font-weight: bold;
+            letter-spacing: 0.5px;
         }
-        .info-grid {
+        .info-table {
             width: 100%;
             border-collapse: collapse;
-            margin-bottom: 12px;
-            font-size: 13pt;
+            margin-bottom: 14px;
+            font-size: 14pt;
         }
-        .info-grid td {
+        .info-table td {
             padding: 4px 6px;
             vertical-align: bottom;
         }
-        .line-val {
+        .ul {
             border-bottom: 1px solid #000;
         }
-        .section-title {
-            font-weight: bold;
-            font-size: 13.5pt;
-            margin: 10px 0 6px 0;
-            border-left: 3px solid #000;
-            padding-left: 8px;
+        .radio-dot {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border: 1.5px solid #000;
+            border-radius: 50%;
+            margin-right: 5px;
+            vertical-align: middle;
+            position: relative;
+            top: -1px;
         }
-        table.data-table {
+        .radio-dot.checked {
+            background: #000;
+            box-shadow: inset 0 0 0 2px #fff;
+        }
+        table.voucher-table {
             width: 100%;
             border-collapse: collapse;
-            font-size: 12.5pt;
-            margin-bottom: 12px;
+            border: 2px solid #000;
+            font-size: 13.5pt;
         }
-        table.data-table th, table.data-table td {
+        table.voucher-table th {
             border: 1px solid #000;
-            padding: 5px 8px;
-        }
-        table.data-table th {
-            background: #e9ecef;
+            border-bottom: 2px solid #000;
+            padding: 6px 8px;
             text-align: center;
             font-weight: bold;
+            background: #fff;
+        }
+        table.voucher-table td {
+            border: 1px solid #000;
+            padding: 5px 8px;
+            height: 28px;
         }
         .text-right { text-align: right; }
         .text-center { text-align: center; }
-        .sign-table {
+        .sign-wrapper {
+            margin-top: 16px;
+            border: 3px double #000;
+        }
+        table.sign-table {
             width: 100%;
             border-collapse: collapse;
-            margin-top: 24px;
-            font-size: 12.5pt;
+            font-size: 13pt;
         }
-        .sign-table td {
+        table.sign-table td {
             border: 1px solid #000;
             width: 25%;
-            height: 85px;
+            height: 90px;
             vertical-align: bottom;
             text-align: center;
-            padding-bottom: 8px;
+            padding-bottom: 6px;
         }
         @media print {
             body { background: #fff; }
             .toolbar { display: none !important; }
-            .page { margin: 0; box-shadow: none; width: 100%; min-height: auto; padding: 0; }
+            .page { margin: 0; box-shadow: none; width: 100%; padding: 0; }
         }
     </style>
 </head>
@@ -206,149 +238,115 @@ if (!Yii::$app->user->isGuest) {
 
 <div class="toolbar">
     <div>
-        <strong>RECEIPT VOUCHER (ใบสำคัญรับ)</strong> — <?= Html::encode($rvNo) ?> (อ้างอิง <?= Html::encode($invoice->invoice_number) ?>)
+        <strong>RECEIPT VOUCHER</strong> — <?= Html::encode($rvNo) ?> (อ้างอิง <?= Html::encode($invoice->invoice_number) ?>)
     </div>
-    <button type="button" onclick="window.print()">🖨️ พิมพ์ใบสำคัญรับ (RV)</button>
+    <button type="button" onclick="window.print()">🖨️ พิมพ์ Receipt Voucher</button>
 </div>
 
 <div class="page">
-    <div class="header-row">
-        <div style="width: 150px;">
-            <img src="<?= Yii::$app->request->baseUrl ?>/uploads/logo/mco_logo_2.png" style="max-width: 130px;" alt="MCO">
-        </div>
-        <div class="title-center">
-            <div class="title-main">RECEIPT VOUCHER</div>
-            <div class="title-sub">(ใบสำคัญรับ / รายละเอียดการรับเงินและการลงบัญชี)</div>
-        </div>
-        <div class="doc-meta">
-            <table>
-                <tr>
-                    <td style="width: 65px; font-weight: bold;">RV No.</td>
-                    <td class="meta-val"><?= Html::encode($rvNo) ?></td>
-                </tr>
-                <tr>
-                    <td style="font-weight: bold;">Date</td>
-                    <td class="meta-val"><?= $paymentDate ? date('d/m/Y', strtotime($paymentDate)) : date('d/m/Y') ?></td>
-                </tr>
-            </table>
-        </div>
-    </div>
-
-    <table class="info-grid">
+    <!-- Header: Logo | RECEIPT VOUCHER | RV No. / Date -->
+    <table class="header-table">
         <tr>
-            <td style="width: 120px; font-weight: bold;">Received From</td>
-            <td class="line-val" colspan="3"><strong><?= Html::encode($invoice->customer_name) ?></strong></td>
+            <td style="width: 24%;">
+                <img src="<?= Yii::$app->request->baseUrl ?>/uploads/logo/mco_logo_2.png" style="max-width: 145px;" alt="MCO">
+            </td>
+            <td style="width: 46%; padding-top: 4px;">
+                <div class="title-main">RECEIPT VOUCHER</div>
+            </td>
+            <td style="width: 30%;">
+                <table style="width: 100%; border-collapse: collapse; font-size: 14pt;">
+                    <tr>
+                        <td style="width: 65px; text-align: right; padding: 3px 6px; font-weight: bold;">RV No.</td>
+                        <td class="ul text-center" style="font-weight: bold; padding: 3px 4px;"><?= Html::encode($rvNo) ?></td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: right; padding: 3px 6px; font-weight: bold;">Date</td>
+                        <td class="ul text-center" style="padding: 3px 4px;"><?= $paymentDate ? date('d/m/Y', strtotime($paymentDate)) : date('d/m/Y') ?></td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+
+    <!-- Form Fields matching MCO Excel template -->
+    <table class="info-table">
+        <tr>
+            <td style="width: 90px; font-weight: bold;">Name</td>
+            <td class="ul" colspan="4" style="font-weight: bold;"><?= Html::encode($invoice->customer_name) ?></td>
         </tr>
         <tr>
             <td style="font-weight: bold;">By</td>
-            <td style="width: 300px;">
-                <?= $isCashOrTransfer ? '◉' : '○' ?> Cash/TR/TT &nbsp;&nbsp;
-                <?= $isCheque ? '◉' : '○' ?> Cheque
-                <?php if (!empty($paymentMethods)): ?>
-                    (<?= Html::encode(implode(', ', $paymentMethods)) ?>)
-                <?php endif; ?>
+            <td style="width: 110px;">
+                <span class="radio-dot <?= $isCash ? 'checked' : '' ?>"></span> Cash
             </td>
-            <td style="width: 110px; font-weight: bold;">Receipt No.</td>
-            <td class="line-val"><?= Html::encode($invoice->invoice_number) ?></td>
+            <td style="width: 170px;">
+                <span class="radio-dot <?= $isBankOrCheque ? 'checked' : '' ?>"></span> Bank of Cheque
+            </td>
+            <td class="ul" colspan="2"><?= Html::encode(implode(', ', $bankDetails)) ?></td>
+        </tr>
+        <tr>
+            <td></td>
+            <td style="text-align: right; font-weight: bold;">Cheque No.</td>
+            <td class="ul"><?= Html::encode($chequeNo) ?></td>
+            <td style="width: 115px; text-align: right; font-weight: bold;">Due Date</td>
+            <td class="ul text-center"><?= $dueDate ? date('d/m/Y', strtotime($dueDate)) : '' ?></td>
         </tr>
         <tr>
             <td style="font-weight: bold;">Amount</td>
-            <td class="line-val"><strong><?= number_format($creditTotal, 2) ?></strong> บาท (<?= Html::encode($amountText) ?>)</td>
-            <td style="font-weight: bold;">Ref. INV / PO</td>
-            <td class="line-val"><?= Html::encode(!empty($parentInvs) ? implode(', ', $parentInvs) : ($invoice->po_number ?: '-')) ?></td>
+            <td class="ul text-right" colspan="2" style="font-weight: bold;"><?= number_format($creditTotal, 2) ?></td>
+            <td style="text-align: right; font-weight: bold;">Received For</td>
+            <td class="ul"><?= Html::encode($receivedForText) ?></td>
         </tr>
     </table>
 
-    <!-- รายละเอียดการรับเงินจากตาราง invoice_payment_receipt -->
-    <div class="section-title">รายละเอียดการบันทึกรับเงิน (Payment Receipt Details)</div>
-    <table class="data-table">
+    <!-- Main 5-column Accounting Table -->
+    <table class="voucher-table">
         <thead>
             <tr>
-                <th style="width: 45px;">#</th>
-                <th style="width: 100px;">วันที่รับเงิน</th>
-                <th style="width: 140px;">ช่องทางรับเงิน</th>
-                <th>ธนาคาร / หมายเหตุ</th>
-                <th style="width: 130px;">จำนวนเงินที่รับ</th>
+                <th style="width: 13%;">Code Acc.</th>
+                <th style="width: 15%;">Code Bill</th>
+                <th style="width: 44%;">Description</th>
+                <th style="width: 14%;">Debit</th>
+                <th style="width: 14%;">Credit</th>
             </tr>
         </thead>
         <tbody>
-            <?php if (!empty($payments)): ?>
-                <?php foreach ($payments as $idx => $p): ?>
-                    <tr>
-                        <td class="text-center"><?= $idx + 1 ?></td>
-                        <td class="text-center"><?= $p->payment_date ? date('d/m/Y', strtotime($p->payment_date)) : '-' ?></td>
-                        <td class="text-center"><?= Html::encode($p->payment_method ?: '-') ?></td>
-                        <td><?= Html::encode(trim(($p->bank_name ?: '') . ' ' . ($p->note ?: ''))) ?: '-' ?></td>
-                        <td class="text-right"><?= number_format((float)$p->amount, 2) ?></td>
-                    </tr>
-                <?php endforeach; ?>
-            <?php else: ?>
+            <?php
+            $minRows = 10;
+            $rowCount = max($minRows, count($postingRows));
+            for ($i = 0; $i < $rowCount; $i++):
+                $r = $postingRows[$i] ?? null;
+            ?>
                 <tr>
-                    <td colspan="5" class="text-center" style="color: #666;">ยังไม่มีการบันทึกรับเงินในใบเสร็จนี้ (แสดงยอดตามใบเสร็จรับเงิน <?= number_format((float)$invoice->total_amount, 2) ?> บาท)</td>
-                </tr>
-            <?php endif; ?>
-        </tbody>
-    </table>
-
-    <!-- การลงบันทึกบัญชี (Accounting Posting) -->
-    <div class="section-title">การลงบันทึกบัญชี (Accounting Posting)</div>
-    <table class="data-table">
-        <thead>
-            <tr>
-                <th style="width: 100px;">Code Acc.</th>
-                <th>Description</th>
-                <th style="width: 130px;">Debit</th>
-                <th style="width: 130px;">Credit</th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr>
-                <td class="text-center">1112-01</td>
-                <td>เงินฝากธนาคาร / เงินสดรับ <?= !empty($bankDetails) ? '(' . Html::encode(implode(', ', $bankDetails)) . ')' : '' ?></td>
-                <td class="text-right"><?= number_format($debitCash, 2) ?></td>
-                <td class="text-right"></td>
-            </tr>
-            <?php foreach ($extraRows as $er): ?>
-                <tr>
-                    <td class="text-center"></td>
-                    <td><?= Html::encode($er['name']) ?></td>
-                    <td class="text-right"><?= $er['amount'] > 0 ? number_format($er['amount'], 2) : '' ?></td>
-                    <td class="text-right"><?= $er['amount'] < 0 ? number_format(abs($er['amount']), 2) : '' ?></td>
-                </tr>
-            <?php endforeach; ?>
-            <tr>
-                <td class="text-center">1130-01</td>
-                <td>ลูกหนี้การค้า — <?= Html::encode($invoice->customer_name) ?> (<?= Html::encode($invoice->invoice_number) ?>)</td>
-                <td class="text-right"></td>
-                <td class="text-right"><?= number_format($creditTotal, 2) ?></td>
-            </tr>
-            <?php for ($e = 0; $e < 4; $e++): ?>
-                <tr>
-                    <td>&nbsp;</td>
-                    <td></td>
-                    <td></td>
-                    <td></td>
+                    <td class="text-center"><?= $r ? Html::encode($r['code_acc']) : '' ?></td>
+                    <td class="text-center"><?= $r ? Html::encode($r['code_bill']) : '' ?></td>
+                    <td><?= $r ? Html::encode($r['desc']) : '' ?></td>
+                    <td class="text-right"><?= ($r && $r['debit'] !== null) ? number_format((float)$r['debit'], 2) : '' ?></td>
+                    <td class="text-right"><?= ($r && $r['credit'] !== null) ? number_format((float)$r['credit'], 2) : '' ?></td>
                 </tr>
             <?php endfor; ?>
-            <tr style="font-weight: bold; background: #f8f9fa;">
-                <td colspan="2" class="text-right">Total</td>
+            <tr style="font-weight: bold;">
+                <td colspan="3" class="text-right">Total</td>
                 <td class="text-right"><?= number_format($creditTotal, 2) ?></td>
                 <td class="text-right"><?= number_format($creditTotal, 2) ?></td>
             </tr>
         </tbody>
     </table>
 
-    <table class="sign-table">
-        <tr>
-            <td>
-                <div style="margin-bottom: 4px; font-weight: bold;"><?= Html::encode($preparedBy) ?></div>
-                Prepared by
-            </td>
-            <td>Checked by</td>
-            <td>Authorized by</td>
-            <td>Received by</td>
-        </tr>
-    </table>
+    <!-- 4 Signature Boxes in exact order -->
+    <div class="sign-wrapper">
+        <table class="sign-table">
+            <tr>
+                <td>Received by</td>
+                <td>
+                    <div style="margin-bottom: 4px; font-weight: bold;"><?= Html::encode($preparedBy) ?></div>
+                    Prepared by
+                </td>
+                <td>Checker by</td>
+                <td>Authorized by</td>
+            </tr>
+        </table>
+    </div>
 </div>
 
 </body>
