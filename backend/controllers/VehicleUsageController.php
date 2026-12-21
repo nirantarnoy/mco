@@ -963,4 +963,59 @@ class VehicleUsageController extends Controller
             'rateHistories' => $rateHistories,
         ]);
     }
+
+    /**
+     * นำเข้าข้อมูล Master Data (รถยนต์ & พนักงานผู้ใช้รถ) จากไฟล์ backend/data/vehicle_master_import.json
+     * ข้ามรายการที่มีอยู่แล้วอัตโนมัติ (ไม่สร้างข้อมูลซ้ำ)
+     */
+    public function actionImportMasterFromJson()
+    {
+        Vehicle::ensureTable();
+        VehicleDriverRate::ensureTable();
+
+        $jsonPath = Yii::getAlias('@backend/data/vehicle_master_import.json');
+        if (!file_exists($jsonPath)) {
+            Yii::$app->session->setFlash('error', 'ไม่พบไฟล์ backend/data/vehicle_master_import.json');
+            return $this->redirect(['vehicles']);
+        }
+
+        $data = json_decode(file_get_contents($jsonPath), true);
+        if (!is_array($data)) {
+            Yii::$app->session->setFlash('error', 'ไฟล์ JSON ไม่ถูกต้อง');
+            return $this->redirect(['vehicles']);
+        }
+
+        $addedVehicles = 0;
+        foreach ($data['vehicles'] ?? [] as $vRow) {
+            $plate = trim((string)($vRow['license_plate'] ?? ''));
+            if ($plate === '') continue;
+            if (!Vehicle::find()->where(['license_plate' => $plate])->exists()) {
+                $v = new Vehicle();
+                $v->license_plate = $plate;
+                $v->fuel_rate = (float)($vRow['fuel_rate'] ?? 5.0);
+                $v->status = 1;
+                if ($v->save(false)) {
+                    $addedVehicles++;
+                }
+            }
+        }
+
+        $addedDrivers = 0;
+        foreach ($data['drivers'] ?? [] as $dRow) {
+            $dName = trim((string)($dRow['driver_name'] ?? ''));
+            if ($dName === '') continue;
+            if (!VehicleDriverRate::find()->where(['driver_name' => $dName])->exists()) {
+                $d = new VehicleDriverRate();
+                $d->driver_name = $dName;
+                $d->daily_rate = (float)($dRow['daily_rate'] ?? 0.0);
+                $d->status = 1;
+                if ($d->save(false)) {
+                    $addedDrivers++;
+                }
+            }
+        }
+
+        Yii::$app->session->setFlash('success', "นำเข้า Master Data จาก JSON เรียบร้อยแล้ว: เพิ่มรถใหม่ {$addedVehicles} คัน, เพิ่มผู้ใช้รถใหม่ {$addedDrivers} คน (ข้ามรายการที่มีอยู่แล้วอัตโนมัติ)");
+        return $this->redirect(['vehicles']);
+    }
 }

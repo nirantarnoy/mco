@@ -1,0 +1,345 @@
+{
+  "source_file": "บันทึกการใช้รถ (2).xlsx",
+  "generated_at": "2026-12-21",
+  "vehicles_count": 11,
+  "drivers_count": 56,
+  "vehicles": [
+    {
+      "license_plate": "กฉ 2432",
+      "fuel_rate": 7.0,
+      "status": 1
+    },
+    {
+      "license_plate": "กน 4848",
+      "fuel_rate": 5.0,
+      "status": 1
+    },
+    {
+      "license_plate": "กม 9414",
+      "fuel_rate": 5.0,
+      "status": 1
+    },
+    {
+      "license_plate": "กล 9414",
+      "fuel_rate": 5.0,
+      "status": 1
+    },
+    {
+      "license_plate": "ขข 9414",
+      "fuel_rate": 5.0,
+      "status": 1
+    },
+    {
+      "license_plate": "ขล 7277",
+      "fuel_rate": 5.0,
+      "status": 1
+    },
+    {
+      "license_plate": "งข 9843",
+      "fuel_rate": 5.0,
+      "status": 1
+    },
+    {
+      "license_plate": "นข 9712",
+      "fuel_rate": 7.0,
+      "status": 1
+    },
+    {
+      "license_plate": "บล 1057",
+      "fuel_rate": 7.0,
+      "status": 1
+    },
+    {
+      "license_plate": "ผข 3300",
+      "fuel_rate": 7.0,
+      "status": 1
+    },
+    {
+      "license_plate": "ผค 8258",
+      "fuel_rate": 7.0,
+      "status": 1
+    }
+  ],
+  "drivers": [
+    {
+      "driver_name": "Adisak",
+      "daily_rate": 0.0,
+      "status": 1
+    },
+    {
+      "driver_name": "กฤษณพงศ์",
+      "daily_rate": 1500.0,
+      "status": 1
+    },
+    {
+      "driver_name": "จำนงค์",
+      "daily_rate": 0.0,
+      "status": 1
+    },
+    {
+      "driver_name": "ณปภัช",
+      "daily_rate": 0.0,
+      "status": 1
+    },
+    {
+      "driver_name": "ณัฏฐชัย",
+      "daily_rate": 2500.0,
+      "status": 1
+    },
+    {
+      "driver_name": "ทีมงาน",
+      "daily_rate": 0.0,
+      "status": 1
+    },
+    {
+      "driver_name": "ทีมงานผรม",
+      "daily_rate": 0.0,
+      "status": 1
+    },
+    {
+      "driver_name": "นันทชัย",
+      "daily_rate": 0.0,
+      "status": 1
+    },
+    {
+      "driver_name": "น้องฝึกงาน",
+      "daily_rate": 0.0,
+      "status": 1
+    },
+    {
+      "driver_name": "ป้าหมวย",
+      "daily_rate": 0.0,
+      "status": 1
+    },
+    {
+      "driver_name": "ป้าหมวย พี่เล็ก",
+      "daily_rate": 0.0,
+      "status": 1
+    },
+    {
+      "driver_name": "ป๋อง",
+      "daily_rate": 0.0,
+      "status": 1
+    },
+    {
+      "driver_name": "ผรม.-01",
+      "daily_rate": 1000.0,
+      "status": 1
+    },
+    {
+      "driver_name": "ผรม.-02",
+      "daily_rate": 1000.0,
+      "status": 1
+    },
+    {
+      "driver_name": "ผรม.-03",
+      "daily_rate": 1000.0,
+      "status": 1
+    },
+    {
+      "driver_name": "ผรม.-04",
+      "daily_rate": 1000.0,
+      "status": 1
+    },
+    {
+      "driver_name": "ผรม.-05",
+      "daily_rate": 1000.0,
+      "status": 1
+    },
+    {
+      "driver_name": "ผรม.-06",
+      "daily_rate": 1000.0,
+      "status": 1
+    },
+    {
+      "driver_name": "ผรม.-07",
+      "daily_rate": 1000.0,
+      "status": 1
+    },
+    {
+      "driver_name": "ผรม.-08",
+      "daily_rate": 1000.0,
+      "status": 1
+    },
+    {
+      "driver_name": "ผรม.-09",
+      "daily_rate": 1000.0,
+      "status": 1
+    },
+    {
+      "driver_name": "ผรม.-10",
+      "daily_rate": 1000.0,
+      "status": 1
+    },
+    {
+      "driver_name": "พาโชค",
+      "daily_rate": 2000.0,
+      "status": 1
+    },
+    {
+      "driver_name": "พิชัยยุทธ",
+      "daily_rate": 1300.0,
+      "status": 1
+    },
+    {
+      "driver_name": "พิพัฒน์",
+      "daily_rate": 1300.0,
+      "status": 1
+    },
+    {
+      "driver_name": "พี่จำนงค์",
+      "daily_rate": 0.0,
+      "status": 1
+    },
+    {
+      "driver_name": "พี่จำนงค์พี่บอย",
+      "daily_rate": 0.0,
+      "status": 1
+    },
+    {
+      "driver_name": "พี่ต้อย ฟลุ๊ค ปลาบู่ แน็ค",
+      "daily_rate": 0.0,
+      "status": 1
+    },
+    {
+      "driver_name": "พี่บอย",
+      "daily_rate": 0.0,
+      "status": 1
+    },
+    {
+      "driver_name": "พี่พี",
+      "daily_rate": 0.0,
+      "status": 1
+    },
+    {
+      "driver_name": "พี่รื่น อดิศักดิ์",
+      "daily_rate": 0.0,
+      "status": 1
+    },
+    {
+      "driver_name": "พี่เซฟตี้",
+      "daily_rate": 0.0,
+      "status": 1
+    },
+    {
+      "driver_name": "พี่เล็ก",
+      "daily_rate": 0.0,
+      "status": 1
+    },
+    {
+      "driver_name": "พี่เล็ก เจ้หมวย",
+      "daily_rate": 0.0,
+      "status": 1
+    },
+    {
+      "driver_name": "พี่แน็ค",
+      "daily_rate": 0.0,
+      "status": 1
+    },
+    {
+      "driver_name": "รพีพรรณ",
+      "daily_rate": 0.0,
+      "status": 1
+    },
+    {
+      "driver_name": "รัตนธร",
+      "daily_rate": 2500.0,
+      "status": 1
+    },
+    {
+      "driver_name": "วิชชุกร",
+      "daily_rate": 0.0,
+      "status": 1
+    },
+    {
+      "driver_name": "วิสิษฐ์พร",
+      "daily_rate": 1500.0,
+      "status": 1
+    },
+    {
+      "driver_name": "วิสิษฐ์พร บุญละคร",
+      "daily_rate": 0.0,
+      "status": 1
+    },
+    {
+      "driver_name": "วีระพล",
+      "daily_rate": 1000.0,
+      "status": 1
+    },
+    {
+      "driver_name": "ศิรภัสสร",
+      "daily_rate": 1000.0,
+      "status": 1
+    },
+    {
+      "driver_name": "ศิรภัสสร เจตริน",
+      "daily_rate": 0.0,
+      "status": 1
+    },
+    {
+      "driver_name": "สรกฤษณ์",
+      "daily_rate": 2500.0,
+      "status": 1
+    },
+    {
+      "driver_name": "สิริลักษณ์",
+      "daily_rate": 0.0,
+      "status": 1
+    },
+    {
+      "driver_name": "อดิศร",
+      "daily_rate": 0.0,
+      "status": 1
+    },
+    {
+      "driver_name": "อดิศักดิ์",
+      "daily_rate": 0.0,
+      "status": 1
+    },
+    {
+      "driver_name": "อดิศักดิ์ พี่รื่น",
+      "daily_rate": 0.0,
+      "status": 1
+    },
+    {
+      "driver_name": "อนุจิตร",
+      "daily_rate": 2000.0,
+      "status": 1
+    },
+    {
+      "driver_name": "อภิชาติ",
+      "daily_rate": 0.0,
+      "status": 1
+    },
+    {
+      "driver_name": "อภิชาติ (ต้อย)",
+      "daily_rate": 0.0,
+      "status": 1
+    },
+    {
+      "driver_name": "อิสรียะ",
+      "daily_rate": 2500.0,
+      "status": 1
+    },
+    {
+      "driver_name": "เจตริน",
+      "daily_rate": 2000.0,
+      "status": 1
+    },
+    {
+      "driver_name": "เช่ารถไปส่งแม่ที่ชลบุรี",
+      "daily_rate": 0.0,
+      "status": 1
+    },
+    {
+      "driver_name": "เซฟตี้",
+      "daily_rate": 0.0,
+      "status": 1
+    },
+    {
+      "driver_name": "เสฏฐวุฒิ",
+      "daily_rate": 1000.0,
+      "status": 1
+    }
+  ]
+}
