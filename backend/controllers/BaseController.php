@@ -140,6 +140,12 @@ class BaseController extends Controller
             return parent::beforeAction($action);
         }
 
+        // พนักงานแผนก Service ห้ามเข้าเมนูหลังบ้านทั่วไป ให้เด้งไปหน้าบันทึกการใช้รถทันที
+        if (!Yii::$app->user->isGuest && \backend\models\User::isServiceDepartmentUser(Yii::$app->user->id)) {
+            Yii::$app->response->redirect(['/vehicle-usage/form'])->send();
+            exit;
+        }
+
         if (in_array($this->id, ['ocr', 'temp-invoice'])) {
              return parent::beforeAction($action);
         }

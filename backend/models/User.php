@@ -289,6 +289,43 @@ class User extends \common\models\User
     }
 
     /**
+     * ตรวจสอบว่าผู้ใช้งานอยู่ในแผนก Service หรือไม่ (ยกเว้น Admin)
+     * หากใช่ ระบบจะพาเข้าหน้าบันทึกการใช้รถโดยตรงและไม่ให้กลับเข้าเมนูหลังบ้านทั่วไป
+     * @param int|null $userId
+     * @return bool
+     */
+    public static function isServiceDepartmentUser($userId = null): bool
+    {
+        if ($userId === null && \Yii::$app->has('user') && !\Yii::$app->user->isGuest) {
+            $userId = \Yii::$app->user->id;
+        }
+        if (empty($userId) || self::isUserAdmin($userId)) {
+            return false;
+        }
+
+        try {
+            $deptName = (new \yii\db\Query())
+                ->select('d.name')
+                ->from(['u' => 'user'])
+                ->innerJoin(['e' => 'employee'], 'e.id = u.emp_ref_id')
+                ->innerJoin(['d' => 'department'], 'd.id = e.department_id')
+                ->where(['u.id' => (int)$userId])
+                ->scalar();
+
+            if ($deptName !== false && $deptName !== null) {
+                $nameLower = mb_strtolower(trim((string)$deptName));
+                if (mb_strpos($nameLower, 'service') !== false || mb_strpos($nameLower, 'บริการ') !== false) {
+                    return true;
+                }
+            }
+        } catch (\Throwable $e) {
+            \Yii::error('isServiceDepartmentUser error: ' . $e->getMessage(), __METHOD__);
+        }
+
+        return false;
+    }
+
+    /**
      * ตรวจสอบว่าผู้ใช้งานนี้เป็น Admin หรือไม่ (เพื่อป้องกันไม่ให้ถูกรีเซ็ตรหัสผ่าน)
      * @param int|null $userId
      * @return bool

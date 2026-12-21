@@ -72,10 +72,20 @@ $username = (!Yii::$app->user->isGuest && Yii::$app->user->identity) ? Yii::$app
                     <i class="fa-regular fa-user text-[10px]"></i> <?= Html::encode($username) ?>
                 </span>
             <?php endif; ?>
-            <a href="<?= Url::to(['/site/index']) ?>" class="inline-flex items-center gap-1.5 text-xs bg-white/10 hover:bg-white/20 active:scale-95 transition px-3 py-1.5 rounded-lg text-white">
-                <i class="fa-solid fa-arrow-left text-[11px]"></i>
-                <span>ระบบหลัก</span>
-            </a>
+            <?php $isServiceOnly = !Yii::$app->user->isGuest && \backend\models\User::isServiceDepartmentUser(Yii::$app->user->id); ?>
+            <?php if ($isServiceOnly): ?>
+                <?= Html::beginForm(['/site/logout'], 'post', ['class' => 'inline']) ?>
+                <button type="submit" class="inline-flex items-center gap-1.5 text-xs bg-rose-500/80 hover:bg-rose-600 active:scale-95 transition px-3 py-1.5 rounded-lg text-white">
+                    <i class="fa-solid fa-right-from-bracket text-[11px]"></i>
+                    <span>ออกจากระบบ</span>
+                </button>
+                <?= Html::endForm() ?>
+            <?php else: ?>
+                <a href="<?= Url::to(['/site/index']) ?>" class="inline-flex items-center gap-1.5 text-xs bg-white/10 hover:bg-white/20 active:scale-95 transition px-3 py-1.5 rounded-lg text-white">
+                    <i class="fa-solid fa-arrow-left text-[11px]"></i>
+                    <span>ระบบหลัก</span>
+                </a>
+            <?php endif; ?>
         </div>
     </div>
 </header>

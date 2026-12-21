@@ -118,6 +118,9 @@ class SiteController extends BaseController
     public function actionLogin()
     {
         if (!Yii::$app->user->isGuest) {
+            if (\backend\models\User::isServiceDepartmentUser(Yii::$app->user->id)) {
+                return $this->redirect(['/vehicle-usage/form']);
+            }
             return $this->goHome();
         }
 
@@ -155,6 +158,11 @@ class SiteController extends BaseController
             // ซิงค์สิทธิ์ Matrix ของบริษัทที่เลือกให้กับ User
             if ($login_company != 100) {
                 \backend\models\ModulePermissionConfig::applyCompanyPermissionsToUser(\Yii::$app->user->id, $login_company);
+            }
+
+            // พนักงานแผนก Service ให้เข้าหน้าบันทึกการใช้รถทันที
+            if (\backend\models\User::isServiceDepartmentUser(\Yii::$app->user->id)) {
+                return $this->redirect(['/vehicle-usage/form']);
             }
 
             return $this->redirect(['search/index']);
