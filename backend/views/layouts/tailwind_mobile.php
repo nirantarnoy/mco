@@ -37,13 +37,24 @@ $username = (!Yii::$app->user->isGuest && Yii::$app->user->identity) ? Yii::$app
         }
     </script>
     <style>
+        html {
+            font-size: 18px;
+        }
+        @media (min-width: 768px) {
+            html {
+                font-size: 16px;
+            }
+        }
         body {
             font-family: 'Prompt', sans-serif;
             background-color: #f1f5f9;
             -webkit-tap-highlight-color: transparent;
         }
+        input, select, textarea {
+            font-size: 16px !important;
+        }
         .pb-safe {
-            padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+            padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
         }
         .bottom-nav {
             padding-bottom: env(safe-area-inset-bottom, 0px);
