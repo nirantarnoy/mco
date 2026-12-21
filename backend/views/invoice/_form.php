@@ -63,11 +63,11 @@ if ($model->invoice_type == Invoice::TYPE_TAX_INVOICE) {
 
     $fullyUsedQuotationIds = [];
     foreach ($quotationIdsInTaxInvoices as $qId) {
-        $totalQuotationLines = \backend\models\QuotationLine::find()
+        $totalQuotationQty = (float)\backend\models\QuotationLine::find()
             ->where(['quotation_id' => $qId])
-            ->count();
+            ->sum('qty');
 
-        $totalInvoiceItems = \backend\models\InvoiceItem::find()
+        $totalInvoicedQty = (float)\backend\models\InvoiceItem::find()
             ->alias('ii')
             ->innerJoin('invoices i', 'ii.invoice_id = i.id')
             ->where([
@@ -75,9 +75,9 @@ if ($model->invoice_type == Invoice::TYPE_TAX_INVOICE) {
                 'i.invoice_type' => Invoice::TYPE_TAX_INVOICE,
                 'i.status' => Invoice::STATUS_ACTIVE
             ])
-            ->count();
+            ->sum('ii.quantity');
 
-        if ($totalQuotationLines > 0 && $totalInvoiceItems >= $totalQuotationLines) {
+        if ($totalQuotationQty > 0 && ($totalInvoicedQty + 0.0001) >= $totalQuotationQty) {
             $fullyUsedQuotationIds[] = $qId;
         }
     }

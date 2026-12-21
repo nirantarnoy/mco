@@ -1113,12 +1113,15 @@ class InvoiceController extends BaseController
             
             $alreadyInvoicedItems = $query->all();
 
-            // Create a pool of already invoiced items to match against
-            $invoicedPool = [];
+            // Sum already invoiced quantities per item key (supports partial invoicing e.g. 181.10 - 159 = 22.10)
+            $invoicedQtyByKey = [];
             foreach ($alreadyInvoicedItems as $invItem) {
-                $normalizedDesc = trim(preg_replace('/\s+/', ' ', $invItem->item_description));
-                $key = ($invItem->product_id ?: 0) . '|' . $normalizedDesc . '|' . (float)$invItem->quantity . '|' . (float)$invItem->unit_price;
-                $invoicedPool[] = $key;
+                $normalizedDesc = trim(preg_replace('/\s+/', ' ', (string)$invItem->item_description));
+                $key = ($invItem->product_id ?: 0) . '|' . $normalizedDesc . '|' . round((float)$invItem->unit_price, 4);
+                if (!isset($invoicedQtyByKey[$key])) {
+                    $invoicedQtyByKey[$key] = 0.0;
+                }
+                $invoicedQtyByKey[$key] += (float)$invItem->quantity;
             }
 
             // จัดรูปแบบข้อมูลให้ตรงกับที่ฟอร์มต้องการ
@@ -1129,14 +1132,20 @@ class InvoiceController extends BaseController
                     $description .= " " . $jobItem->note;
                 }
 
-                // Try to see if this item has already been invoiced
-                $normalizedJobDesc = trim(preg_replace('/\s+/', ' ', $description));
-                $itemKey = ($jobItem->product_id ?: 0) . '|' . $normalizedJobDesc . '|' . (float)$jobItem->qty . '|' . (float)$jobItem->line_price;
-                
-                $poolIndex = array_search($itemKey, $invoicedPool);
-                if ($poolIndex !== false) {
-                    // This item was already invoiced, remove from pool and skip
-                    array_splice($invoicedPool, $poolIndex, 1);
+                // Deduct already invoiced quantity (handles both full and partial invoicing)
+                $normalizedJobDesc = trim(preg_replace('/\s+/', ' ', (string)$description));
+                $itemKey = ($jobItem->product_id ?: 0) . '|' . $normalizedJobDesc . '|' . round((float)$jobItem->line_price, 4);
+
+                $jobQty = (float)$jobItem->qty;
+                $remainingQty = $jobQty;
+                if (!empty($invoicedQtyByKey[$itemKey]) && $invoicedQtyByKey[$itemKey] > 0) {
+                    $used = min($jobQty, $invoicedQtyByKey[$itemKey]);
+                    $invoicedQtyByKey[$itemKey] -= $used;
+                    $remainingQty = round($jobQty - $used, 4);
+                }
+
+                if ($remainingQty <= 0.0001) {
+                    // Fully invoiced, skip
                     continue;
                 }
 
@@ -1152,11 +1161,11 @@ class InvoiceController extends BaseController
 
                 $items[] = [
                     'item_description' => $description,
-                    'quantity' => $jobItem->qty,
+                    'quantity' => $remainingQty,
                     'unit' => $unitName,
                     'unit_id' => $unitId,
                     'unit_price' => $jobItem->line_price,
-                    'amount' => ($jobItem->qty * $jobItem->line_price),
+                    'amount' => ($remainingQty * (float)$jobItem->line_price),
                     'product_id' => $jobItem->product_id,
                     'notes' => $jobItem->note,
                     'has_vat' => 1,
