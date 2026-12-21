@@ -302,6 +302,10 @@ class User extends \common\models\User
         if (empty($userId) || self::isUserAdmin($userId)) {
             return false;
         }
+        $userRec = self::findOne($userId);
+        if ($userRec && (int)$userRec->user_group_id === 1) {
+            return false;
+        }
 
         try {
             $deptName = (new \yii\db\Query())
