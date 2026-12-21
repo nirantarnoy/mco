@@ -1113,42 +1113,80 @@ class InvoiceController extends BaseController
             
             $alreadyInvoicedItems = $query->all();
 
-            // Sum already invoiced quantities per item key (supports partial invoicing e.g. 181.10 - 159 = 22.10)
-            $invoicedQtyByKey = [];
+            // Track remaining unused invoiced quantity per invoice_item row (2-pass matching: exact desc first, then fallback by product_id + unit_price)
+            $invPool = [];
             foreach ($alreadyInvoicedItems as $invItem) {
-                $normalizedDesc = trim(preg_replace('/\s+/', ' ', (string)$invItem->item_description));
-                $key = ($invItem->product_id ?: 0) . '|' . $normalizedDesc . '|' . round((float)$invItem->unit_price, 4);
-                if (!isset($invoicedQtyByKey[$key])) {
-                    $invoicedQtyByKey[$key] = 0.0;
-                }
-                $invoicedQtyByKey[$key] += (float)$invItem->quantity;
+                $invPool[] = [
+                    'product_id' => (int)($invItem->product_id ?: 0),
+                    'desc' => trim(preg_replace('/\s+/', ' ', (string)$invItem->item_description)),
+                    'unit_price' => round((float)$invItem->unit_price, 4),
+                    'remaining' => (float)$invItem->quantity,
+                ];
             }
 
-            // จัดรูปแบบข้อมูลให้ตรงกับที่ฟอร์มต้องการ
-            $items = [];
+            // Prepare job items with initial remaining quantity
+            $preparedJobItems = [];
             foreach ($jobItems as $jobItem) {
                 $description = $this->cleanProductDescription($jobItem->product_name);
                 if (!empty($jobItem->note)) {
                     $description .= " " . $jobItem->note;
                 }
+                $preparedJobItems[] = [
+                    'model' => $jobItem,
+                    'description' => $description,
+                    'product_id' => (int)($jobItem->product_id ?: 0),
+                    'desc' => trim(preg_replace('/\s+/', ' ', (string)$description)),
+                    'unit_price' => round((float)$jobItem->line_price, 4),
+                    'remaining' => (float)$jobItem->qty,
+                ];
+            }
 
-                // Deduct already invoiced quantity (handles both full and partial invoicing)
-                $normalizedJobDesc = trim(preg_replace('/\s+/', ' ', (string)$description));
-                $itemKey = ($jobItem->product_id ?: 0) . '|' . $normalizedJobDesc . '|' . round((float)$jobItem->line_price, 4);
-
-                $jobQty = (float)$jobItem->qty;
-                $remainingQty = $jobQty;
-                if (!empty($invoicedQtyByKey[$itemKey]) && $invoicedQtyByKey[$itemKey] > 0) {
-                    $used = min($jobQty, $invoicedQtyByKey[$itemKey]);
-                    $invoicedQtyByKey[$itemKey] -= $used;
-                    $remainingQty = round($jobQty - $used, 4);
+            // Pass 1: Match by product_id + normalized description + unit_price
+            foreach ($preparedJobItems as &$jRow) {
+                if ($jRow['remaining'] <= 0.0001) continue;
+                foreach ($invPool as &$iRow) {
+                    if ($iRow['remaining'] <= 0.0001) continue;
+                    if ($iRow['product_id'] === $jRow['product_id']
+                        && $iRow['unit_price'] === $jRow['unit_price']
+                        && $iRow['desc'] === $jRow['desc']) {
+                        $used = min($jRow['remaining'], $iRow['remaining']);
+                        $jRow['remaining'] = round($jRow['remaining'] - $used, 4);
+                        $iRow['remaining'] = round($iRow['remaining'] - $used, 4);
+                        if ($jRow['remaining'] <= 0.0001) break;
+                    }
                 }
+                unset($iRow);
+            }
+            unset($jRow);
 
+            // Pass 2 (Fallback for items whose description was edited on the earlier invoice): Match by product_id + unit_price
+            foreach ($preparedJobItems as &$jRow) {
+                if ($jRow['remaining'] <= 0.0001) continue;
+                foreach ($invPool as &$iRow) {
+                    if ($iRow['remaining'] <= 0.0001) continue;
+                    if ($iRow['product_id'] === $jRow['product_id']
+                        && $iRow['unit_price'] === $jRow['unit_price']) {
+                        $used = min($jRow['remaining'], $iRow['remaining']);
+                        $jRow['remaining'] = round($jRow['remaining'] - $used, 4);
+                        $iRow['remaining'] = round($iRow['remaining'] - $used, 4);
+                        if ($jRow['remaining'] <= 0.0001) break;
+                    }
+                }
+                unset($iRow);
+            }
+            unset($jRow);
+
+            // จัดรูปแบบข้อมูลให้ตรงกับที่ฟอร์มต้องการ
+            $items = [];
+            foreach ($preparedJobItems as $jRow) {
+                $remainingQty = $jRow['remaining'];
                 if ($remainingQty <= 0.0001) {
                     // Fully invoiced, skip
                     continue;
                 }
 
+                $jobItem = $jRow['model'];
+                $description = $jRow['description'];
                 $unitName = 'หน่วย';
                 $unitId = null;
                 
