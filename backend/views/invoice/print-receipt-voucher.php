@@ -119,12 +119,12 @@ $postingRows[] = [
     <title>Receipt Voucher - <?= Html::encode($rvNo) ?></title>
     <style>
         @page {
-            size: A4 portrait;
-            margin: 12mm;
+            size: A5 portrait;
+            margin: 6mm;
         }
         body {
             font-family: 'THSarabunNew', 'Sarabun', Arial, sans-serif;
-            font-size: 14pt;
+            font-size: 11pt;
             color: #000;
             margin: 0;
             padding: 0;
@@ -149,35 +149,36 @@ $postingRows[] = [
             font-weight: bold;
         }
         .page {
-            width: 210mm;
-            margin: 15px auto;
+            width: 148mm;
+            min-height: 210mm;
+            margin: 12px auto;
             background: #fff;
-            padding: 12mm;
+            padding: 7mm 8mm;
             box-sizing: border-box;
             box-shadow: 0 2px 12px rgba(0,0,0,0.1);
         }
         .header-table {
             width: 100%;
             border-collapse: collapse;
-            margin-bottom: 10px;
+            margin-bottom: 6px;
         }
         .header-table td {
             vertical-align: top;
         }
         .title-main {
-            font-size: 19pt;
+            font-size: 15pt;
             font-weight: bold;
             text-align: center;
-            letter-spacing: 0.5px;
+            letter-spacing: 0.4px;
         }
         .info-table {
             width: 100%;
             border-collapse: collapse;
-            margin-bottom: 14px;
-            font-size: 14pt;
+            margin-bottom: 8px;
+            font-size: 10.5pt;
         }
         .info-table td {
-            padding: 4px 6px;
+            padding: 2.5px 4px;
             vertical-align: bottom;
         }
         .ul {
@@ -185,11 +186,11 @@ $postingRows[] = [
         }
         .radio-dot {
             display: inline-block;
-            width: 12px;
-            height: 12px;
+            width: 10px;
+            height: 10px;
             border: 1.5px solid #000;
             border-radius: 50%;
-            margin-right: 5px;
+            margin-right: 4px;
             vertical-align: middle;
             position: relative;
             top: -1px;
@@ -201,13 +202,13 @@ $postingRows[] = [
         table.voucher-table {
             width: 100%;
             border-collapse: collapse;
-            border: 2px solid #000;
-            font-size: 13.5pt;
+            border: 1.5px solid #000;
+            font-size: 10.5pt;
         }
         table.voucher-table th {
             border: 1px solid #000;
-            border-bottom: 2px solid #000;
-            padding: 6px 8px;
+            border-bottom: 1.5px solid #000;
+            padding: 4px 5px;
             text-align: center;
             font-weight: bold;
             background: #fff;
