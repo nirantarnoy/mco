@@ -22,7 +22,7 @@ use yii\helpers\Html; ?>
 
     @page {
         size: A5 landscape;
-        margin: 3mm;
+        margin: 2mm;
     }
 
 
@@ -596,7 +596,7 @@ if (isset($totalModel->total_amount_text) && !empty($totalModel->total_amount_te
 }
 $textEng = \backend\helpers\NumberToText::convert($printTotal);
 
-$itemsPerPage = 6;
+$itemsPerPage = 3;
 $chunks = array_chunk($displayItems, $itemsPerPage);
 if (empty($chunks)) $chunks = [[]];
 
@@ -811,16 +811,16 @@ foreach ($chunks as $pageIndex => $chunk):
             </td>
         </tr>
         <tr>
-            <td style="text-align: center; width: 35%; padding: 6px 8px; height: 92px; vertical-align: top;">
+            <td style="text-align: center; width: 35%; padding: 4px 8px; height: 74px; vertical-align: top;">
                 <div class="receipt-signature-line"></div>
                 <strong style="font-size: 14px;">จำนวนเงิน / AMOUNT</strong>
             </td>
-            <td style="text-align: center; width: 32.5%; padding: 6px 8px; height: 92px; vertical-align: top;">
+            <td style="text-align: center; width: 32.5%; padding: 4px 8px; height: 74px; vertical-align: top;">
                 <div class="receipt-signature-line"></div>
                 <strong style="font-size: 14px;">ผู้รับเงิน / COLLECTOR</strong><br>
                 <strong style="font-size: 14px;">วันที่ / DATE</strong>
             </td>
-            <td style="text-align: center; width: 32.5%; padding: 6px 8px; height: 92px; vertical-align: top;">
+            <td style="text-align: center; width: 32.5%; padding: 4px 8px; height: 74px; vertical-align: top;">
                 <div class="receipt-signature-line"></div>
                 <strong style="font-size: 14px;">ผู้จัดการ / ผู้มีอำนาจลงนาม</strong><br>
                 <strong style="font-size: 14px;">MANAGER / AUTHORIZED SIGNATURE</strong>
