@@ -237,7 +237,7 @@ $postingRows[] = [
         table.sign-table td {
             border: 1px solid #000;
             width: 25%;
-            height: 68px;
+            height: 60px;
             vertical-align: bottom;
             text-align: center;
             padding-bottom: 5px;
@@ -326,7 +326,7 @@ $postingRows[] = [
         </thead>
         <tbody>
             <?php
-            $minRows = 8;
+            $minRows = 7;
             $rowCount = max($minRows, count($postingRows));
             for ($i = 0; $i < $rowCount; $i++):
                 $r = $postingRows[$i] ?? null;
