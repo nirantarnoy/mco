@@ -49,9 +49,11 @@ use yii\helpers\Html; ?>
         .receipt-container {
             box-shadow: none !important;
             margin: 0 !important;
-            padding: 4px !important;
+            padding: 0 !important;
             max-width: 100% !important;
+            zoom: 0.84;
             page-break-inside: avoid;
+            break-inside: avoid;
         }
     }
 
