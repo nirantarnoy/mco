@@ -907,9 +907,11 @@ function validateReturnOrder() {
         errors.push('เวลาคืนรถ (' + eTime + ') ต้องไม่น้อยกว่าเวลาออกรถ (' + sTime + ')');
     }
 
-    const sMile = startMileageEl ? parseFloat(startMileageEl.value) : NaN;
+    const sMile = startMileageEl && startMileageEl.value.trim() !== '' ? parseFloat(startMileageEl.value) : NaN;
     const eMile = endMileageEl && endMileageEl.value.trim() !== '' ? parseFloat(endMileageEl.value) : NaN;
-    if (!isNaN(sMile) && !isNaN(eMile) && eMile < sMile) {
+    if (!isNaN(eMile) && (isNaN(sMile) || sMile <= 0)) {
+        errors.push('กรุณากรอกเลขไมล์ก่อนออก (ต้องมากกว่า 0) ก่อนกรอกเลขไมล์หลังใช้');
+    } else if (!isNaN(sMile) && !isNaN(eMile) && eMile < sMile) {
         errors.push('เลขไมล์หลังใช้ (' + eMile + ') ต้องมากกว่าหรือเท่ากับเลขไมล์ก่อนออก (' + sMile + ')');
     }
 
@@ -926,6 +928,21 @@ function validateReturnOrder() {
 }
 
 document.getElementById('vehicle-usage-form').addEventListener('submit', function(e) {
+    const startMileageEl = document.getElementById('vu-start-mileage');
+    const sMile = startMileageEl && startMileageEl.value.trim() !== '' ? parseFloat(startMileageEl.value) : NaN;
+    if (isNaN(sMile) || sMile <= 0) {
+        e.preventDefault();
+        if (startMileageEl) {
+            startMileageEl.focus();
+            startMileageEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        showAppAlert({
+            type: 'error',
+            title: 'กรุณากรอกเลขไมล์ก่อนออก',
+            message: 'ต้องระบุเลขไมล์ก่อนออก (มากกว่า 0) ให้เรียบร้อยก่อนบันทึก'
+        });
+        return false;
+    }
     if (!validateReturnOrder()) {
         e.preventDefault();
         const errEl = document.getElementById('return-order-error');
