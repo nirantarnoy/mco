@@ -195,7 +195,7 @@ $this->title = 'ประวัติและสรุปการใช้ร�
                                 <?= $isCompleted ? 'แก้ไข' : 'บันทึกคืนรถ' ?>
                             </a>
                             <a href="<?= Url::to(['vehicle-usage/delete', 'id' => $item->id]) ?>"
-                               onclick="return confirm('ยืนยันการลบรายการนี้?')"
+                               onclick="var a=this; showAppConfirm({type:'error',title:'ยืนยันการลบ',message:'ยืนยันการลบรายการนี้ใช่หรือไม่?',okText:'ลบรายการ',onConfirm:function(){window.location.href=a.href;}}); return false;"
                                class="px-3 py-1.5 rounded-lg text-xs font-medium bg-rose-50 text-rose-600 hover:bg-rose-100 transition">
                                 <i class="fa-solid fa-trash"></i>
                             </a>

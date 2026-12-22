@@ -95,7 +95,7 @@ $this->title = 'ข้อมูลรถยนต์';
                                     class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 hover:bg-amber-100 flex items-center justify-center text-xs">
                                 <i class="fa-solid fa-pen"></i>
                             </button>
-                            <form method="post" onsubmit="return confirm('ยืนยันลบรถยนต์คันนี้?')" class="inline">
+                            <form method="post" onsubmit="var f=this; showAppConfirm({type:'error',title:'ยืนยันการลบรถยนต์',message:'ยืนยันลบรถยนต์คันนี้ใช่หรือไม่?',okText:'ลบรถยนต์',onConfirm:function(){f.submit();}}); return false;" class="inline">
                                 <input type="hidden" name="action_type" value="delete">
                                 <input type="hidden" name="id" value="<?= $v->id ?>">
                                 <button type="submit" class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 flex items-center justify-center text-xs">

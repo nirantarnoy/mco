@@ -169,6 +169,89 @@ $username = (!Yii::$app->user->isGuest && Yii::$app->user->identity) ? Yii::$app
     </div>
 </nav>
 
+<!-- Modern Reusable Popup Modal (Alert & Confirm) -->
+<div id="app-popup-backdrop" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div id="app-popup-card" class="w-full max-w-sm bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden transform transition-all">
+        <div class="p-5 text-center space-y-3">
+            <div id="app-popup-icon-wrap" class="w-12 h-12 rounded-full mx-auto flex items-center justify-center text-xl">
+                <i id="app-popup-icon" class="fa-solid fa-circle-info"></i>
+            </div>
+            <h3 id="app-popup-title" class="text-base font-bold text-slate-900">แจ้งเตือน</h3>
+            <p id="app-popup-message" class="text-sm text-slate-600 leading-relaxed whitespace-pre-line"></p>
+        </div>
+        <div id="app-popup-actions" class="px-5 pb-5 flex items-center gap-2.5">
+            <button type="button" id="app-popup-cancel" class="hidden flex-1 h-11 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition">ยกเลิก</button>
+            <button type="button" id="app-popup-ok" class="flex-1 h-11 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm transition">ตกลง</button>
+        </div>
+    </div>
+</div>
+<script>
+(function() {
+    var backdrop = document.getElementById('app-popup-backdrop');
+    var iconWrap = document.getElementById('app-popup-icon-wrap');
+    var iconEl = document.getElementById('app-popup-icon');
+    var titleEl = document.getElementById('app-popup-title');
+    var msgEl = document.getElementById('app-popup-message');
+    var okBtn = document.getElementById('app-popup-ok');
+    var cancelBtn = document.getElementById('app-popup-cancel');
+    var _onOk = null;
+
+    function closeModal() {
+        backdrop.classList.add('hidden');
+        backdrop.classList.remove('flex');
+        _onOk = null;
+    }
+
+    function applyStyle(type) {
+        var styles = {
+            error:   { wrap: 'bg-rose-100 text-rose-600',    icon: 'fa-solid fa-triangle-exclamation', btn: 'bg-rose-600 hover:bg-rose-700' },
+            warning: { wrap: 'bg-amber-100 text-amber-600',  icon: 'fa-solid fa-circle-exclamation',   btn: 'bg-amber-600 hover:bg-amber-700' },
+            success: { wrap: 'bg-emerald-100 text-emerald-600', icon: 'fa-solid fa-circle-check',      btn: 'bg-emerald-600 hover:bg-emerald-700' },
+            info:    { wrap: 'bg-blue-100 text-blue-600',    icon: 'fa-solid fa-circle-info',          btn: 'bg-blue-600 hover:bg-blue-700' }
+        };
+        var s = styles[type] || styles.info;
+        iconWrap.className = 'w-12 h-12 rounded-full mx-auto flex items-center justify-center text-xl ' + s.wrap;
+        iconEl.className = s.icon;
+        okBtn.className = 'flex-1 h-11 rounded-xl text-white font-semibold text-sm transition ' + s.btn;
+    }
+
+    window.showAppAlert = function(opts) {
+        opts = typeof opts === 'string' ? { message: opts } : (opts || {});
+        applyStyle(opts.type || 'warning');
+        titleEl.textContent = opts.title || 'แจ้งเตือน';
+        msgEl.textContent = opts.message || '';
+        okBtn.textContent = opts.okText || 'ตกลง';
+        cancelBtn.classList.add('hidden');
+        _onOk = opts.onOk || null;
+        backdrop.classList.remove('hidden');
+        backdrop.classList.add('flex');
+    };
+
+    window.showAppConfirm = function(opts) {
+        opts = opts || {};
+        applyStyle(opts.type || 'warning');
+        titleEl.textContent = opts.title || 'ยืนยันการทำรายการ';
+        msgEl.textContent = opts.message || '';
+        okBtn.textContent = opts.okText || 'ยืนยัน';
+        cancelBtn.textContent = opts.cancelText || 'ยกเลิก';
+        cancelBtn.classList.remove('hidden');
+        _onOk = opts.onConfirm || null;
+        backdrop.classList.remove('hidden');
+        backdrop.classList.add('flex');
+    };
+
+    okBtn.addEventListener('click', function() {
+        var cb = _onOk;
+        closeModal();
+        if (typeof cb === 'function') cb();
+    });
+    cancelBtn.addEventListener('click', closeModal);
+    backdrop.addEventListener('click', function(e) {
+        if (e.target === backdrop) closeModal();
+    });
+})();
+</script>
+
 <?php $this->endBody() ?>
 </body>
 </html>

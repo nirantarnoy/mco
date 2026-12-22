@@ -663,41 +663,81 @@ function togglePivotMonth(monthKey) {
 document.addEventListener('DOMContentLoaded', function() {
     var lineBtn = document.getElementById('btn-send-line-summary');
     if (lineBtn) {
+        function showReportPopup(type, title, msg, onConfirm) {
+            var modal = document.getElementById('vu-report-popup');
+            if (!modal) {
+                var div = document.createElement('div');
+                div.id = 'vu-report-popup';
+                div.className = 'modal fade';
+                div.tabIndex = -1;
+                div.innerHTML =
+                    '<div class="modal-dialog modal-dialog-centered modal-sm">' +
+                    '  <div class="modal-content" style="border-radius:14px;overflow:hidden;">' +
+                    '    <div class="modal-body text-center p-4">' +
+                    '      <div id="vrp-icon" class="mb-2" style="font-size:2.2rem;"></div>' +
+                    '      <h5 id="vrp-title" class="font-weight-bold mb-2"></h5>' +
+                    '      <p id="vrp-msg" class="text-muted small mb-0"></p>' +
+                    '    </div>' +
+                    '    <div class="modal-footer justify-content-center border-0 pt-0 pb-3">' +
+                    '      <button type="button" id="vrp-cancel" class="btn btn-sm btn-secondary px-3" data-dismiss="modal">ยกเลิก</button>' +
+                    '      <button type="button" id="vrp-ok" class="btn btn-sm btn-primary px-4">ตกลง</button>' +
+                    '    </div>' +
+                    '  </div>' +
+                    '</div>';
+                document.body.appendChild(div);
+                modal = div;
+            }
+            var iconHtml = type === 'success' ? '<i class="fas fa-check-circle text-success"></i>'
+                : (type === 'error' ? '<i class="fas fa-exclamation-triangle text-danger"></i>'
+                : '<i class="fab fa-line text-success"></i>');
+            document.getElementById('vrp-icon').innerHTML = iconHtml;
+            document.getElementById('vrp-title').textContent = title;
+            document.getElementById('vrp-msg').textContent = msg;
+            var cancelBtn = document.getElementById('vrp-cancel');
+            var okBtn = document.getElementById('vrp-ok');
+            cancelBtn.style.display = onConfirm ? '' : 'none';
+            okBtn.textContent = onConfirm ? 'ยืนยันส่ง LINE' : 'ตกลง';
+            okBtn.onclick = function() {
+                if (window.jQuery) jQuery(modal).modal('hide');
+                if (typeof onConfirm === 'function') onConfirm();
+            };
+            if (window.jQuery) jQuery(modal).modal('show');
+        }
+
         lineBtn.addEventListener('click', function() {
             var df = lineBtn.getAttribute('data-date-from') || '';
             var dt = lineBtn.getAttribute('data-date-to') || '';
-            if (!confirm('ยืนยันส่งสรุปยอดการใช้รถ คน และค่าแรง (' + df + ' ถึง ' + dt + ') เข้า LINE OA?')) {
-                return;
-            }
-            var origHtml = lineBtn.innerHTML;
-            lineBtn.disabled = true;
-            lineBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> กำลังส่ง LINE...';
+            showReportPopup('confirm', 'ยืนยันส่งเข้า LINE OA', 'ส่งสรุปยอดการใช้รถ คน และค่าแรง (' + df + ' ถึง ' + dt + ') เข้า LINE OA ใช่หรือไม่?', function() {
+                var origHtml = lineBtn.innerHTML;
+                lineBtn.disabled = true;
+                lineBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> กำลังส่ง LINE...';
 
-            var formData = new FormData();
-            formData.append('date_from', df);
-            formData.append('date_to', dt);
-            formData.append('vehicle_id', lineBtn.getAttribute('data-vehicle-id') || '');
-            formData.append('job_no', lineBtn.getAttribute('data-job-no') || '');
-            formData.append('_csrf-backend', '<?= Yii::$app->request->getCsrfToken() ?>');
+                var formData = new FormData();
+                formData.append('date_from', df);
+                formData.append('date_to', dt);
+                formData.append('vehicle_id', lineBtn.getAttribute('data-vehicle-id') || '');
+                formData.append('job_no', lineBtn.getAttribute('data-job-no') || '');
+                formData.append('_csrf-backend', '<?= Yii::$app->request->getCsrfToken() ?>');
 
-            fetch(lineBtn.getAttribute('data-url'), {
-                method: 'POST',
-                body: formData
-            })
-            .then(function(r) { return r.json(); })
-            .then(function(res) {
-                lineBtn.disabled = false;
-                lineBtn.innerHTML = origHtml;
-                if (res && res.success) {
-                    alert('✅ ' + res.message);
-                } else {
-                    alert('⚠️ ' + ((res && res.message) ? res.message : 'ส่ง LINE OA ไม่สำเร็จ'));
-                }
-            })
-            .catch(function(err) {
-                lineBtn.disabled = false;
-                lineBtn.innerHTML = origHtml;
-                alert('⚠️ เกิดข้อผิดพลาดในการเชื่อมต่อ: ' + err.message);
+                fetch(lineBtn.getAttribute('data-url'), {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(function(r) { return r.json(); })
+                .then(function(res) {
+                    lineBtn.disabled = false;
+                    lineBtn.innerHTML = origHtml;
+                    if (res && res.success) {
+                        showReportPopup('success', 'ส่ง LINE OA สำเร็จ', res.message);
+                    } else {
+                        showReportPopup('error', 'ส่ง LINE OA ไม่สำเร็จ', (res && res.message) ? res.message : 'กรุณาตรวจสอบการตั้งค่า LINE OA');
+                    }
+                })
+                .catch(function(err) {
+                    lineBtn.disabled = false;
+                    lineBtn.innerHTML = origHtml;
+                    showReportPopup('error', 'เกิดข้อผิดพลาดในการเชื่อมต่อ', err.message);
+                });
             });
         });
     }

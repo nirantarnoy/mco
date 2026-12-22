@@ -674,15 +674,22 @@ function removeNewPhoto(idx) {
 }
 
 function deleteExistingPhoto(photoId) {
-    if (!confirm('ต้องการลบรูปนี้ใช่หรือไม่?')) return;
-    fetch(deletePhotoUrl + (deletePhotoUrl.includes('?') ? '&' : '?') + 'id=' + photoId)
-        .then(r => r.json())
-        .then(res => {
-            if (res && res.success) {
-                const el = document.getElementById('existing-photo-' + photoId);
-                if (el) el.remove();
-            }
-        });
+    showAppConfirm({
+        type: 'error',
+        title: 'ยืนยันการลบรูปภาพ',
+        message: 'ต้องการลบรูปนี้ใช่หรือไม่?',
+        okText: 'ลบรูปภาพ',
+        onConfirm: function() {
+            fetch(deletePhotoUrl + (deletePhotoUrl.includes('?') ? '&' : '?') + 'id=' + photoId)
+                .then(r => r.json())
+                .then(res => {
+                    if (res && res.success) {
+                        const el = document.getElementById('existing-photo-' + photoId);
+                        if (el) el.remove();
+                    }
+                });
+        }
+    });
 }
 
 recalcAll();
@@ -923,7 +930,11 @@ document.getElementById('vehicle-usage-form').addEventListener('submit', functio
         e.preventDefault();
         const errEl = document.getElementById('return-order-error');
         if (errEl) errEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        alert('กรุณาแก้ไขเวลาคืนรถหรือเลขไมล์หลังใช้ให้ถูกต้องก่อนบันทึก');
+        showAppAlert({
+            type: 'error',
+            title: 'ข้อมูลไม่ถูกต้อง',
+            message: 'กรุณาแก้ไขเวลาคืนรถหรือเลขไมล์หลังใช้ให้ถูกต้องก่อนบันทึก'
+        });
         return false;
     }
 });
