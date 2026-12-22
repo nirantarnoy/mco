@@ -27,9 +27,21 @@ foreach ($driverRates as $dr) {
     ];
 }
 $deletePhotoUrl = Url::to(['vehicle-usage/delete-photo']);
+$_vuUserRec = !Yii::$app->user->isGuest ? \backend\models\User::findOne(Yii::$app->user->id) : null;
+$isAdminUser = !Yii::$app->user->isGuest && (\backend\models\User::isUserAdmin(Yii::$app->user->id) || ($_vuUserRec && (int)$_vuUserRec->user_group_id === 1));
 ?>
 
 <form id="vehicle-usage-form" method="post" enctype="multipart/form-data" class="space-y-4">
+    <?php if ($model->hasErrors()): ?>
+        <div class="rounded-2xl bg-rose-50 border border-rose-300 p-3.5 text-rose-800 text-xs space-y-1">
+            <div class="font-bold flex items-center gap-1.5"><i class="fa-solid fa-circle-exclamation"></i> กรุณาตรวจสอบข้อมูลก่อนบันทึก:</div>
+            <ul class="list-disc pl-5 space-y-0.5">
+                <?php foreach ($model->getFirstErrors() as $err): ?>
+                    <li><?= Html::encode($err) ?></li>
+                <?php endforeach; ?>
+            </ul>
+        </div>
+    <?php endif; ?>
     <!-- Top Banner Card (Google Form Style Accent) -->
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
         <div class="h-2 bg-gradient-to-r from-blue-600 via-indigo-600 to-cyan-500"></div>
@@ -76,13 +88,13 @@ $deletePhotoUrl = Url::to(['vehicle-usage/delete-photo']);
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">คนขับรถ (เลือกจากตาราง Rate)</label>
+                <label class="block text-xs font-medium text-slate-600 mb-1">คนขับรถ (เลือกจากรายชื่อ)</label>
                 <select name="VehicleUsage[driver_rate_id]" id="vu-driver-rate-id"
                         class="w-full h-12 px-3.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none text-sm transition">
                     <option value="">-- เลือกคนขับรถ หรือพิมพ์ชื่อด้านล่าง --</option>
                     <?php foreach ($driverRates as $dr): ?>
                         <option value="<?= $dr->id ?>" <?= $model->driver_rate_id == $dr->id ? 'selected' : '' ?>>
-                            <?= Html::encode($dr->driver_name) ?> (<?= number_format((float)$dr->daily_rate, 0) ?> บ./วัน)
+                            <?= Html::encode($dr->driver_name) ?><?= $isAdminUser ? ' (' . number_format((float)$dr->daily_rate, 0) . ' บ./วัน)' : '' ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
@@ -146,6 +158,7 @@ $deletePhotoUrl = Url::to(['vehicle-usage/delete-photo']);
                    class="w-full h-11 px-3.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 outline-none text-xs sm:text-sm transition">
         </div>
 
+        <?php if ($isAdminUser): ?>
         <div class="grid grid-cols-2 gap-3.5">
             <div>
                 <label class="block text-xs font-medium text-slate-600 mb-1">ค่าจ้างรวม / Rate (บาท/วัน)</label>
@@ -160,53 +173,82 @@ $deletePhotoUrl = Url::to(['vehicle-usage/delete-photo']);
                        class="w-full h-12 px-3.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold text-right transition">
             </div>
         </div>
+        <?php else: ?>
+            <input type="hidden" name="VehicleUsage[daily_rate]" id="vu-daily-rate" value="<?= Html::encode($model->daily_rate) ?>">
+            <input type="hidden" name="VehicleUsage[fuel_rate]" id="vu-fuel-rate" value="<?= Html::encode($model->fuel_rate) ?>">
+        <?php endif; ?>
     </div>
 
-    <!-- Section 2: เวลา & เลขไมล์ -->
+    <!-- Section 2: เวลา & เลขไมล์ (ลำดับ: ออกรถก่อน -> คืนรถทีหลัง) -->
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 space-y-4">
-        <div class="flex items-center gap-2 text-sm font-semibold text-slate-800 border-b border-slate-100 pb-2.5">
-            <span class="w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-xs font-bold">2</span>
-            <span>เวลาเดินทางและเลขไมล์</span>
+        <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+            <div class="flex items-center gap-2 text-sm font-semibold text-slate-800">
+                <span class="w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-xs font-bold">2</span>
+                <span>เวลาเดินทางและเลขไมล์</span>
+            </div>
+            <span class="text-[11px] text-slate-400">กรอกข้อมูลออกรถก่อนคืนรถ</span>
         </div>
 
-        <div class="grid grid-cols-2 gap-3.5">
-            <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">เวลาออก</label>
-                <input type="time" name="VehicleUsage[start_time]" value="<?= Html::encode($model->start_time) ?>"
-                       class="w-full h-12 px-3.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 outline-none text-sm">
+        <!-- 2.1 ตอนออกรถ (จำเป็นต้องกรอกก่อน) -->
+        <div class="rounded-xl bg-blue-50/50 border border-blue-200/70 p-3 space-y-3">
+            <div class="text-xs font-bold text-blue-800 flex items-center gap-1.5">
+                <i class="fa-solid fa-play text-[10px]"></i> ขั้นตอนที่ 1: ข้อมูลตอนออกรถ <span class="text-rose-500">*</span>
             </div>
-            <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">เวลาคืนรถ</label>
-                <input type="time" name="VehicleUsage[end_time]" value="<?= Html::encode($model->end_time) ?>"
-                       class="w-full h-12 px-3.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 outline-none text-sm">
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">เวลาออก <span class="text-rose-500">*</span></label>
+                    <input type="time" name="VehicleUsage[start_time]" id="vu-start-time" value="<?= Html::encode($model->start_time) ?>" required
+                           oninput="syncFieldOrderLocks()" onchange="syncFieldOrderLocks()"
+                           class="w-full h-12 px-3 rounded-xl border border-slate-300 bg-white focus:border-blue-500 outline-none text-sm font-semibold">
+                </div>
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="block text-xs font-medium text-slate-700">เลขไมล์ก่อนออก (กม.) <span class="text-rose-500">*</span></label>
+                        <label class="text-[11px] text-indigo-600 font-semibold cursor-pointer hover:underline">
+                            <i class="fa-solid fa-camera mr-0.5"></i>OCR
+                            <input type="file" accept="image/*" capture="environment" class="hidden" onchange="runMileageOcr(this, 'vu-start-mileage')">
+                        </label>
+                    </div>
+                    <input type="number" step="0.1" min="0.1" name="VehicleUsage[start_mileage]" id="vu-start-mileage" required
+                           value="<?= Html::encode($model->start_mileage > 0 ? $model->start_mileage : '') ?>" placeholder="กรอกเลขไมล์ก่อนออก"
+                           oninput="syncFieldOrderLocks()" onchange="syncFieldOrderLocks()"
+                           class="w-full h-12 px-3 rounded-xl border border-slate-300 bg-white focus:border-blue-500 outline-none text-base font-bold text-right">
+                </div>
             </div>
         </div>
 
-        <div class="grid grid-cols-2 gap-3.5">
-            <div>
-                <div class="flex items-center justify-between mb-1">
-                    <label class="block text-xs font-medium text-slate-600">เลขไมล์ก่อนออก (กม.)</label>
-                    <label class="text-[11px] text-indigo-600 font-semibold cursor-pointer hover:underline">
-                        <i class="fa-solid fa-camera mr-0.5"></i>OCR
-                        <input type="file" accept="image/*" capture="environment" class="hidden" onchange="runMileageOcr(this, 'vu-start-mileage')">
-                    </label>
+        <!-- 2.2 ตอนคืนรถ (ปลดล็อกเมื่อกรอกข้อมูลออกรถแล้ว) -->
+        <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-3" id="return-section-box">
+            <div class="flex items-center justify-between">
+                <div class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                    <i class="fa-solid fa-flag-checkered text-[10px]"></i> ขั้นตอนที่ 2: ข้อมูลตอนคืนรถ <span class="font-normal text-slate-400">(กรอกเมื่อกลับมาแล้ว)</span>
                 </div>
-                <input type="number" step="0.1" min="0" name="VehicleUsage[start_mileage]" id="vu-start-mileage"
-                       value="<?= Html::encode($model->start_mileage) ?>" placeholder="0"
-                       class="w-full h-12 px-3.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 outline-none text-base font-bold text-right">
+                <span id="return-lock-badge" class="hidden text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-semibold">
+                    <i class="fa-solid fa-lock mr-0.5"></i> กรอกข้อมูลออกรถก่อน
+                </span>
             </div>
-            <div>
-                <div class="flex items-center justify-between mb-1">
-                    <label class="block text-xs font-medium text-slate-600">เลขไมล์หลังใช้ (กม.)</label>
-                    <label class="text-[11px] text-indigo-600 font-semibold cursor-pointer hover:underline">
-                        <i class="fa-solid fa-camera mr-0.5"></i>OCR
-                        <input type="file" accept="image/*" capture="environment" class="hidden" onchange="runMileageOcr(this, 'vu-end-mileage')">
-                    </label>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">เวลาคืนรถ</label>
+                    <input type="time" name="VehicleUsage[end_time]" id="vu-end-time" value="<?= Html::encode($model->end_time) ?>"
+                           oninput="validateReturnOrder()" onchange="validateReturnOrder()"
+                           class="w-full h-12 px-3 rounded-xl border border-slate-300 bg-white focus:border-blue-500 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed outline-none text-sm">
                 </div>
-                <input type="number" step="0.1" min="0" name="VehicleUsage[end_mileage]" id="vu-end-mileage"
-                       value="<?= Html::encode($model->end_mileage) ?>" placeholder="กรอกตอนคืนรถ"
-                       class="w-full h-12 px-3.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-blue-500 outline-none text-base font-bold text-right">
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="block text-xs font-medium text-slate-600">เลขไมล์หลังใช้ (กม.)</label>
+                        <label id="end-mileage-ocr-btn" class="text-[11px] text-indigo-600 font-semibold cursor-pointer hover:underline">
+                            <i class="fa-solid fa-camera mr-0.5"></i>OCR
+                            <input type="file" accept="image/*" capture="environment" class="hidden" onchange="runMileageOcr(this, 'vu-end-mileage')">
+                        </label>
+                    </div>
+                    <input type="number" step="0.1" min="0" name="VehicleUsage[end_mileage]" id="vu-end-mileage"
+                           value="<?= Html::encode($model->end_mileage) ?>" placeholder="กรอกตอนคืนรถ"
+                           oninput="validateReturnOrder()" onchange="validateReturnOrder()"
+                           class="w-full h-12 px-3 rounded-xl border border-slate-300 bg-white focus:border-blue-500 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed outline-none text-base font-bold text-right">
+                </div>
             </div>
+            <div id="return-order-error" class="hidden text-xs px-3 py-2 rounded-lg bg-rose-100 text-rose-700 border border-rose-300 font-semibold"></div>
         </div>
 
         <!-- Mileage OCR status & anomaly alert -->
@@ -807,5 +849,93 @@ async function runFuelReceiptOcr(inputEl) {
     inputEl.value = '';
 }
 
+// ===== Professional Field Entry Order & Validation (Start -> Return) =====
+function syncFieldOrderLocks() {
+    const startTimeEl = document.getElementById('vu-start-time');
+    const endTimeEl = document.getElementById('vu-end-time');
+    const startMileageEl = document.getElementById('vu-start-mileage');
+    const endMileageEl = document.getElementById('vu-end-mileage');
+    const lockBadge = document.getElementById('return-lock-badge');
+    const endOcrBtn = document.getElementById('end-mileage-ocr-btn');
+
+    const hasStartTime = startTimeEl && startTimeEl.value.trim() !== '';
+    const startVal = startMileageEl ? parseFloat(startMileageEl.value) : NaN;
+    const hasStartMileage = !isNaN(startVal) && startVal > 0;
+
+    if (endTimeEl) {
+        endTimeEl.disabled = !hasStartTime;
+        if (!hasStartTime) endTimeEl.value = '';
+    }
+    if (endMileageEl) {
+        endMileageEl.disabled = !hasStartMileage;
+        if (hasStartMileage) {
+            endMileageEl.min = startVal;
+            endMileageEl.placeholder = 'ต้อง >= ' + startVal;
+        } else {
+            endMileageEl.value = '';
+            endMileageEl.placeholder = 'กรอกเลขไมล์ก่อนออกก่อน';
+        }
+    }
+    if (endOcrBtn) {
+        endOcrBtn.classList.toggle('opacity-40', !hasStartMileage);
+        endOcrBtn.classList.toggle('pointer-events-none', !hasStartMileage);
+    }
+    if (lockBadge) {
+        lockBadge.classList.toggle('hidden', hasStartTime && hasStartMileage);
+    }
+    validateReturnOrder();
+}
+
+function validateReturnOrder() {
+    const startTimeEl = document.getElementById('vu-start-time');
+    const endTimeEl = document.getElementById('vu-end-time');
+    const startMileageEl = document.getElementById('vu-start-mileage');
+    const endMileageEl = document.getElementById('vu-end-mileage');
+    const errEl = document.getElementById('return-order-error');
+
+    const errors = [];
+    const sTime = startTimeEl ? startTimeEl.value.trim() : '';
+    const eTime = endTimeEl ? endTimeEl.value.trim() : '';
+    if (sTime && eTime && eTime < sTime) {
+        errors.push('เวลาคืนรถ (' + eTime + ') ต้องไม่น้อยกว่าเวลาออกรถ (' + sTime + ')');
+    }
+
+    const sMile = startMileageEl ? parseFloat(startMileageEl.value) : NaN;
+    const eMile = endMileageEl && endMileageEl.value.trim() !== '' ? parseFloat(endMileageEl.value) : NaN;
+    if (!isNaN(sMile) && !isNaN(eMile) && eMile < sMile) {
+        errors.push('เลขไมล์หลังใช้ (' + eMile + ') ต้องมากกว่าหรือเท่ากับเลขไมล์ก่อนออก (' + sMile + ')');
+    }
+
+    if (errEl) {
+        if (errors.length > 0) {
+            errEl.innerHTML = '<i class="fa-solid fa-triangle-exclamation mr-1"></i>' + errors.join('<br>');
+            errEl.classList.remove('hidden');
+        } else {
+            errEl.innerHTML = '';
+            errEl.classList.add('hidden');
+        }
+    }
+    return errors.length === 0;
+}
+
+document.getElementById('vehicle-usage-form').addEventListener('submit', function(e) {
+    if (!validateReturnOrder()) {
+        e.preventDefault();
+        const errEl = document.getElementById('return-order-error');
+        if (errEl) errEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        alert('กรุณาแก้ไขเวลาคืนรถหรือเลขไมล์หลังใช้ให้ถูกต้องก่อนบันทึก');
+        return false;
+    }
+});
+
+// Trigger lock sync when vehicle auto-fills start mileage
+const _origVehicleSelect = document.getElementById('vu-vehicle-id');
+if (_origVehicleSelect) {
+    _origVehicleSelect.addEventListener('change', function() {
+        setTimeout(syncFieldOrderLocks, 50);
+    });
+}
+
+syncFieldOrderLocks();
 checkAnomaliesLive();
 </script>

@@ -179,10 +179,12 @@ class VehicleUsage extends \yii\db\ActiveRecord
     public function rules()
     {
         return [
-            [['usage_date', 'vehicle_id', 'driver_name'], 'required'],
+            [['usage_date', 'vehicle_id', 'driver_name', 'start_time', 'start_mileage'], 'required'],
             [['usage_date'], 'safe'],
             [['vehicle_id', 'driver_rate_id', 'job_id', 'passenger_count', 'status', 'is_mileage_anomaly', 'is_fuel_anomaly', 'created_at', 'updated_at', 'created_by', 'updated_by'], 'integer'],
             [['daily_rate', 'fuel_rate', 'start_mileage', 'end_mileage', 'distance_km', 'fuel_cost', 'fuel_liters', 'refuel_mileage', 'actual_fuel_cost', 'toll_cost', 'other_cost', 'total_cost'], 'number', 'min' => 0],
+            [['end_mileage'], 'validateEndMileage'],
+            [['end_time'], 'validateEndTime'],
             [['mileage_gap_km', 'fuel_variance_pct'], 'number'],
             [['daily_rate', 'fuel_rate', 'start_mileage', 'distance_km', 'mileage_gap_km', 'fuel_cost', 'fuel_liters', 'actual_fuel_cost', 'toll_cost', 'other_cost', 'total_cost'], 'default', 'value' => 0],
             [['is_mileage_anomaly', 'is_fuel_anomaly'], 'default', 'value' => 0],
@@ -194,6 +196,34 @@ class VehicleUsage extends \yii\db\ActiveRecord
             [['job_description', 'destination', 'mileage_ocr_note'], 'string', 'max' => 255],
             [['driver_name', 'job_no', 'job_description', 'destination'], 'trim'],
         ];
+    }
+
+    public function validateEndMileage($attribute)
+    {
+        if ($this->$attribute === null || $this->$attribute === '') {
+            return;
+        }
+        $start = (float)$this->start_mileage;
+        $end = (float)$this->$attribute;
+        if ($start <= 0) {
+            $this->addError($attribute, 'กรุณากรอกเลขไมล์ก่อนออกให้เรียบร้อยก่อนกรอกเลขไมล์หลังใช้');
+        } elseif ($end < $start) {
+            $this->addError($attribute, 'เลขไมล์หลังใช้ (' . number_format($end, 1) . ') ต้องมากกว่าหรือเท่ากับเลขไมล์ก่อนออก (' . number_format($start, 1) . ')');
+        }
+    }
+
+    public function validateEndTime($attribute)
+    {
+        $end = trim((string)$this->$attribute);
+        $start = trim((string)$this->start_time);
+        if ($end === '') {
+            return;
+        }
+        if ($start === '') {
+            $this->addError($attribute, 'กรุณากรอกเวลาออกรถก่อนกรอกเวลาคืนรถ');
+        } elseif ($end < $start) {
+            $this->addError($attribute, 'เวลาคืนรถ (' . $end . ') ต้องไม่น้อยกว่าเวลาออกรถ (' . $start . ')');
+        }
     }
 
     public function attributeLabels()
