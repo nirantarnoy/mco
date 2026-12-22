@@ -9,6 +9,7 @@ use backend\models\VehicleUsage;
 use backend\models\VehicleUsagePhoto;
 use yii\web\Controller;
 use yii\web\NotFoundHttpException;
+use yii\web\Response;
 use yii\web\UploadedFile;
 use yii\filters\AccessControl;
 use yii\helpers\FileHelper;
