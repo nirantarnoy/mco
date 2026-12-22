@@ -240,7 +240,7 @@ $postingRows[] = [
         @media print {
             body { background: #fff; }
             .toolbar { display: none !important; }
-            .page { margin: 0; box-shadow: none; width: 100%; min-height: auto; padding: 0; }
+            .page { margin: 0; box-shadow: none; width: 100%; min-height: auto; padding: 0; zoom: 0.92; page-break-inside: avoid; break-inside: avoid; }
         }
     </style>
 </head>
@@ -321,7 +321,7 @@ $postingRows[] = [
         </thead>
         <tbody>
             <?php
-            $minRows = 10;
+            $minRows = 5;
             $rowCount = max($minRows, count($postingRows));
             for ($i = 0; $i < $rowCount; $i++):
                 $r = $postingRows[$i] ?? null;
