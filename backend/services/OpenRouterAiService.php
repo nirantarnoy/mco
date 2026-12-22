@@ -285,7 +285,10 @@ class OpenRouterAiService
         if ($configured === 'gemini' || $configured === 'openrouter') {
             return $configured;
         }
-        // auto: ถ้ามี gemini_api_key ให้ใช้ Google Gemini โดยตรงก่อน
+        // auto: ให้ความสำคัญกับ OpenRouter ก่อน (ไม่ติด geo-block) และยังคงรองรับ Google Gemini เป็น fallback
+        if ($this->getApiKey() !== '') {
+            return 'openrouter';
+        }
         if ($this->getGeminiApiKey() !== '') {
             return 'gemini';
         }

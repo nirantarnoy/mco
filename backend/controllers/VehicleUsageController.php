@@ -846,12 +846,7 @@ class VehicleUsageController extends Controller
         }
 
         $aiService = new \backend\services\OpenRouterAiService();
-        $apiKey = $aiService->getGeminiApiKey();
-        $model = $aiService->getGeminiModel();
-        if (empty($apiKey)) {
-            return ['success' => false, 'error' => 'ยังไม่ได้ตั้งค่า Gemini API Key'];
-        }
-
+        $provider = $aiService->getProvider();
         $mime = $file->type ?: 'image/jpeg';
         $b64 = base64_encode(file_get_contents($file->tempName));
 
@@ -861,40 +856,88 @@ class VehicleUsageController extends Controller
             $prompt = 'อ่านเลขไมล์รวม (Odometer) จากหน้าปัดรถยนต์ในภาพนี้ ตอบกลับเป็น JSON เท่านั้น ห้ามมีข้อความอื่น รูปแบบ: {"mileage":ตัวเลขไมล์หรือnull,"confidence":"high|medium|low"}';
         }
 
-        $url = 'https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode($model) . ':generateContent?key=' . rawurlencode($apiKey);
-        $payload = [
-            'contents' => [[
-                'role' => 'user',
-                'parts' => [
-                    ['text' => $prompt],
-                    ['inline_data' => ['mime_type' => $mime, 'data' => $b64]],
+        if ($provider === 'openrouter' && $aiService->getApiKey() !== '') {
+            $orKey = $aiService->getApiKey();
+            $orModel = $aiService->getModel();
+            $payload = [
+                'model' => $orModel,
+                'temperature' => 0.1,
+                'messages' => [[
+                    'role' => 'user',
+                    'content' => [
+                        ['type' => 'text', 'text' => $prompt],
+                        ['type' => 'image_url', 'image_url' => ['url' => 'data:' . $mime . ';base64,' . $b64]],
+                    ],
+                ]],
+            ];
+            $ch = curl_init(\backend\services\OpenRouterAiService::API_URL);
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_POST => true,
+                CURLOPT_HTTPHEADER => [
+                    'Content-Type: application/json',
+                    'Authorization: Bearer ' . $orKey,
+                    'HTTP-Referer: https://mco-erp.local',
+                    'X-Title: MCO Vehicle OCR',
                 ],
-            ]],
-            'generationConfig' => ['temperature' => 0.1],
-        ];
+                CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE),
+                CURLOPT_TIMEOUT => 45,
+                CURLOPT_SSL_VERIFYPEER => false,
+            ]);
+            $raw = curl_exec($ch);
+            $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $curlErr = curl_error($ch);
+            curl_close($ch);
 
-        $ch = curl_init($url);
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_POST => true,
-            CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-            CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE),
-            CURLOPT_TIMEOUT => 45,
-            CURLOPT_SSL_VERIFYPEER => false,
-        ]);
-        $raw = curl_exec($ch);
-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $curlErr = curl_error($ch);
-        curl_close($ch);
-
-        if ($curlErr || $httpCode < 200 || $httpCode >= 300) {
+            if ($curlErr || $httpCode < 200 || $httpCode >= 300) {
+                $dec = json_decode((string)$raw, true);
+                $errMsg = $curlErr ?: ($dec['error']['message'] ?? ('HTTP ' . $httpCode));
+                return ['success' => false, 'error' => 'OCR Error (OpenRouter): ' . $errMsg];
+            }
             $dec = json_decode((string)$raw, true);
-            $errMsg = $curlErr ?: ($dec['error']['message'] ?? ('HTTP ' . $httpCode));
-            return ['success' => false, 'error' => 'OCR Error: ' . $errMsg];
-        }
+            $text = $dec['choices'][0]['message']['content'] ?? '';
+        } else {
+            $apiKey = $aiService->getGeminiApiKey();
+            $model = $aiService->getGeminiModel();
+            if (empty($apiKey)) {
+                return ['success' => false, 'error' => 'ยังไม่ได้ตั้งค่า OpenRouter หรือ Gemini API Key'];
+            }
 
-        $dec = json_decode((string)$raw, true);
-        $text = $dec['candidates'][0]['content']['parts'][0]['text'] ?? '';
+            $url = 'https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode($model) . ':generateContent?key=' . rawurlencode($apiKey);
+            $payload = [
+                'contents' => [[
+                    'role' => 'user',
+                    'parts' => [
+                        ['text' => $prompt],
+                        ['inline_data' => ['mime_type' => $mime, 'data' => $b64]],
+                    ],
+                ]],
+                'generationConfig' => ['temperature' => 0.1],
+            ];
+
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_POST => true,
+                CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+                CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE),
+                CURLOPT_TIMEOUT => 45,
+                CURLOPT_SSL_VERIFYPEER => false,
+            ]);
+            $raw = curl_exec($ch);
+            $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $curlErr = curl_error($ch);
+            curl_close($ch);
+
+            if ($curlErr || $httpCode < 200 || $httpCode >= 300) {
+                $dec = json_decode((string)$raw, true);
+                $errMsg = $curlErr ?: ($dec['error']['message'] ?? ('HTTP ' . $httpCode));
+                return ['success' => false, 'error' => 'OCR Error: ' . $errMsg];
+            }
+
+            $dec = json_decode((string)$raw, true);
+            $text = $dec['candidates'][0]['content']['parts'][0]['text'] ?? '';
+        }
         // ดึง JSON ออกจาก markdown code fence ถ้ามี
         if (preg_match('/\{.*\}/s', $text, $m)) {
             $parsed = json_decode($m[0], true);
