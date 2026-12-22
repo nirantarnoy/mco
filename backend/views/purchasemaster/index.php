@@ -161,6 +161,17 @@ $this->params['breadcrumbs'][] = $this->title;
                 'dataProvider' => $dataProvider,
                 'filterModel' => $searchModel,
                 'tableOptions' => ['class' => 'table table-striped table-bordered table-hover'],
+                'layout' => "{items}\n<div class='d-flex justify-content-between align-items-center flex-wrap mt-3'>\n<div class='text-muted small'>{summary}</div>\n<div>{pager}</div>\n</div>",
+                'summary' => 'แสดง {begin} - {end} จากทั้งหมด {totalCount} รายการ',
+                'pager' => [
+                    'class' => \yii\bootstrap4\LinkPager::class,
+                    'options' => ['class' => 'pagination pagination-sm mb-0'],
+                    'firstPageLabel' => '<i class="fas fa-angle-double-left"></i>',
+                    'lastPageLabel' => '<i class="fas fa-angle-double-right"></i>',
+                    'prevPageLabel' => '<i class="fas fa-angle-left"></i>',
+                    'nextPageLabel' => '<i class="fas fa-angle-right"></i>',
+                    'maxButtonCount' => 7,
+                ],
                 'columns' => [
                     ['class' => 'yii\grid\SerialColumn'],
                     'docnum',
