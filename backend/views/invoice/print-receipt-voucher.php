@@ -185,19 +185,24 @@ $postingRows[] = [
             border-bottom: 1px solid #000;
         }
         .radio-dot {
-            display: inline-block;
-            width: 10px;
-            height: 10px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 12px;
+            height: 12px;
             border: 1.5px solid #000;
             border-radius: 50%;
             margin-right: 4px;
             vertical-align: middle;
+            font-size: 9pt;
+            line-height: 1;
+            font-weight: bold;
             position: relative;
             top: -1px;
         }
         .radio-dot.checked {
-            background: #000;
-            box-shadow: inset 0 0 0 2px #fff;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
         }
         table.voucher-table {
             width: 100%;
@@ -208,20 +213,20 @@ $postingRows[] = [
         table.voucher-table th {
             border: 1px solid #000;
             border-bottom: 1.5px solid #000;
-            padding: 3px 6px;
+            padding: 4px 6px;
             text-align: center;
             font-weight: bold;
             background: #fff;
         }
         table.voucher-table td {
             border: 1px solid #000;
-            padding: 2.5px 6px;
-            height: 20px;
+            padding: 3px 6px;
+            height: 24px;
         }
         .text-right { text-align: right; }
         .text-center { text-align: center; }
         .sign-wrapper {
-            margin-top: 8px;
+            margin-top: 12px;
             border: 2.5px double #000;
         }
         table.sign-table {
@@ -232,15 +237,15 @@ $postingRows[] = [
         table.sign-table td {
             border: 1px solid #000;
             width: 25%;
-            height: 56px;
+            height: 68px;
             vertical-align: bottom;
             text-align: center;
-            padding-bottom: 4px;
+            padding-bottom: 5px;
         }
         @media print {
             body { background: #fff; }
             .toolbar { display: none !important; }
-            .page { margin: 0; box-shadow: none; width: 100%; min-height: auto; padding: 0; zoom: 0.92; page-break-inside: avoid; break-inside: avoid; }
+            .page { margin: 0; box-shadow: none; width: 100%; min-height: auto; padding: 0; zoom: 0.96; page-break-inside: avoid; break-inside: avoid; }
         }
     </style>
 </head>
@@ -287,9 +292,9 @@ $postingRows[] = [
         <tr>
             <td style="font-weight: bold;">By</td>
             <td colspan="2" style="white-space: nowrap;">
-                <span class="radio-dot <?= $isCash ? 'checked' : '' ?>"></span> Cash &nbsp;&nbsp;
-                <span class="radio-dot <?= $isTransfer ? 'checked' : '' ?>"></span> โอนเงิน (Transfer) &nbsp;&nbsp;
-                <span class="radio-dot <?= $isCheque ? 'checked' : '' ?>"></span> Bank of Cheque
+                <span class="radio-dot <?= $isCash ? 'checked' : '' ?>"><?= $isCash ? '✓' : '' ?></span> Cash &nbsp;&nbsp;
+                <span class="radio-dot <?= $isTransfer ? 'checked' : '' ?>"><?= $isTransfer ? '✓' : '' ?></span> โอนเงิน (Transfer) &nbsp;&nbsp;
+                <span class="radio-dot <?= $isCheque ? 'checked' : '' ?>"><?= $isCheque ? '✓' : '' ?></span> Bank of Cheque
             </td>
             <td class="ul" colspan="2"><?= Html::encode(implode(', ', $bankDetails)) ?></td>
         </tr>
@@ -302,7 +307,7 @@ $postingRows[] = [
         </tr>
         <tr>
             <td style="font-weight: bold;">Amount</td>
-            <td class="ul text-right" colspan="2" style="font-weight: bold;"><?= number_format($creditTotal, 2) ?></td>
+            <td class="ul" colspan="2" style="font-weight: bold; text-align: left; padding-left: 8px;"><?= number_format($creditTotal, 2) ?></td>
             <td style="text-align: right; font-weight: bold;">Received For</td>
             <td class="ul"><?= Html::encode($receivedForText) ?></td>
         </tr>
@@ -321,7 +326,7 @@ $postingRows[] = [
         </thead>
         <tbody>
             <?php
-            $minRows = 5;
+            $minRows = 8;
             $rowCount = max($minRows, count($postingRows));
             for ($i = 0; $i < $rowCount; $i++):
                 $r = $postingRows[$i] ?? null;
