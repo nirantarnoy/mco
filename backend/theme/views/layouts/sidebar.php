@@ -141,12 +141,17 @@
                                 <p>รายงานสรุปการใช้รถ</p>
                             </a>
                         </li>
+                        <?php
+                        $_rateUserRec = !Yii::$app->user->isGuest ? \backend\models\User::findOne(Yii::$app->user->id) : null;
+                        if (\backend\models\User::isUserAdmin() || ($_rateUserRec && (int)$_rateUserRec->user_group_id === 1)):
+                        ?>
                         <li class="nav-item">
                             <a href="index.php?r=vehicle-usage/rates" class="nav-link vehicle-usage">
                                 <i class="far fa-circlez nav-icon"></i>
                                 <p>Rate จ่ายพนักงาน/วัน</p>
                             </a>
                         </li>
+                        <?php endif; ?>
                         <li class="nav-item">
                             <a href="index.php?r=vehicle-usage/vehicles" class="nav-link vehicle-usage">
                                 <i class="far fa-circlez nav-icon"></i>

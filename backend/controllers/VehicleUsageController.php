@@ -592,6 +592,13 @@ class VehicleUsageController extends Controller
      */
     public function actionRates()
     {
+        $userRec = !Yii::$app->user->isGuest ? \backend\models\User::findOne(Yii::$app->user->id) : null;
+        $isAdmin = \backend\models\User::isUserAdmin() || ($userRec && (int)$userRec->user_group_id === 1);
+        if (!$isAdmin) {
+            throw new \yii\web\ForbiddenHttpException('เฉพาะผู้ดูแลระบบ (Admin) เท่านั้นที่สามารถจัดการเรทค่าแรงพนักงานได้');
+        }
+        $this->layout = 'main';
+
         if (Yii::$app->request->isPost) {
             $actionType = Yii::$app->request->post('action_type', 'save');
             if ($actionType === 'delete') {

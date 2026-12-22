@@ -63,6 +63,13 @@ $this->params['breadcrumbs'][] = $this->title;
                 }
             ],
             [
+                'attribute' => 'department_id',
+                'label' => 'แผนก',
+                'value' => function ($data) {
+                    return \backend\models\Department::findName($data->department_id);
+                }
+            ],
+            [
                 'attribute' => 'status',
                 'format' => 'raw',
                 'headerOptions' => ['style' => 'text-align: center'],
