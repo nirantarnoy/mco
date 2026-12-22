@@ -265,8 +265,21 @@ class VendorController extends BaseController
     {
         $model = $this->findModel($id);
         $oldBankFile = $model->bank_account_file;
+        $oldBankData = [
+            'bank_name' => $model->bank_name,
+            'account_name' => $model->account_name,
+            'account_num' => $model->account_num,
+            'bank_branch' => $model->bank_branch,
+            'bank_province' => $model->bank_province,
+        ];
 
         if ($this->request->isPost && $model->load($this->request->post())) {
+            // ป้องกันข้อมูลธนาคารเดิมหายโดยไม่ได้ตั้งใจ หากแก้ไขส่วนอื่นแล้วค่าธนาคารส่งมาว่าง
+            foreach ($oldBankData as $field => $oldVal) {
+                if (!empty($oldVal) && trim((string)$model->$field) === '') {
+                    $model->$field = $oldVal;
+                }
+            }
 
             $uploadedBankFile = UploadedFile::getInstance($model, 'bank_account_file');
             if (!empty($uploadedBankFile)) {
