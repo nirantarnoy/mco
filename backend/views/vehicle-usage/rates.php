@@ -1,9 +1,13 @@
 <?php
 
 use yii\helpers\Html;
+use yii\helpers\Url;
+use yii\bootstrap4\LinkPager;
 
 /** @var \yii\web\View $this */
 /** @var \backend\models\VehicleDriverRate[] $rates */
+/** @var \yii\data\Pagination $pagination */
+/** @var string $q */
 
 $this->title = 'Rate จ่ายพนักงาน/วัน (เฉพาะ Admin)';
 $this->params['breadcrumbs'][] = ['label' => 'การใช้รถยนต์', 'url' => ['report']];
@@ -65,12 +69,21 @@ $this->params['breadcrumbs'][] = $this->title;
             <h3 class="card-title mb-0">
                 <i class="fas fa-coins text-warning mr-1"></i>
                 รายชื่อพนักงานและ Rate/วัน
-                <span class="badge badge-info ml-2"><?= count($rates) ?> รายการ</span>
+                <span class="badge badge-info ml-2"><?= $pagination->totalCount ?> รายการ</span>
             </h3>
-            <div class="ml-auto mt-2 mt-sm-0" style="width: 260px;">
-                <input type="text" id="rate-search-input" class="form-control form-control-sm"
-                       placeholder="ค้นหาชื่อพนักงาน..." oninput="filterRateRows()">
-            </div>
+            <form method="get" action="<?= Url::to(['rates']) ?>" class="form-inline ml-auto mt-2 mt-sm-0">
+                <input type="hidden" name="r" value="vehicle-usage/rates">
+                <div class="input-group input-group-sm" style="width: 260px;">
+                    <input type="text" name="q" value="<?= Html::encode($q ?? '') ?>" class="form-control"
+                           placeholder="ค้นหาชื่อพนักงาน...">
+                    <div class="input-group-append">
+                        <button type="submit" class="btn btn-primary"><i class="fas fa-search"></i></button>
+                        <?php if (!empty($q)): ?>
+                            <a href="<?= Url::to(['rates']) ?>" class="btn btn-default" title="ล้างค้นหา"><i class="fas fa-times"></i></a>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            </form>
         </div>
         <div class="card-body p-0">
             <?php if (empty($rates)): ?>
@@ -89,8 +102,8 @@ $this->params['breadcrumbs'][] = $this->title;
                         </thead>
                         <tbody>
                             <?php foreach ($rates as $idx => $r): ?>
-                                <tr class="rate-row" data-name="<?= Html::encode(mb_strtolower($r->driver_name)) ?>">
-                                    <td class="text-center"><?= $idx + 1 ?></td>
+                                <tr class="rate-row">
+                                    <td class="text-center"><?= $pagination->offset + $idx + 1 ?></td>
                                     <td class="font-weight-bold"><?= Html::encode($r->driver_name) ?></td>
                                     <td class="text-right">
                                         <span class="badge badge-success" style="font-size: 0.95rem; padding: 6px 10px;">
@@ -119,6 +132,19 @@ $this->params['breadcrumbs'][] = $this->title;
                 </div>
             <?php endif; ?>
         </div>
+        <?php if ($pagination->pageCount > 1): ?>
+            <div class="card-footer d-flex justify-content-between align-items-center flex-wrap">
+                <div class="text-muted small">
+                    แสดง <?= $pagination->offset + 1 ?> - <?= min($pagination->offset + $pagination->limit, $pagination->totalCount) ?> จากทั้งหมด <?= $pagination->totalCount ?> รายการ
+                </div>
+                <div>
+                    <?= LinkPager::widget([
+                        'pagination' => $pagination,
+                        'options' => ['class' => 'pagination pagination-sm mb-0'],
+                    ]) ?>
+                </div>
+            </div>
+        <?php endif; ?>
     </div>
 </div>
 

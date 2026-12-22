@@ -629,9 +629,26 @@ class VehicleUsageController extends Controller
             return $this->redirect(['rates']);
         }
 
-        $rates = VehicleDriverRate::find()->orderBy(['driver_name' => SORT_ASC])->all();
+        $q = trim((string)Yii::$app->request->get('q', ''));
+        $query = VehicleDriverRate::find()->orderBy(['driver_name' => SORT_ASC]);
+        if ($q !== '') {
+            $query->andWhere(['or', ['like', 'driver_name', $q], ['like', 'note', $q]]);
+        }
+
+        $pagination = new \yii\data\Pagination([
+            'totalCount' => $query->count(),
+            'defaultPageSize' => 20,
+            'pageSize' => 20,
+        ]);
+
+        $rates = $query->offset($pagination->offset)
+            ->limit($pagination->limit)
+            ->all();
+
         return $this->render('rates', [
             'rates' => $rates,
+            'pagination' => $pagination,
+            'q' => $q,
         ]);
     }
 
