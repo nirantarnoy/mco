@@ -119,12 +119,12 @@ $postingRows[] = [
     <title>Receipt Voucher - <?= Html::encode($rvNo) ?></title>
     <style>
         @page {
-            size: A5 portrait;
-            margin: 6mm;
+            size: A5 landscape;
+            margin: 5mm;
         }
         body {
             font-family: 'THSarabunNew', 'Sarabun', Arial, sans-serif;
-            font-size: 11pt;
+            font-size: 11.5pt;
             color: #000;
             margin: 0;
             padding: 0;
@@ -149,36 +149,36 @@ $postingRows[] = [
             font-weight: bold;
         }
         .page {
-            width: 148mm;
-            min-height: 210mm;
+            width: 210mm;
+            min-height: 148mm;
             margin: 12px auto;
             background: #fff;
-            padding: 7mm 8mm;
+            padding: 6mm 8mm;
             box-sizing: border-box;
             box-shadow: 0 2px 12px rgba(0,0,0,0.1);
         }
         .header-table {
             width: 100%;
             border-collapse: collapse;
-            margin-bottom: 6px;
+            margin-bottom: 5px;
         }
         .header-table td {
             vertical-align: top;
         }
         .title-main {
-            font-size: 15pt;
+            font-size: 16pt;
             font-weight: bold;
             text-align: center;
-            letter-spacing: 0.4px;
+            letter-spacing: 0.5px;
         }
         .info-table {
             width: 100%;
             border-collapse: collapse;
-            margin-bottom: 8px;
-            font-size: 10.5pt;
+            margin-bottom: 7px;
+            font-size: 11pt;
         }
         .info-table td {
-            padding: 2.5px 4px;
+            padding: 2px 5px;
             vertical-align: bottom;
         }
         .ul {
@@ -203,44 +203,44 @@ $postingRows[] = [
             width: 100%;
             border-collapse: collapse;
             border: 1.5px solid #000;
-            font-size: 10.5pt;
+            font-size: 11pt;
         }
         table.voucher-table th {
             border: 1px solid #000;
             border-bottom: 1.5px solid #000;
-            padding: 4px 5px;
+            padding: 3px 6px;
             text-align: center;
             font-weight: bold;
             background: #fff;
         }
         table.voucher-table td {
             border: 1px solid #000;
-            padding: 5px 8px;
-            height: 28px;
+            padding: 2.5px 6px;
+            height: 20px;
         }
         .text-right { text-align: right; }
         .text-center { text-align: center; }
         .sign-wrapper {
-            margin-top: 16px;
-            border: 3px double #000;
+            margin-top: 8px;
+            border: 2.5px double #000;
         }
         table.sign-table {
             width: 100%;
             border-collapse: collapse;
-            font-size: 13pt;
+            font-size: 10.5pt;
         }
         table.sign-table td {
             border: 1px solid #000;
             width: 25%;
-            height: 90px;
+            height: 56px;
             vertical-align: bottom;
             text-align: center;
-            padding-bottom: 6px;
+            padding-bottom: 4px;
         }
         @media print {
             body { background: #fff; }
             .toolbar { display: none !important; }
-            .page { margin: 0; box-shadow: none; width: 100%; padding: 0; }
+            .page { margin: 0; box-shadow: none; width: 100%; min-height: auto; padding: 0; }
         }
     </style>
 </head>
@@ -258,20 +258,20 @@ $postingRows[] = [
     <table class="header-table">
         <tr>
             <td style="width: 24%;">
-                <img src="<?= Yii::$app->request->baseUrl ?>/uploads/logo/mco_logo_2.png" style="max-width: 145px;" alt="MCO">
+                <img src="<?= Yii::$app->request->baseUrl ?>/uploads/logo/mco_logo_2.png" style="max-width: 110px;" alt="MCO">
             </td>
-            <td style="width: 46%; padding-top: 4px;">
+            <td style="width: 46%; padding-top: 2px;">
                 <div class="title-main">RECEIPT VOUCHER</div>
             </td>
             <td style="width: 30%;">
-                <table style="width: 100%; border-collapse: collapse; font-size: 14pt;">
+                <table style="width: 100%; border-collapse: collapse; font-size: 11pt;">
                     <tr>
-                        <td style="width: 65px; text-align: right; padding: 3px 6px; font-weight: bold;">RV No.</td>
-                        <td class="ul text-center" style="font-weight: bold; padding: 3px 4px;"><?= Html::encode($rvNo) ?></td>
+                        <td style="width: 55px; text-align: right; padding: 2px 4px; font-weight: bold;">RV No.</td>
+                        <td class="ul text-center" style="font-weight: bold; padding: 2px 4px;"><?= Html::encode($rvNo) ?></td>
                     </tr>
                     <tr>
-                        <td style="text-align: right; padding: 3px 6px; font-weight: bold;">Date</td>
-                        <td class="ul text-center" style="padding: 3px 4px;"><?= $paymentDate ? date('d/m/Y', strtotime($paymentDate)) : date('d/m/Y') ?></td>
+                        <td style="text-align: right; padding: 2px 4px; font-weight: bold;">Date</td>
+                        <td class="ul text-center" style="padding: 2px 4px;"><?= $paymentDate ? date('d/m/Y', strtotime($paymentDate)) : date('d/m/Y') ?></td>
                     </tr>
                 </table>
             </td>
