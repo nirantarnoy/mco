@@ -928,20 +928,28 @@ function validateReturnOrder() {
 }
 
 document.getElementById('vehicle-usage-form').addEventListener('submit', function(e) {
-    const startMileageEl = document.getElementById('vu-start-mileage');
-    const sMile = startMileageEl && startMileageEl.value.trim() !== '' ? parseFloat(startMileageEl.value) : NaN;
-    if (isNaN(sMile) || sMile <= 0) {
-        e.preventDefault();
-        if (startMileageEl) {
-            startMileageEl.focus();
-            startMileageEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const checks = [
+        { el: document.querySelector('input[name="VehicleUsage[usage_date]"]'), label: 'วันที่ใช้รถ', test: v => /^\d{4}-\d{2}-\d{2}$/.test(v) },
+        { el: document.getElementById('vu-vehicle-id'), label: 'รถยนต์', test: v => v !== '' && parseInt(v, 10) > 0 },
+        { el: document.getElementById('vu-driver-name'), label: 'ชื่อคนขับรถ (อย่างน้อย 2 ตัวอักษร)', test: v => v.trim().length >= 2 },
+        { el: document.getElementById('vu-start-time'), label: 'เวลาออกรถ', test: v => /^([01]\d|2[0-3]):[0-5]\d/.test(v) },
+        { el: document.getElementById('vu-start-mileage'), label: 'เลขไมล์ก่อนออก (ต้องมากกว่า 0)', test: v => v !== '' && !isNaN(parseFloat(v)) && parseFloat(v) > 0 }
+    ];
+    for (const c of checks) {
+        const val = c.el ? String(c.el.value || '').trim() : '';
+        if (!c.test(val)) {
+            e.preventDefault();
+            if (c.el) {
+                c.el.focus();
+                c.el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+            showAppAlert({
+                type: 'error',
+                title: 'กรุณากรอกข้อมูลให้ครบถ้วน',
+                message: 'กรุณาตรวจสอบช่อง "' + c.label + '"'
+            });
+            return false;
         }
-        showAppAlert({
-            type: 'error',
-            title: 'กรุณากรอกเลขไมล์ก่อนออก',
-            message: 'ต้องระบุเลขไมล์ก่อนออก (มากกว่า 0) ให้เรียบร้อยก่อนบันทึก'
-        });
-        return false;
     }
     if (!validateReturnOrder()) {
         e.preventDefault();

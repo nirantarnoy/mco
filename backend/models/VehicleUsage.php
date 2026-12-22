@@ -179,24 +179,49 @@ class VehicleUsage extends \yii\db\ActiveRecord
     public function rules()
     {
         return [
-            [['usage_date', 'vehicle_id', 'driver_name', 'start_time', 'start_mileage'], 'required'],
-            [['usage_date'], 'safe'],
-            [['vehicle_id', 'driver_rate_id', 'job_id', 'passenger_count', 'status', 'is_mileage_anomaly', 'is_fuel_anomaly', 'created_at', 'updated_at', 'created_by', 'updated_by'], 'integer'],
-            [['start_mileage'], 'number', 'min' => 0.1, 'tooSmall' => 'กรุณากรอกเลขไมล์ก่อนออก (ต้องมากกว่า 0)'],
-            [['daily_rate', 'fuel_rate', 'end_mileage', 'distance_km', 'fuel_cost', 'fuel_liters', 'refuel_mileage', 'actual_fuel_cost', 'toll_cost', 'other_cost', 'total_cost'], 'number', 'min' => 0],
+            [['usage_date', 'vehicle_id', 'driver_name', 'start_time', 'start_mileage'], 'required', 'message' => 'กรุณากรอก {attribute}'],
+            [['usage_date'], 'date', 'format' => 'php:Y-m-d', 'message' => 'รูปแบบวันที่ใช้รถไม่ถูกต้อง (YYYY-MM-DD)'],
+            [['vehicle_id'], 'integer', 'min' => 1, 'message' => 'กรุณาเลือกรถยนต์ที่ถูกต้อง'],
+            [['vehicle_id'], 'exist', 'targetClass' => Vehicle::class, 'targetAttribute' => ['vehicle_id' => 'id'], 'message' => 'ไม่พบข้อมูลรถยนต์ที่เลือกในระบบ'],
+            [['driver_rate_id', 'job_id', 'status', 'is_mileage_anomaly', 'is_fuel_anomaly', 'created_at', 'updated_at', 'created_by', 'updated_by'], 'integer'],
+            [['passenger_count'], 'integer', 'min' => 1, 'max' => 50, 'tooSmall' => 'จำนวนผู้โดยสารต้องอย่างน้อย 1 คน'],
+            [['start_mileage'], 'number', 'min' => 0.1, 'max' => 9999999.9, 'tooSmall' => 'กรุณากรอกเลขไมล์ก่อนออก (ต้องมากกว่า 0)'],
+            [['end_mileage'], 'number', 'min' => 0.1, 'max' => 9999999.9, 'skipOnEmpty' => true],
+            [['refuel_mileage'], 'number', 'min' => 0, 'max' => 9999999.9, 'skipOnEmpty' => true],
+            [['fuel_liters'], 'number', 'min' => 0, 'max' => 9999.99],
+            [['daily_rate', 'fuel_rate', 'distance_km', 'fuel_cost', 'actual_fuel_cost', 'toll_cost', 'other_cost', 'total_cost'], 'number', 'min' => 0, 'max' => 9999999.99],
+            [['start_time'], 'match', 'pattern' => '/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/', 'message' => 'รูปแบบเวลาออกไม่ถูกต้อง (HH:MM)'],
+            [['end_time'], 'match', 'pattern' => '/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/', 'skipOnEmpty' => true, 'message' => 'รูปแบบเวลาคืนรถไม่ถูกต้อง (HH:MM)'],
             [['end_mileage'], 'validateEndMileage'],
             [['end_time'], 'validateEndTime'],
+            [['refuel_mileage'], 'validateRefuelMileage'],
             [['mileage_gap_km', 'fuel_variance_pct'], 'number'],
             [['daily_rate', 'fuel_rate', 'distance_km', 'mileage_gap_km', 'fuel_cost', 'fuel_liters', 'actual_fuel_cost', 'toll_cost', 'other_cost', 'total_cost'], 'default', 'value' => 0],
             [['is_mileage_anomaly', 'is_fuel_anomaly'], 'default', 'value' => 0],
             [['passenger_count'], 'default', 'value' => 1],
-            [['purpose', 'companion_ids', 'companions'], 'string'],
-            [['driver_name', 'fuel_station'], 'string', 'max' => 150],
-            [['start_time', 'end_time'], 'string', 'max' => 10],
+            [['companion_ids', 'companions'], 'string'],
+            [['purpose'], 'string', 'max' => 2000],
+            [['driver_name'], 'string', 'min' => 2, 'max' => 150, 'tooShort' => 'ชื่อคนขับรถต้องมีอย่างน้อย 2 ตัวอักษร'],
+            [['fuel_station'], 'string', 'max' => 150],
             [['job_no'], 'string', 'max' => 100],
             [['job_description', 'destination', 'mileage_ocr_note'], 'string', 'max' => 255],
-            [['driver_name', 'job_no', 'job_description', 'destination'], 'trim'],
+            [['driver_name', 'fuel_station', 'job_no', 'job_description', 'destination', 'mileage_ocr_note', 'purpose'], 'trim'],
         ];
+    }
+
+    public function validateRefuelMileage($attribute)
+    {
+        if ($this->$attribute === null || $this->$attribute === '') {
+            return;
+        }
+        $refuel = (float)$this->$attribute;
+        $start = (float)$this->start_mileage;
+        if ($start > 0 && $refuel < $start) {
+            $this->addError($attribute, 'เลขไมล์ตอนเติมน้ำมัน (' . number_format($refuel, 1) . ') ต้องไม่น้อยกว่าเลขไมล์ก่อนออก (' . number_format($start, 1) . ')');
+        }
+        if ($this->end_mileage !== null && $this->end_mileage !== '' && $refuel > (float)$this->end_mileage) {
+            $this->addError($attribute, 'เลขไมล์ตอนเติมน้ำมัน (' . number_format($refuel, 1) . ') ต้องไม่มากกว่าเลขไมล์หลังใช้ (' . number_format((float)$this->end_mileage, 1) . ')');
+        }
     }
 
     public function validateEndMileage($attribute)
