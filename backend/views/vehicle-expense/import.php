@@ -122,6 +122,18 @@ if ($importErrors) {
             </p>
             
             <div>
+                <?php
+                $_veImpUserRec = !Yii::$app->user->isGuest ? \backend\models\User::findOne(Yii::$app->user->id) : null;
+                if (!Yii::$app->user->isGuest && (\backend\models\User::isUserAdmin(Yii::$app->user->id) || ($_veImpUserRec && (int)$_veImpUserRec->user_group_id === 1))):
+                ?>
+                    <?= Html::a('<i class="fa fa-car"></i> ดึงข้อมูลจากระบบใช้รถใหม่', ['sync-from-vehicle-usage'], [
+                        'class' => 'btn btn-success btn-lg mr-2',
+                        'data' => [
+                            'method' => 'post',
+                            'confirm' => 'ต้องการดึงและสรุปยอดค่าใช้จ่ายรถยนต์ราย Job จากระบบบันทึกการใช้รถใหม่เข้าตารางนี้ใช่หรือไม่?',
+                        ],
+                    ]) ?>
+                <?php endif; ?>
                 <?= Html::a('<i class="fa fa-refresh"></i> Sync Data จาก Google Sheet', ['sync-google-sheet'], [
                     'class' => 'btn btn-info btn-lg',
                     'data' => [

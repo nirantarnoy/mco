@@ -81,6 +81,127 @@ class VehicleExpenseController extends BaseController
     }
 
     /**
+     * ดึงข้อมูลสรุปค่าใช้จ่ายรถยนต์ราย Job จากระบบบันทึกการใช้รถใหม่ (vehicle_usage)
+     * เฉพาะ Admin เท่านั้น — อัปเดต/เพิ่มสรุปราย Job เข้าตาราง vehicle_expense แทนการ Sync จาก Google Sheet
+     */
+    public function actionSyncFromVehicleUsage()
+    {
+        $userRec = !Yii::$app->user->isGuest ? \backend\models\User::findOne(Yii::$app->user->id) : null;
+        $isAdmin = !Yii::$app->user->isGuest && (\backend\models\User::isUserAdmin(Yii::$app->user->id) || ($userRec && (int)$userRec->user_group_id === 1));
+        if (!$isAdmin) {
+            throw new \yii\web\ForbiddenHttpException('เฉพาะผู้ดูแลระบบ (Admin) เท่านั้นที่สามารถดึงข้อมูลจากระบบใช้รถใหม่ได้');
+        }
+
+        try {
+            \backend\models\VehicleUsage::ensureTables();
+            $usages = \backend\models\VehicleUsage::find()->orderBy(['usage_date' => SORT_ASC, 'id' => SORT_ASC])->all();
+
+            // โหลด multi-job splits (ถ้ามี)
+            $splitsByUsage = [];
+            if (class_exists('\backend\models\VehicleUsageJobSplit')) {
+                \backend\models\VehicleUsageJobSplit::ensureTable();
+                $allSplits = \backend\models\VehicleUsageJobSplit::find()->all();
+                foreach ($allSplits as $sp) {
+                    $splitsByUsage[(int)$sp->vehicle_usage_id][] = $sp;
+                }
+            }
+
+            $byJob = [];
+            foreach ($usages as $u) {
+                $fuel = (float)$u->actual_fuel_cost > 0 ? (float)$u->actual_fuel_cost : (float)$u->fuel_cost;
+                $baseVehicleCost = $fuel + (float)$u->toll_cost + (float)$u->other_cost;
+                $baseWage = (float)$u->daily_rate;
+                $basePassengers = max(1, (int)$u->passenger_count);
+                $baseDist = (float)$u->distance_km;
+                $uDate = !empty($u->usage_date) ? $u->usage_date : date('Y-m-d');
+
+                $splits = $splitsByUsage[(int)$u->id] ?? [];
+                if (!empty($splits)) {
+                    $totalSplitDist = 0.0;
+                    foreach ($splits as $sp) {
+                        $totalSplitDist += (float)$sp->distance_km;
+                    }
+                    $cnt = count($splits);
+                    foreach ($splits as $sp) {
+                        $jNo = trim((string)$sp->job_no);
+                        if ($jNo === '') continue;
+                        $ratio = $totalSplitDist > 0 ? ((float)$sp->distance_km / $totalSplitDist) : (1.0 / $cnt);
+                        $spDist = (float)$sp->distance_km;
+                        $spVehCost = ($fuel + (float)$u->other_cost) * $ratio + (float)$sp->toll_cost;
+                        $spWage = $baseWage * $ratio;
+
+                        if (!isset($byJob[$jNo])) {
+                            $byJob[$jNo] = ['distance' => 0.0, 'vehicle_cost' => 0.0, 'passenger_count' => 0, 'total_wage' => 0.0, 'trips' => 0, 'last_date' => $uDate];
+                        }
+                        $byJob[$jNo]['distance'] += $spDist;
+                        $byJob[$jNo]['vehicle_cost'] += $spVehCost;
+                        $byJob[$jNo]['passenger_count'] += $basePassengers;
+                        $byJob[$jNo]['total_wage'] += $spWage;
+                        $byJob[$jNo]['trips']++;
+                        if ($uDate > $byJob[$jNo]['last_date']) {
+                            $byJob[$jNo]['last_date'] = $uDate;
+                        }
+                    }
+                } else {
+                    $jNo = trim((string)$u->job_no);
+                    if ($jNo === '') continue;
+                    if (!isset($byJob[$jNo])) {
+                        $byJob[$jNo] = ['distance' => 0.0, 'vehicle_cost' => 0.0, 'passenger_count' => 0, 'total_wage' => 0.0, 'trips' => 0, 'last_date' => $uDate];
+                    }
+                    $byJob[$jNo]['distance'] += $baseDist;
+                    $byJob[$jNo]['vehicle_cost'] += $baseVehicleCost;
+                    $byJob[$jNo]['passenger_count'] += $basePassengers;
+                    $byJob[$jNo]['total_wage'] += $baseWage;
+                    $byJob[$jNo]['trips']++;
+                    if ($uDate > $byJob[$jNo]['last_date']) {
+                        $byJob[$jNo]['last_date'] = $uDate;
+                    }
+                }
+            }
+
+            if (empty($byJob)) {
+                Yii::$app->session->setFlash('warning', 'ไม่พบรายการบันทึกการใช้รถที่มีการระบุเลขที่ Job ในระบบใหม่');
+                return $this->redirect(Yii::$app->request->referrer ?: ['list']);
+            }
+
+            $userId = Yii::$app->user->id ?? 'system';
+            $batchId = 'vehicle_usage_sync_' . date('YmdHis') . '_' . $userId;
+            $syncedCount = 0;
+
+            $transaction = Yii::$app->db->beginTransaction();
+            try {
+                foreach ($byJob as $jNo => $agg) {
+                    VehicleExpense::deleteAll(['job_no' => $jNo]);
+
+                    $model = new VehicleExpense();
+                    $model->expense_date = $agg['last_date'];
+                    $model->job_no = $jNo;
+                    $model->vehicle_no = 'สรุปราย JOB';
+                    $model->job_description = "สรุปยอดค่าใช้จ่ายราย JOB No จากระบบใช้รถ ({$jNo}) [{$agg['trips']} เที่ยว]";
+                    $model->total_distance = round($agg['distance'], 2);
+                    $model->vehicle_cost = round($agg['vehicle_cost'], 2);
+                    $model->passenger_count = (int)$agg['passenger_count'];
+                    $model->total_wage = round($agg['total_wage'], 2);
+                    $model->import_batch = $batchId;
+                    if ($model->save(false)) {
+                        $syncedCount++;
+                    }
+                }
+                $transaction->commit();
+                Yii::$app->session->setFlash('success', "ดึงข้อมูลจากระบบใช้รถใหม่สำเร็จ! อัปเดตยอดสรุปเข้าตารางค่าใช้จ่ายรถแล้วจำนวน {$syncedCount} Job");
+            } catch (\Throwable $e) {
+                $transaction->rollBack();
+                throw $e;
+            }
+        } catch (\Throwable $e) {
+            Yii::$app->session->setFlash('error', 'เกิดข้อผิดพลาดในการดึงข้อมูลจากระบบใช้รถใหม่: ' . $e->getMessage());
+            Yii::error("SyncFromVehicleUsage Exception: " . $e->getMessage(), __METHOD__);
+        }
+
+        return $this->redirect(Yii::$app->request->referrer ?: ['list']);
+    }
+
+    /**
      * ดึงข้อมูลสรุปค่าใช้จ่ายรถยนต์ราย Job จาก Google Sheets (Tab 1)
      * ลบข้อมูลเดิมทั้งหมดก่อนเพื่อป้องกันขยะ/ยอดรายวันเดิมค้าง แล้วสร้างเรคคอร์ดสรุป 1 บรรทัดต่อ 1 Job
      */

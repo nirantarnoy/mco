@@ -54,6 +54,14 @@ $this->params['breadcrumbs'][] = 'รายการค่าใช้จ่า�
                     </strong>
                 </div>
                 <div>
+                    <?php
+                    $_veUserRec = !Yii::$app->user->isGuest ? \backend\models\User::findOne(Yii::$app->user->id) : null;
+                    if (!Yii::$app->user->isGuest && (\backend\models\User::isUserAdmin(Yii::$app->user->id) || ($_veUserRec && (int)$_veUserRec->user_group_id === 1))):
+                    ?>
+                        <a href="<?= \yii\helpers\Url::to(['sync-from-vehicle-usage']) ?>" class="btn btn-success btn-flat mr-1" data-method="post" data-confirm="ต้องการดึงและสรุปยอดค่าใช้จ่ายรถยนต์ราย Job จากระบบบันทึกการใช้รถใหม่เข้าตารางนี้ใช่หรือไม่?">
+                            <i class="fa fa-car"></i> ดึงข้อมูลจากระบบใช้รถใหม่
+                        </a>
+                    <?php endif; ?>
                     <a href="<?= \yii\helpers\Url::to(['sync-google-sheet']) ?>" class="btn btn-info btn-flat" data-method="post" data-confirm="ต้องการ Sync อัปเดตข้อมูลสรุปค่าใช้จ่ายรถยนต์สะสมราย Job จาก Google Sheets ใช่หรือไม่?">
                         <i class="fa fa-refresh"></i> Sync Data จาก Google Sheet
                     </a>
