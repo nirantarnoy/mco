@@ -49,12 +49,30 @@ $username = (!Yii::$app->user->isGuest && Yii::$app->user->identity) ? Yii::$app
             font-family: 'Prompt', sans-serif;
             background-color: #f1f5f9;
             -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: contain;
+            touch-action: manipulation;
+        }
+        a, button, input, select, textarea, label {
+            touch-action: manipulation;
         }
         input, select, textarea {
             font-size: 16px !important;
         }
+        /* iOS Safari date/time/select width & height consistency */
+        input[type="date"], input[type="time"], select {
+            -webkit-appearance: none;
+            appearance: none;
+            min-height: 48px;
+            width: 100%;
+            max-width: 100%;
+            box-sizing: border-box;
+            background-color: #ffffff;
+        }
+        header.sticky {
+            padding-top: env(safe-area-inset-top, 0px);
+        }
         .pb-safe {
-            padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+            padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px));
         }
         .bottom-nav {
             padding-bottom: env(safe-area-inset-bottom, 0px);

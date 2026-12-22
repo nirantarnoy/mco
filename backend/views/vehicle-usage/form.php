@@ -194,9 +194,14 @@ $isAdminUser = !Yii::$app->user->isGuest && (\backend\models\User::isUserAdmin(Y
             <div class="text-xs font-bold text-blue-800 flex items-center gap-1.5">
                 <i class="fa-solid fa-play text-[10px]"></i> ขั้นตอนที่ 1: ข้อมูลตอนออกรถ <span class="text-rose-500">*</span>
             </div>
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                    <label class="block text-xs font-medium text-slate-700 mb-1">เวลาออก <span class="text-rose-500">*</span></label>
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="block text-xs font-medium text-slate-700">เวลาออก <span class="text-rose-500">*</span></label>
+                        <button type="button" onclick="setNowTime('vu-start-time')" class="text-[11px] text-blue-600 font-semibold hover:underline">
+                            <i class="fa-regular fa-clock mr-0.5"></i>ตอนนี้
+                        </button>
+                    </div>
                     <input type="time" name="VehicleUsage[start_time]" id="vu-start-time" value="<?= Html::encode($model->start_time) ?>" required
                            oninput="syncFieldOrderLocks()" onchange="syncFieldOrderLocks()"
                            class="w-full h-12 px-3 rounded-xl border border-slate-300 bg-white focus:border-blue-500 outline-none text-sm font-semibold">
@@ -209,7 +214,7 @@ $isAdminUser = !Yii::$app->user->isGuest && (\backend\models\User::isUserAdmin(Y
                             <input type="file" accept="image/*" capture="environment" class="hidden" onchange="runMileageOcr(this, 'vu-start-mileage')">
                         </label>
                     </div>
-                    <input type="number" step="0.1" min="0.1" name="VehicleUsage[start_mileage]" id="vu-start-mileage" required
+                    <input type="number" inputmode="decimal" step="0.1" min="0.1" name="VehicleUsage[start_mileage]" id="vu-start-mileage" required
                            value="<?= Html::encode($model->start_mileage > 0 ? $model->start_mileage : '') ?>" placeholder="กรอกเลขไมล์ก่อนออก"
                            oninput="syncFieldOrderLocks()" onchange="syncFieldOrderLocks()"
                            class="w-full h-12 px-3 rounded-xl border border-slate-300 bg-white focus:border-blue-500 outline-none text-base font-bold text-right">
@@ -227,9 +232,14 @@ $isAdminUser = !Yii::$app->user->isGuest && (\backend\models\User::isUserAdmin(Y
                     <i class="fa-solid fa-lock mr-0.5"></i> กรอกข้อมูลออกรถก่อน
                 </span>
             </div>
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">เวลาคืนรถ</label>
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="block text-xs font-medium text-slate-600">เวลาคืนรถ</label>
+                        <button type="button" onclick="setNowTime('vu-end-time')" class="text-[11px] text-blue-600 font-semibold hover:underline">
+                            <i class="fa-regular fa-clock mr-0.5"></i>ตอนนี้
+                        </button>
+                    </div>
                     <input type="time" name="VehicleUsage[end_time]" id="vu-end-time" value="<?= Html::encode($model->end_time) ?>"
                            oninput="validateReturnOrder()" onchange="validateReturnOrder()"
                            class="w-full h-12 px-3 rounded-xl border border-slate-300 bg-white focus:border-blue-500 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed outline-none text-sm">
@@ -242,7 +252,7 @@ $isAdminUser = !Yii::$app->user->isGuest && (\backend\models\User::isUserAdmin(Y
                             <input type="file" accept="image/*" capture="environment" class="hidden" onchange="runMileageOcr(this, 'vu-end-mileage')">
                         </label>
                     </div>
-                    <input type="number" step="0.1" min="0" name="VehicleUsage[end_mileage]" id="vu-end-mileage"
+                    <input type="number" inputmode="decimal" step="0.1" min="0" name="VehicleUsage[end_mileage]" id="vu-end-mileage"
                            value="<?= Html::encode($model->end_mileage) ?>" placeholder="กรอกตอนคืนรถ"
                            oninput="validateReturnOrder()" onchange="validateReturnOrder()"
                            class="w-full h-12 px-3 rounded-xl border border-slate-300 bg-white focus:border-blue-500 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed outline-none text-base font-bold text-right">
@@ -856,6 +866,17 @@ async function runFuelReceiptOcr(inputEl) {
     inputEl.value = '';
 }
 
+function setNowTime(inputId) {
+    const el = document.getElementById(inputId);
+    if (!el || el.disabled) return;
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    el.value = hh + ':' + mm;
+    syncFieldOrderLocks();
+    validateReturnOrder();
+}
+
 // ===== Professional Field Entry Order & Validation (Start -> Return) =====
 function syncFieldOrderLocks() {
     const startTimeEl = document.getElementById('vu-start-time');
@@ -961,6 +982,11 @@ document.getElementById('vehicle-usage-form').addEventListener('submit', functio
             message: 'กรุณาแก้ไขเวลาคืนรถหรือเลขไมล์หลังใช้ให้ถูกต้องก่อนบันทึก'
         });
         return false;
+    }
+    const submitBtn = this.querySelector('button[type="submit"]');
+    if (submitBtn && !submitBtn.disabled) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i> กำลังบันทึกข้อมูล...';
     }
 });
 
