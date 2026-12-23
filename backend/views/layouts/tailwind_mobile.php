@@ -47,7 +47,7 @@ $username = (!Yii::$app->user->isGuest && Yii::$app->user->identity) ? Yii::$app
         }
         body {
             font-family: 'Prompt', sans-serif;
-            background-color: #f1f5f9;
+            background-color: #f6f7f9;
             -webkit-tap-highlight-color: transparent;
             overscroll-behavior-y: contain;
             touch-action: manipulation;
@@ -80,27 +80,27 @@ $username = (!Yii::$app->user->isGuest && Yii::$app->user->identity) ? Yii::$app
 <body class="min-h-screen text-slate-800 antialiased">
 <?php $this->beginBody() ?>
 
-<!-- Top App Bar -->
-<header class="sticky top-0 z-40 bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white shadow-md">
+<!-- Top App Bar (Clean Enterprise White Glass) -->
+<header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md text-slate-900 border-b border-slate-200/80">
     <div class="max-w-2xl mx-auto px-4 h-14 flex items-center justify-between">
-        <div class="flex items-center gap-2.5">
-            <div class="w-9 h-9 rounded-xl bg-blue-500/20 border border-blue-400/30 flex items-center justify-center">
-                <i class="fa-solid fa-car-side text-blue-300 text-lg"></i>
+        <a href="<?= Url::to(['/vehicle-usage/portal']) ?>" class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 rounded-xl bg-emerald-800 text-white flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-car-side text-sm"></i>
             </div>
-            <div>
-                <div class="text-sm font-semibold leading-tight">ระบบใช้รถยนต์ประจำวัน</div>
-                <div class="text-[11px] text-slate-300 leading-tight"><?= Html::encode($this->title) ?></div>
+            <div class="min-w-0">
+                <div class="text-sm font-bold text-slate-900 leading-tight truncate">MCO Field</div>
+                <div class="text-[11px] text-slate-500 leading-tight truncate"><?= Html::encode($this->title) ?></div>
             </div>
-        </div>
-        <div class="flex items-center gap-2">
+        </a>
+        <div class="flex items-center gap-2 shrink-0">
             <?php if (!(Yii::$app->controller->id === 'vehicle-usage' && $currentAction === 'portal')): ?>
-                <a href="<?= Url::to(['/vehicle-usage/portal']) ?>" class="inline-flex items-center gap-1.5 text-xs bg-emerald-600 hover:bg-emerald-700 active:scale-95 transition px-3 py-1.5 rounded-lg text-white font-semibold">
-                    <i class="fa-solid fa-grip text-[11px]"></i>
+                <a href="<?= Url::to(['/vehicle-usage/portal']) ?>" class="inline-flex items-center gap-1.5 text-xs bg-slate-100 hover:bg-slate-200 active:scale-95 transition px-3 py-1.5 rounded-lg text-slate-800 font-semibold border border-slate-200">
+                    <i class="fa-solid fa-grip text-[11px] text-emerald-700"></i>
                     <span>เมนูหลัก</span>
                 </a>
             <?php endif; ?>
             <?php if ($username): ?>
-                <span class="hidden sm:inline-flex items-center gap-1 text-xs bg-white/10 px-2.5 py-1 rounded-full text-slate-200">
+                <span class="hidden sm:inline-flex items-center gap-1 text-xs bg-slate-100 px-2.5 py-1 rounded-full text-slate-600 border border-slate-200/70">
                     <i class="fa-regular fa-user text-[10px]"></i> <?= Html::encode($username) ?>
                 </span>
             <?php endif; ?>
@@ -109,15 +109,15 @@ $username = (!Yii::$app->user->isGuest && Yii::$app->user->identity) ? Yii::$app
             $isAdminUser = !Yii::$app->user->isGuest && (\backend\models\User::isUserAdmin(Yii::$app->user->id) || ($_mobUserRec && (int)$_mobUserRec->user_group_id === 1));
             ?>
             <?php if ($isAdminUser): ?>
-                <a href="<?= Url::to(['/site/index']) ?>" class="inline-flex items-center gap-1.5 text-xs bg-white/10 hover:bg-white/20 active:scale-95 transition px-3 py-1.5 rounded-lg text-white">
+                <a href="<?= Url::to(['/site/index']) ?>" class="inline-flex items-center gap-1.5 text-xs bg-slate-900 hover:bg-slate-800 active:scale-95 transition px-3 py-1.5 rounded-lg text-white font-medium">
                     <i class="fa-solid fa-arrow-left text-[11px]"></i>
                     <span>ระบบหลัก</span>
                 </a>
             <?php else: ?>
                 <?= Html::beginForm(['/site/logout'], 'post', ['class' => 'inline']) ?>
-                <button type="submit" class="inline-flex items-center gap-1.5 text-xs bg-rose-500/80 hover:bg-rose-600 active:scale-95 transition px-3 py-1.5 rounded-lg text-white">
+                <button type="submit" class="inline-flex items-center gap-1.5 text-xs bg-rose-50 hover:bg-rose-100 active:scale-95 transition px-3 py-1.5 rounded-lg text-rose-700 font-semibold border border-rose-200">
                     <i class="fa-solid fa-right-from-bracket text-[11px]"></i>
-                    <span>ออกจากระบบ</span>
+                    <span>ออก</span>
                 </button>
                 <?= Html::endForm() ?>
                 <script>

@@ -9,134 +9,187 @@ use yii\helpers\Url;
 /** @var int $planAlertCount */
 /** @var int $inProgressMaintCount */
 
-$this->title = 'MCO Field Portal';
+$this->title = 'หน้าหลัก';
 $totalActionItems = $openTripsCount + $planAlertCount + $inProgressMaintCount;
+
+$thaiMonths = ['', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+$todayLabel = date('j') . ' ' . $thaiMonths[(int)date('n')] . ' ' . (date('Y') + 543);
 ?>
 
 <div class="space-y-4">
-    <!-- Brand Header Card (MCO Field Style) -->
-    <div class="bg-white rounded-3xl shadow-sm border border-slate-200/80 p-5 space-y-4">
+    <!-- Overview Header & Live Metrics -->
+    <section class="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 space-y-4">
         <div class="flex items-center justify-between gap-3">
-            <div class="flex items-center gap-3.5">
-                <div class="w-12 h-12 rounded-2xl bg-emerald-700 text-white flex items-center justify-center shadow-md shadow-emerald-700/20">
-                    <i class="fa-solid fa-car-side text-xl"></i>
-                </div>
-                <div>
-                    <div class="text-xl font-bold text-slate-900 leading-tight">MCO Field</div>
-                    <div class="text-xs font-medium text-slate-500 tracking-wide">MCO AUTOMATION</div>
-                </div>
+            <div>
+                <div class="text-[11px] font-medium text-slate-400 uppercase tracking-wider">MCO AUTOMATION · <?= $todayLabel ?></div>
+                <h1 class="text-lg font-bold text-slate-900 mt-0.5">สรุปงานภาคสนามวันนี้</h1>
             </div>
-            <a href="<?= Url::to(['/vehicle-usage/history']) ?>" class="relative w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition">
+            <a href="<?= Url::to(['/vehicle-usage/history']) ?>"
+               class="relative w-10 h-10 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-slate-700 flex items-center justify-center transition"
+               title="รายการที่ต้องติดตาม">
                 <i class="fa-regular fa-bell text-base"></i>
                 <?php if ($totalActionItems > 0): ?>
-                    <span class="absolute -top-0.5 -right-0.5 min-w-[20px] h-5 px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">
+                    <span class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">
                         <?= $totalActionItems ?>
                     </span>
                 <?php endif; ?>
             </a>
         </div>
 
-        <!-- Today's Summary Highlight Card -->
-        <div class="rounded-2xl bg-emerald-50 border border-emerald-200/80 p-4 space-y-2">
-            <div class="text-base font-bold text-emerald-900">งานของฉันวันนี้</div>
-            <div class="flex items-center gap-3">
-                <div class="text-4xl font-extrabold text-emerald-700 leading-none"><?= $totalActionItems ?></div>
-                <div class="text-xs sm:text-sm text-emerald-800 leading-snug">
-                    <div class="font-semibold">รายการที่ต้องดำเนินการ / ติดตาม</div>
-                    <div class="text-[11px] text-emerald-700/90 mt-0.5">
-                        เที่ยววันนี้ <?= $todayTripsCount ?> • ค้างคืนรถ <?= $openTripsCount ?> • ซ่อม/ครบระยะ <?= $inProgressMaintCount + $planAlertCount ?>
+        <!-- 3-Column Clean Metric Strip -->
+        <div class="grid grid-cols-3 gap-2.5">
+            <a href="<?= Url::to(['/vehicle-usage/history']) ?>" class="rounded-xl bg-emerald-50/70 border border-emerald-200/70 p-3 hover:bg-emerald-50 transition">
+                <div class="text-[11px] font-medium text-emerald-800/80">เที่ยววันนี้</div>
+                <div class="text-2xl font-bold text-emerald-900 tabular-nums mt-0.5"><?= $todayTripsCount ?></div>
+            </a>
+            <a href="<?= Url::to(['/vehicle-usage/history']) ?>" class="rounded-xl bg-amber-50/70 border border-amber-200/70 p-3 hover:bg-amber-50 transition">
+                <div class="text-[11px] font-medium text-amber-800/80">ค้างคืนรถ</div>
+                <div class="text-2xl font-bold text-amber-900 tabular-nums mt-0.5"><?= $openTripsCount ?></div>
+            </a>
+            <a href="<?= Url::to(['/vehicle-maintenance/index']) ?>" class="rounded-xl bg-slate-50 border border-slate-200/80 p-3 hover:bg-slate-100/70 transition">
+                <div class="text-[11px] font-medium text-slate-500">ซ่อม / ครบระยะ</div>
+                <div class="text-2xl font-bold <?= ($inProgressMaintCount + $planAlertCount) > 0 ? 'text-rose-600' : 'text-slate-800' ?> tabular-nums mt-0.5">
+                    <?= $inProgressMaintCount + $planAlertCount ?>
+                </div>
+            </a>
+        </div>
+    </section>
+
+    <!-- Bespoke Modern AI Command Launcher (Custom Geometric Spark SVG, Obsidian Surface) -->
+    <a href="<?= Url::to(['/ai-assistant/index']) ?>"
+       class="group block rounded-2xl bg-[#111827] hover:bg-[#1a2438] active:scale-[0.99] transition border border-slate-800 p-4 shadow-sm">
+        <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3.5 min-w-0">
+                <!-- Custom Minimalist AI Prism/Spark Icon (Not generic robot) -->
+                <div class="relative w-11 h-11 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
+                    <svg viewBox="0 0 24 24" class="w-6 h-6 text-emerald-400" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M12 2.5L14.3 9.2L21 11.5L14.3 13.8L12 20.5L9.7 13.8L3 11.5L9.7 9.2L12 2.5Z" fill="currentColor"/>
+                        <circle cx="18.5" cy="5.5" r="1.5" fill="#38BDF8"/>
+                        <circle cx="5.5" cy="18" r="1.2" fill="#34D399" opacity="0.8"/>
+                    </svg>
+                    <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-[#111827]"></span>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                        <span class="text-sm font-bold text-white tracking-tight">MCO Smart Assistant</span>
+                        <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-semibold tracking-wide">AI</span>
                     </div>
+                    <div class="text-xs text-slate-400 truncate mt-0.5">ถามสต๊อก · เช็คอะไหล่ใบงาน · ตรวจสอบ PO</div>
                 </div>
             </div>
+            <div class="w-8 h-8 rounded-lg bg-white/10 group-hover:bg-emerald-500 group-hover:text-slate-950 text-slate-300 flex items-center justify-center transition shrink-0">
+                <i class="fa-solid fa-arrow-right text-xs"></i>
+            </div>
         </div>
+    </a>
+
+    <!-- Section Label -->
+    <div class="px-1 pt-1 flex items-center justify-between">
+        <span class="text-xs font-semibold text-slate-500">เมนูการทำงาน</span>
+        <span class="text-[11px] text-slate-400">6 รายการ</span>
     </div>
 
-    <!-- 2-Column Card Menu Grid (Replaces Bottom Nav) -->
-    <div class="grid grid-cols-2 gap-3.5">
+    <!-- 2-Column Editorial Action Grid (Left-aligned, Crisp Hairline Cards) -->
+    <div class="grid grid-cols-2 gap-3">
         <!-- 1. บันทึกใช้รถ -->
         <a href="<?= Url::to(['/vehicle-usage/form']) ?>"
-           class="group bg-white hover:bg-emerald-50/40 active:scale-[0.98] transition rounded-3xl border border-slate-200/80 shadow-sm p-5 flex flex-col items-center text-center gap-2">
-            <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-xl group-hover:scale-105 transition">
-                <i class="fa-solid fa-pen-to-square"></i>
+           class="group bg-white hover:border-emerald-400 active:scale-[0.98] transition rounded-2xl border border-slate-200/90 p-4 flex flex-col justify-between min-h-[126px]">
+            <div class="flex items-start justify-between">
+                <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-100 flex items-center justify-center text-base">
+                    <i class="fa-solid fa-pen-to-square"></i>
+                </div>
+                <i class="fa-solid fa-chevron-right text-[10px] text-slate-300 group-hover:text-emerald-600 mt-1 transition"></i>
             </div>
-            <div class="text-base font-bold text-slate-900 leading-tight mt-1">บันทึกใช้รถ</div>
-            <div class="text-xs text-slate-500 leading-snug">ออกรถ / คืนรถ<br>ถ่ายรูป OCR ไมล์</div>
+            <div class="mt-3">
+                <div class="text-sm font-bold text-slate-900 leading-snug">บันทึกใช้รถ</div>
+                <div class="text-[11px] text-slate-500 mt-0.5 leading-snug">ออกรถ · คืนรถ · OCR ไมล์</div>
+            </div>
         </a>
 
-        <!-- 2. ประวัติการใช้รถ -->
-        <a href="<?= Url::to(['/vehicle-usage/history']) ?>"
-           class="relative group bg-white hover:bg-blue-50/40 active:scale-[0.98] transition rounded-3xl border border-slate-200/80 shadow-sm p-5 flex flex-col items-center text-center gap-2">
-            <?php if ($openTripsCount > 0): ?>
-                <span class="absolute top-3 right-3 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
-                    ค้าง <?= $openTripsCount ?>
-                </span>
-            <?php endif; ?>
-            <div class="w-12 h-12 rounded-2xl bg-blue-100 text-blue-700 flex items-center justify-center text-xl group-hover:scale-105 transition">
-                <i class="fa-solid fa-clock-rotate-left"></i>
-            </div>
-            <div class="text-base font-bold text-slate-900 leading-tight mt-1">ประวัติใช้รถ</div>
-            <div class="text-xs text-slate-500 leading-snug">ดูรายการย้อนหลัง<br>อัปเดตคืนรถ</div>
-        </a>
-
-        <!-- 3. แจ้งซ่อมรถ -->
-        <a href="<?= Url::to(['/vehicle-maintenance/index']) ?>"
-           class="relative group bg-white hover:bg-amber-50/40 active:scale-[0.98] transition rounded-3xl border border-slate-200/80 shadow-sm p-5 flex flex-col items-center text-center gap-2">
-            <?php if ($inProgressMaintCount > 0): ?>
-                <span class="absolute top-3 right-3 px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">
-                    ซ่อม <?= $inProgressMaintCount ?>
-                </span>
-            <?php endif; ?>
-            <div class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center text-xl group-hover:scale-105 transition">
-                <i class="fa-solid fa-wrench"></i>
-            </div>
-            <div class="text-base font-bold text-slate-900 leading-tight mt-1">แจ้งซ่อมรถ</div>
-            <div class="text-xs text-slate-500 leading-snug">แจ้งอาการเสีย<br>แนบรูป / บิลซ่อม</div>
-        </a>
-
-        <!-- 4. ข้อมูลรถยนต์ & แผนบำรุงรักษา -->
-        <a href="<?= Url::to(['/vehicle-usage/vehicles']) ?>"
-           class="relative group bg-white hover:bg-cyan-50/40 active:scale-[0.98] transition rounded-3xl border border-slate-200/80 shadow-sm p-5 flex flex-col items-center text-center gap-2">
-            <?php if ($planAlertCount > 0): ?>
-                <span class="absolute top-3 right-3 px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">
-                    เตือน <?= $planAlertCount ?>
-                </span>
-            <?php endif; ?>
-            <div class="w-12 h-12 rounded-2xl bg-cyan-100 text-cyan-700 flex items-center justify-center text-xl group-hover:scale-105 transition">
-                <i class="fa-solid fa-car"></i>
-            </div>
-            <div class="text-base font-bold text-slate-900 leading-tight mt-1">ข้อมูลรถยนต์</div>
-            <div class="text-xs text-slate-500 leading-snug">ทะเบียน / Fuel Rate<br>แผนบำรุงรักษา</div>
-        </a>
-
-        <!-- 5. รายงานสรุปการใช้รถ -->
-        <a href="<?= Url::to(['/vehicle-usage/report']) ?>"
-           class="group bg-white hover:bg-violet-50/40 active:scale-[0.98] transition rounded-3xl border border-slate-200/80 shadow-sm p-5 flex flex-col items-center text-center gap-2">
-            <div class="w-12 h-12 rounded-2xl bg-violet-100 text-violet-700 flex items-center justify-center text-xl group-hover:scale-105 transition">
-                <i class="fa-solid fa-chart-column"></i>
-            </div>
-            <div class="text-base font-bold text-slate-900 leading-tight mt-1">รายงานใช้รถ</div>
-            <div class="text-xs text-slate-500 leading-snug">สรุปรายวัน / Pivot<br>ส่งเข้า LINE OA</div>
-        </a>
-
-        <!-- 6. ค้นหาอะไหล่ / อุปกรณ์ -->
+        <!-- 2. ค้นหาอะไหล่ -->
         <a href="<?= Url::to(['/vehicle-usage/parts-search']) ?>"
-           class="group bg-white hover:bg-teal-50/40 active:scale-[0.98] transition rounded-3xl border border-slate-200/80 shadow-sm p-5 flex flex-col items-center text-center gap-2">
-            <div class="w-12 h-12 rounded-2xl bg-teal-100 text-teal-700 flex items-center justify-center text-xl group-hover:scale-105 transition">
-                <i class="fa-solid fa-boxes-stacked"></i>
+           class="group bg-white hover:border-teal-400 active:scale-[0.98] transition rounded-2xl border border-slate-200/90 p-4 flex flex-col justify-between min-h-[126px]">
+            <div class="flex items-start justify-between">
+                <div class="w-10 h-10 rounded-xl bg-teal-50 text-teal-700 border border-teal-100 flex items-center justify-center text-base">
+                    <i class="fa-solid fa-boxes-stacked"></i>
+                </div>
+                <i class="fa-solid fa-chevron-right text-[10px] text-slate-300 group-hover:text-teal-600 mt-1 transition"></i>
             </div>
-            <div class="text-base font-bold text-slate-900 leading-tight mt-1">ค้นหาอะไหล่</div>
-            <div class="text-xs text-slate-500 leading-snug">ตรวจของคงเหลือ<br>ยอด PO ค้างรับ</div>
+            <div class="mt-3">
+                <div class="text-sm font-bold text-slate-900 leading-snug">ค้นหาอะไหล่</div>
+                <div class="text-[11px] text-slate-500 mt-0.5 leading-snug">เช็คคงเหลือ · PO ค้างรับ</div>
+            </div>
         </a>
 
-        <!-- 7. ถาม AI ผู้ช่วย -->
-        <a href="<?= Url::to(['/ai-assistant/index']) ?>"
-           class="col-span-2 group bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 active:scale-[0.99] transition rounded-3xl shadow-sm p-4 flex items-center justify-center gap-3 text-white">
-            <div class="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center text-xl">
-                <i class="fa-solid fa-robot"></i>
+        <!-- 3. ประวัติการใช้รถ -->
+        <a href="<?= Url::to(['/vehicle-usage/history']) ?>"
+           class="group bg-white hover:border-slate-400 active:scale-[0.98] transition rounded-2xl border border-slate-200/90 p-4 flex flex-col justify-between min-h-[126px]">
+            <div class="flex items-start justify-between">
+                <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 border border-slate-200/70 flex items-center justify-center text-base">
+                    <i class="fa-solid fa-clock-rotate-left"></i>
+                </div>
+                <?php if ($openTripsCount > 0): ?>
+                    <span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[10px] font-bold">ค้าง <?= $openTripsCount ?></span>
+                <?php else: ?>
+                    <i class="fa-solid fa-chevron-right text-[10px] text-slate-300 mt-1"></i>
+                <?php endif; ?>
             </div>
-            <div class="text-left">
-                <div class="text-base font-bold leading-tight">ถาม AI ผู้ช่วย MCO ERP</div>
-                <div class="text-xs text-indigo-100">เช็คอะไหล่ Job / สต๊อก / สถานะ PO / ส่ง LINE</div>
+            <div class="mt-3">
+                <div class="text-sm font-bold text-slate-900 leading-snug">ประวัติใช้รถ</div>
+                <div class="text-[11px] text-slate-500 mt-0.5 leading-snug">ดูย้อนหลัง · บันทึกคืนรถ</div>
+            </div>
+        </a>
+
+        <!-- 4. แจ้งซ่อมรถ -->
+        <a href="<?= Url::to(['/vehicle-maintenance/index']) ?>"
+           class="group bg-white hover:border-amber-400 active:scale-[0.98] transition rounded-2xl border border-slate-200/90 p-4 flex flex-col justify-between min-h-[126px]">
+            <div class="flex items-start justify-between">
+                <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 border border-amber-100 flex items-center justify-center text-base">
+                    <i class="fa-solid fa-wrench"></i>
+                </div>
+                <?php if ($inProgressMaintCount > 0): ?>
+                    <span class="px-2 py-0.5 rounded-md bg-rose-100 text-rose-700 text-[10px] font-bold">ซ่อม <?= $inProgressMaintCount ?></span>
+                <?php else: ?>
+                    <i class="fa-solid fa-chevron-right text-[10px] text-slate-300 mt-1"></i>
+                <?php endif; ?>
+            </div>
+            <div class="mt-3">
+                <div class="text-sm font-bold text-slate-900 leading-snug">แจ้งซ่อมรถ</div>
+                <div class="text-[11px] text-slate-500 mt-0.5 leading-snug">แจ้งอาการ · แนบบิลซ่อม</div>
+            </div>
+        </a>
+
+        <!-- 5. ข้อมูลรถยนต์ -->
+        <a href="<?= Url::to(['/vehicle-usage/vehicles']) ?>"
+           class="group bg-white hover:border-sky-400 active:scale-[0.98] transition rounded-2xl border border-slate-200/90 p-4 flex flex-col justify-between min-h-[126px]">
+            <div class="flex items-start justify-between">
+                <div class="w-10 h-10 rounded-xl bg-sky-50 text-sky-700 border border-sky-100 flex items-center justify-center text-base">
+                    <i class="fa-solid fa-car"></i>
+                </div>
+                <?php if ($planAlertCount > 0): ?>
+                    <span class="px-2 py-0.5 rounded-md bg-rose-100 text-rose-700 text-[10px] font-bold">เตือน <?= $planAlertCount ?></span>
+                <?php else: ?>
+                    <i class="fa-solid fa-chevron-right text-[10px] text-slate-300 mt-1"></i>
+                <?php endif; ?>
+            </div>
+            <div class="mt-3">
+                <div class="text-sm font-bold text-slate-900 leading-snug">ข้อมูลรถยนต์</div>
+                <div class="text-[11px] text-slate-500 mt-0.5 leading-snug">ทะเบียน · แผนบำรุงรักษา</div>
+            </div>
+        </a>
+
+        <!-- 6. รายงานใช้รถ -->
+        <a href="<?= Url::to(['/vehicle-usage/report']) ?>"
+           class="group bg-white hover:border-slate-400 active:scale-[0.98] transition rounded-2xl border border-slate-200/90 p-4 flex flex-col justify-between min-h-[126px]">
+            <div class="flex items-start justify-between">
+                <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 border border-slate-200/70 flex items-center justify-center text-base">
+                    <i class="fa-solid fa-chart-simple"></i>
+                </div>
+                <i class="fa-solid fa-chevron-right text-[10px] text-slate-300 group-hover:text-slate-600 mt-1 transition"></i>
+            </div>
+            <div class="mt-3">
+                <div class="text-sm font-bold text-slate-900 leading-snug">รายงานใช้รถ</div>
+                <div class="text-[11px] text-slate-500 mt-0.5 leading-snug">สรุปรายวัน · ส่ง LINE OA</div>
             </div>
         </a>
     </div>
