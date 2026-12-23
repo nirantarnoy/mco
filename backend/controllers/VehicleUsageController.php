@@ -97,6 +97,95 @@ class VehicleUsageController extends Controller
     }
 
     /**
+     * ค้นหาอะไหล่ / อุปกรณ์ (Mobile Layout) แสดงรหัส ชื่อ จำนวนคงเหลือ และยอดใน PO ค้างรับ
+     */
+    public function actionPartsSearch($q = '', $filter = 'all')
+    {
+        $this->layout = 'tailwind_mobile';
+        $q = trim((string)$q);
+        $db = Yii::$app->db;
+
+        $whereSql = "WHERE (p.status IS NULL OR p.status = 1)";
+        $params = [];
+        if ($q !== '') {
+            $whereSql .= " AND (p.code LIKE :kw OR p.name LIKE :kw OR p.description LIKE :kw)";
+            $params[':kw'] = '%' . $q . '%';
+        }
+
+        $products = $db->createCommand("
+            SELECT p.id, p.code, p.name, p.description, u.name AS unit_name
+            FROM product p
+            LEFT JOIN unit u ON u.id = p.unit_id
+            {$whereSql}
+            ORDER BY p.code ASC, p.id DESC
+            LIMIT 80
+        ", $params)->queryAll();
+
+        $stockMap = [];
+        $poPendingMap = [];
+        if (!empty($products)) {
+            $ids = array_map(function ($r) { return (int)$r['id']; }, $products);
+            $idList = implode(',', $ids);
+
+            $stockRows = $db->createCommand("
+                SELECT product_id, SUM(qty) AS stock_qty
+                FROM stock_sum
+                WHERE product_id IN ({$idList})
+                GROUP BY product_id
+            ")->queryAll();
+            foreach ($stockRows as $sr) {
+                $stockMap[(int)$sr['product_id']] = (float)$sr['stock_qty'];
+            }
+
+            $poRows = $db->createCommand("
+                SELECT pl.product_id,
+                       SUM(GREATEST(0, COALESCE(pl.qty, 0) - COALESCE(pl.qty_received, 0))) AS pending_qty,
+                       GROUP_CONCAT(DISTINCT po.purch_no ORDER BY po.id DESC SEPARATOR ', ') AS po_nos
+                FROM purch_line pl
+                INNER JOIN purch po ON po.id = pl.purch_id
+                WHERE pl.product_id IN ({$idList})
+                  AND (po.status IS NULL OR po.status != 3)
+                  AND (po.receive_status IS NULL OR po.receive_status != 2)
+                  AND (COALESCE(pl.qty, 0) - COALESCE(pl.qty_received, 0)) > 0
+                GROUP BY pl.product_id
+            ")->queryAll();
+            foreach ($poRows as $pr) {
+                $poPendingMap[(int)$pr['product_id']] = [
+                    'qty' => (float)$pr['pending_qty'],
+                    'po_nos' => (string)($pr['po_nos'] ?? ''),
+                ];
+            }
+        }
+
+        $items = [];
+        foreach ($products as $p) {
+            $pid = (int)$p['id'];
+            $stockQty = $stockMap[$pid] ?? 0.0;
+            $poPendingQty = $poPendingMap[$pid]['qty'] ?? 0.0;
+            $poNos = $poPendingMap[$pid]['po_nos'] ?? '';
+
+            if ($filter === 'in_stock' && $stockQty <= 0) continue;
+            if ($filter === 'po_pending' && $poPendingQty <= 0) continue;
+
+            $items[] = [
+                'id' => $pid,
+                'code' => $p['code'] ?: '-',
+                'name' => $p['name'] ?: '-',
+                'unit' => $p['unit_name'] ?: '',
+                'stock_qty' => $stockQty,
+                'po_pending_qty' => $poPendingQty,
+                'po_nos' => $poNos,
+            ];
+        }
+
+        return $this->render('parts-search', [
+            'items' => $items,
+            'q' => $q,
+            'filter' => $filter,
+        ]);
+    }
+
+    /**
      * Mobile Google-Form-style create / update / return vehicle usage
      */
     public function actionForm($id = null)

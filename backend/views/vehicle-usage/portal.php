@@ -118,14 +118,26 @@ $totalActionItems = $openTripsCount + $planAlertCount + $inProgressMaintCount;
             <div class="text-xs text-slate-500 leading-snug">สรุปรายวัน / Pivot<br>ส่งเข้า LINE OA</div>
         </a>
 
-        <!-- 6. ถาม AI ผู้ช่วย -->
+        <!-- 6. ค้นหาอะไหล่ / อุปกรณ์ -->
+        <a href="<?= Url::to(['/vehicle-usage/parts-search']) ?>"
+           class="group bg-white hover:bg-teal-50/40 active:scale-[0.98] transition rounded-3xl border border-slate-200/80 shadow-sm p-5 flex flex-col items-center text-center gap-2">
+            <div class="w-12 h-12 rounded-2xl bg-teal-100 text-teal-700 flex items-center justify-center text-xl group-hover:scale-105 transition">
+                <i class="fa-solid fa-boxes-stacked"></i>
+            </div>
+            <div class="text-base font-bold text-slate-900 leading-tight mt-1">ค้นหาอะไหล่</div>
+            <div class="text-xs text-slate-500 leading-snug">ตรวจของคงเหลือ<br>ยอด PO ค้างรับ</div>
+        </a>
+
+        <!-- 7. ถาม AI ผู้ช่วย -->
         <a href="<?= Url::to(['/ai-assistant/index']) ?>"
-           class="group bg-white hover:bg-indigo-50/40 active:scale-[0.98] transition rounded-3xl border border-slate-200/80 shadow-sm p-5 flex flex-col items-center text-center gap-2">
-            <div class="w-12 h-12 rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-xl group-hover:scale-105 transition">
+           class="col-span-2 group bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 active:scale-[0.99] transition rounded-3xl shadow-sm p-4 flex items-center justify-center gap-3 text-white">
+            <div class="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center text-xl">
                 <i class="fa-solid fa-robot"></i>
             </div>
-            <div class="text-base font-bold text-slate-900 leading-tight mt-1">ถาม AI ผู้ช่วย</div>
-            <div class="text-xs text-slate-500 leading-snug">เช็คอะไหล่ Job<br>สต๊อก / สถานะ PO</div>
+            <div class="text-left">
+                <div class="text-base font-bold leading-tight">ถาม AI ผู้ช่วย MCO ERP</div>
+                <div class="text-xs text-indigo-100">เช็คอะไหล่ Job / สต๊อก / สถานะ PO / ส่ง LINE</div>
+            </div>
         </a>
     </div>
 </div>
