@@ -74,6 +74,13 @@ $username = (!Yii::$app->user->isGuest && Yii::$app->user->identity) ? Yii::$app
         .pb-safe {
             padding-bottom: calc(2rem + env(safe-area-inset-bottom, 0px));
         }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
     </style>
     <?php $this->head() ?>
 </head>

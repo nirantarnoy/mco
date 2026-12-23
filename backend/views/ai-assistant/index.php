@@ -64,7 +64,7 @@ $csrfToken = Yii::$app->request->getCsrfToken();
     <?php endif; ?>
 
     <!-- Quick Prompt Chips -->
-    <div class="px-4 pt-3 pb-2 bg-white border-b border-slate-200 flex gap-2 overflow-x-auto no-scrollbar">
+    <div id="quick-prompt-strip" class="px-4 pt-3 pb-2 bg-white border-b border-slate-200 flex gap-2 overflow-x-auto no-scrollbar cursor-grab select-none">
         <button type="button" class="quick-prompt shrink-0 text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-medium px-3 py-1.5 rounded-full border border-indigo-200 transition"
                 data-prompt="Job นี้ต้องใช้อะไหล่หรือสินค้าอะไรบ้าง และมีสต๊อกคงเหลือในคลังครบหรือยัง?">
             <i class="fas fa-boxes mr-1"></i>เช็คอะไหล่ & สต๊อก
@@ -258,5 +258,32 @@ $csrfToken = Yii::$app->request->getCsrfToken();
         messagesEl.innerHTML = '';
         appendMessage('assistant', 'ล้างประวัติการสนทนาแล้วครับ พิมพ์คำถามใหม่ได้เลย');
     });
+
+    // Enable mouse drag-to-scroll and wheel horizontal scroll on quick prompt strip
+    const qpStrip = document.getElementById('quick-prompt-strip');
+    if (qpStrip) {
+        let isDown = false, startX = 0, scrollLeft = 0;
+        qpStrip.addEventListener('mousedown', (e) => {
+            isDown = true;
+            qpStrip.classList.add('cursor-grabbing');
+            startX = e.pageX - qpStrip.offsetLeft;
+            scrollLeft = qpStrip.scrollLeft;
+        });
+        const stopDrag = () => { isDown = false; qpStrip.classList.remove('cursor-grabbing'); };
+        qpStrip.addEventListener('mouseleave', stopDrag);
+        qpStrip.addEventListener('mouseup', stopDrag);
+        qpStrip.addEventListener('mousemove', (e) => {
+            if (!isDown) return;
+            e.preventDefault();
+            const x = e.pageX - qpStrip.offsetLeft;
+            qpStrip.scrollLeft = scrollLeft - (x - startX) * 1.4;
+        });
+        qpStrip.addEventListener('wheel', (e) => {
+            if (Math.abs(e.deltaY) > 0) {
+                e.preventDefault();
+                qpStrip.scrollLeft += e.deltaY;
+            }
+        }, { passive: false });
+    }
 })();
 </script>
