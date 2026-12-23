@@ -270,7 +270,8 @@ class VehicleMaintenanceController extends Controller
             return $b['count'] <=> $a['count'] ?: ($b['total_cost'] <=> $a['total_cost']);
         });
 
-        // Due reminders
+        // Due reminders (from maintenance records + preventive maintenance plans within 7 days / 500 km)
+        \backend\models\VehicleMaintenancePlan::ensureTable();
         $latestMileages = [];
         foreach ($vehicles as $v) {
             $latestMileages[$v->id] = VehicleUsage::getPreviousEndMileage($v->id) ?? 0;
@@ -280,6 +281,26 @@ class VehicleMaintenanceController extends Controller
             $alert = $it->getDueReminderAlert($latestMileages[$it->vehicle_id] ?? 0);
             if ($alert !== null) {
                 $dueAlerts[] = ['item' => $it, 'message' => $alert];
+            }
+        }
+
+        $planQuery = \backend\models\VehicleMaintenancePlan::find()
+            ->with(['vehicle'])
+            ->where(['status' => 1])
+            ->orderBy(['next_due_date' => SORT_ASC, 'id' => SORT_DESC]);
+        if (!empty($vehicle_id)) {
+            $planQuery->andWhere(['vehicle_id' => (int)$vehicle_id]);
+        }
+        $plans = $planQuery->all();
+        $planAlerts = [];
+        foreach ($plans as $pl) {
+            $eval = $pl->evaluateStatus($latestMileages[$pl->vehicle_id] ?? 0);
+            if ($eval['level'] !== 'ok') {
+                $planAlerts[] = [
+                    'plan' => $pl,
+                    'level' => $eval['level'],
+                    'message' => implode(' | ', $eval['messages']),
+                ];
             }
         }
 
@@ -300,7 +321,89 @@ class VehicleMaintenanceController extends Controller
             'topSymptoms' => array_slice($bySymptom, 0, 10),
             'topVehicles' => array_slice($byVehicle, 0, 10),
             'dueAlerts' => $dueAlerts,
+            'plans' => $plans,
+            'planAlerts' => $planAlerts,
+            'latestMileages' => $latestMileages,
         ]);
+    }
+
+    /**
+     * บันทึก/แก้ไขแผนบำรุงรักษารถ (Preventive Maintenance Plan)
+     */
+    public function actionSavePlan()
+    {
+        \backend\models\VehicleMaintenancePlan::ensureTable();
+        if (Yii::$app->request->isPost) {
+            $req = Yii::$app->request;
+            $planId = (int)$req->post('plan_id');
+            $plan = $planId ? \backend\models\VehicleMaintenancePlan::findOne($planId) : new \backend\models\VehicleMaintenancePlan();
+            if (!$plan) $plan = new \backend\models\VehicleMaintenancePlan();
+
+            $plan->vehicle_id = (int)$req->post('vehicle_id');
+            $plan->plan_name = trim((string)$req->post('plan_name'));
+            $plan->plan_type = trim((string)$req->post('plan_type', 'both'));
+            $plan->interval_days = $req->post('interval_days') !== '' ? (int)$req->post('interval_days') : null;
+            $plan->interval_km = $req->post('interval_km') !== '' ? (float)$req->post('interval_km') : null;
+            $plan->last_done_date = trim((string)$req->post('last_done_date')) ?: null;
+            $plan->last_done_mileage = $req->post('last_done_mileage') !== '' ? (float)$req->post('last_done_mileage') : null;
+            $plan->next_due_date = trim((string)$req->post('next_due_date')) ?: null;
+            $plan->next_due_mileage = $req->post('next_due_mileage') !== '' ? (float)$req->post('next_due_mileage') : null;
+            $plan->alert_before_days = $req->post('alert_before_days') !== '' ? (int)$req->post('alert_before_days') : 7;
+            $plan->alert_before_km = $req->post('alert_before_km') !== '' ? (float)$req->post('alert_before_km') : 500;
+            $plan->note = trim((string)$req->post('note', '')) ?: null;
+
+            // คำนวณวัน/ไมล์ครบกำหนดถัดไปอัตโนมัติหากไม่ได้กรอกตรง
+            if (empty($plan->next_due_date) && !empty($plan->last_done_date) && $plan->interval_days > 0) {
+                $plan->next_due_date = date('Y-m-d', strtotime($plan->last_done_date . ' +' . $plan->interval_days . ' days'));
+            }
+            if (empty($plan->next_due_mileage) && $plan->last_done_mileage !== null && $plan->interval_km > 0) {
+                $plan->next_due_mileage = (float)$plan->last_done_mileage + (float)$plan->interval_km;
+            }
+
+            if ($plan->save()) {
+                Yii::$app->session->setFlash('success', 'บันทึกแผนบำรุงรักษารถเรียบร้อยแล้ว');
+            } else {
+                Yii::$app->session->setFlash('error', 'ไม่สามารถบันทึกแผนได้: ' . implode(', ', $plan->getFirstErrors()));
+            }
+        }
+        return $this->redirect(['dashboard']);
+    }
+
+    /**
+     * บันทึกว่าทำบำรุงรักษาตามแผนแล้ว และเลื่อนรอบถัดไปอัตโนมัติ
+     */
+    public function actionCompletePlan($id)
+    {
+        \backend\models\VehicleMaintenancePlan::ensureTable();
+        $plan = \backend\models\VehicleMaintenancePlan::findOne((int)$id);
+        if ($plan) {
+            $today = date('Y-m-d');
+            $curMileage = VehicleUsage::getPreviousEndMileage($plan->vehicle_id) ?? 0;
+            $plan->last_done_date = $today;
+            if ($curMileage > 0) {
+                $plan->last_done_mileage = $curMileage;
+            }
+            if ($plan->interval_days > 0) {
+                $plan->next_due_date = date('Y-m-d', strtotime($today . ' +' . $plan->interval_days . ' days'));
+            }
+            if ($plan->interval_km > 0 && $curMileage > 0) {
+                $plan->next_due_mileage = $curMileage + (float)$plan->interval_km;
+            }
+            $plan->save(false);
+            Yii::$app->session->setFlash('success', 'อัปเดตทำบำรุงรักษาแล้ว และคำนวณรอบถัดไปให้อัตโนมัติเรียบร้อยแล้ว');
+        }
+        return $this->redirect(['dashboard']);
+    }
+
+    public function actionDeletePlan($id)
+    {
+        \backend\models\VehicleMaintenancePlan::ensureTable();
+        $plan = \backend\models\VehicleMaintenancePlan::findOne((int)$id);
+        if ($plan) {
+            $plan->delete();
+            Yii::$app->session->setFlash('success', 'ลบแผนบำรุงรักษาเรียบร้อยแล้ว');
+        }
+        return $this->redirect(['dashboard']);
     }
 
     /**

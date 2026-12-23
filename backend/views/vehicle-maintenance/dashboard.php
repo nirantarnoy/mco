@@ -91,13 +91,24 @@ $exportUrl = Url::to([
         </div>
     </div>
 
-    <!-- Due Reminders Alert -->
-    <?php if (!empty($dueAlerts)): ?>
+    <!-- Due Reminders Alert (Maintenance + Preventive Plans within 7 days / 500 km) -->
+    <?php if (!empty($planAlerts) || !empty($dueAlerts)): ?>
         <div class="alert alert-warning">
-            <h6 class="font-weight-bold mb-1"><i class="fas fa-bell mr-1"></i> รถครบ/ใกล้ครบระยะเช็คระยะ (<?= count($dueAlerts) ?> รายการ)</h6>
+            <h6 class="font-weight-bold mb-1">
+                <i class="fas fa-bell mr-1"></i> แจ้งเตือนรถครบ/ใกล้ครบกำหนดบำรุงรักษา (ล่วงหน้า 7 วัน / 500 กม.) — <?= count($planAlerts) + count($dueAlerts) ?> รายการ
+            </h6>
             <ul class="mb-0 pl-3 small">
+                <?php foreach ($planAlerts as $pa): ?>
+                    <li>
+                        <span class="badge <?= $pa['level'] === 'overdue' ? 'badge-danger' : 'badge-warning' ?> mr-1"><?= $pa['level'] === 'overdue' ? 'เกินกำหนด' : 'ใกล้ครบกำหนด' ?></span>
+                        <strong><?= Html::encode($pa['plan']->vehicle ? $pa['plan']->vehicle->license_plate : '-') ?></strong>
+                        — <?= Html::encode($pa['plan']->plan_name) ?>:
+                        <span class="text-danger font-weight-bold"><?= Html::encode($pa['message']) ?></span>
+                    </li>
+                <?php endforeach; ?>
                 <?php foreach ($dueAlerts as $al): ?>
                     <li>
+                        <span class="badge badge-info mr-1">จากใบซ่อม</span>
                         <strong><?= Html::encode($al['item']->vehicle ? $al['item']->vehicle->license_plate : '-') ?></strong>:
                         <?= Html::encode($al['item']->symptom) ?> — <span class="text-danger font-weight-bold"><?= Html::encode($al['message']) ?></span>
                     </li>
@@ -223,6 +234,148 @@ $exportUrl = Url::to([
                     <?php endif; ?>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- Preventive Maintenance Plan Card -->
+    <div class="card card-outline card-info">
+        <div class="card-header d-flex justify-content-between align-items-center flex-wrap">
+            <h3 class="card-title font-weight-bold mb-0">
+                <i class="fas fa-calendar-check text-info mr-1"></i>
+                แผนบำรุงรักษารถแต่ละคัน (ตามระยะเวลา / ระยะทาง — เตือนล่วงหน้า 7 วัน)
+                <span class="badge badge-info ml-1"><?= count($plans ?? []) ?> แผน</span>
+            </h3>
+            <button type="button" class="btn btn-xs btn-info ml-auto no-print" onclick="document.getElementById('pm-plan-form-wrap').classList.toggle('d-none')">
+                <i class="fas fa-plus mr-1"></i> เพิ่มแผนบำรุงรักษา
+            </button>
+        </div>
+        <div id="pm-plan-form-wrap" class="card-body border-bottom bg-light d-none no-print">
+            <form method="post" action="<?= Url::to(['save-plan']) ?>">
+                <input type="hidden" name="<?= Yii::$app->request->csrfParam ?>" value="<?= Yii::$app->request->getCsrfToken() ?>">
+                <input type="hidden" name="plan_id" id="pm-plan-id" value="">
+                <div class="row">
+                    <div class="col-md-2 col-6 mb-2">
+                        <label class="small mb-1">ทะเบียนรถ <span class="text-danger">*</span></label>
+                        <select name="vehicle_id" required class="form-control form-control-sm">
+                            <option value="">-- เลือกรถ --</option>
+                            <?php foreach ($vehicles as $v): ?>
+                                <option value="<?= $v->id ?>"><?= Html::encode($v->license_plate) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="col-md-3 col-6 mb-2">
+                        <label class="small mb-1">ชื่อแผนบำรุงรักษา <span class="text-danger">*</span></label>
+                        <input type="text" name="plan_name" required placeholder="เช่น ถ่ายน้ำมันเครื่อง, ต่อ พรบ., สลับยาง" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-2 col-6 mb-2">
+                        <label class="small mb-1">ประเภทแผน</label>
+                        <select name="plan_type" class="form-control form-control-sm">
+                            <option value="both">ทั้งเวลาและระยะทาง</option>
+                            <option value="date">ตามระยะเวลา (วัน)</option>
+                            <option value="mileage">ตามระยะทาง (กม.)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-1 col-3 mb-2">
+                        <label class="small mb-1">รอบ (วัน)</label>
+                        <input type="number" name="interval_days" placeholder="180" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-2 col-3 mb-2">
+                        <label class="small mb-1">รอบ (กม.)</label>
+                        <input type="number" name="interval_km" placeholder="10000" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-2 col-6 mb-2">
+                        <label class="small mb-1">เตือนล่วงหน้า (วัน)</label>
+                        <input type="number" name="alert_before_days" value="7" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-2 col-6 mb-2">
+                        <label class="small mb-1">ทำล่าสุด (วันที่)</label>
+                        <input type="date" name="last_done_date" value="<?= date('Y-m-d') ?>" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-2 col-6 mb-2">
+                        <label class="small mb-1">ไมล์ล่าสุด (กม.)</label>
+                        <input type="number" step="0.1" name="last_done_mileage" placeholder="เลขไมล์ตอนทำ" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-2 col-6 mb-2">
+                        <label class="small mb-1">ครบกำหนดถัดไป (วันที่)</label>
+                        <input type="date" name="next_due_date" class="form-control form-control-sm" title="เว้นว่างเพื่อให้คำนวณจากวันที่ทำล่าสุด + รอบวัน">
+                    </div>
+                    <div class="col-md-2 col-6 mb-2">
+                        <label class="small mb-1">ไมล์ครบกำหนดถัดไป</label>
+                        <input type="number" step="0.1" name="next_due_mileage" placeholder="คำนวณอัตโนมัติ" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-2 col-6 mb-2">
+                        <label class="small mb-1">หมายเหตุ</label>
+                        <input type="text" name="note" placeholder="เช่น อู่ประจำ/ศูนย์" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-2 col-6 mb-2 d-flex align-items-end">
+                        <button type="submit" class="btn btn-sm btn-info btn-block"><i class="fas fa-save mr-1"></i> บันทึกแผน</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+        <div class="card-body p-0">
+            <?php if (empty($plans)): ?>
+                <div class="p-3 text-center text-muted small">ยังไม่ได้ตั้งแผนบำรุงรักษารถ กดปุ่ม "เพิ่มแผนบำรุงรักษา" ด้านบนเพื่อเริ่มต้น</div>
+            <?php else: ?>
+                <div class="table-responsive">
+                    <table class="table table-bordered table-sm table-hover mb-0">
+                        <thead class="thead-light">
+                            <tr>
+                                <th>ทะเบียนรถ</th>
+                                <th>แผนบำรุงรักษา</th>
+                                <th class="text-center">รอบกำหนด</th>
+                                <th class="text-center">ครบกำหนด (วันที่)</th>
+                                <th class="text-right">ไมล์กำหนด / ปัจจุบัน</th>
+                                <th class="text-center">สถานะแจ้งเตือน</th>
+                                <th class="text-center no-print" style="width: 140px;">จัดการ</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($plans as $pl): ?>
+                                <?php
+                                $curKm = (float)($latestMileages[$pl->vehicle_id] ?? 0);
+                                $eval = $pl->evaluateStatus($curKm);
+                                $rowCls = $eval['level'] === 'overdue' ? 'table-danger' : ($eval['level'] === 'due_soon' ? 'table-warning' : '');
+                                ?>
+                                <tr class="<?= $rowCls ?>">
+                                    <td class="font-weight-bold"><?= Html::encode($pl->vehicle ? $pl->vehicle->license_plate : '-') ?></td>
+                                    <td>
+                                        <div class="font-weight-bold"><?= Html::encode($pl->plan_name) ?></div>
+                                        <?php if (!empty($pl->note)): ?><div class="text-muted small"><?= Html::encode($pl->note) ?></div><?php endif; ?>
+                                    </td>
+                                    <td class="text-center small">
+                                        <?= $pl->interval_days ? ($pl->interval_days . ' วัน') : '' ?>
+                                        <?= ($pl->interval_days && $pl->interval_km) ? ' / ' : '' ?>
+                                        <?= $pl->interval_km ? (number_format((float)$pl->interval_km, 0) . ' กม.') : '' ?>
+                                    </td>
+                                    <td class="text-center"><?= Html::encode($pl->next_due_date ?: '-') ?></td>
+                                    <td class="text-right small">
+                                        <?= $pl->next_due_mileage ? number_format((float)$pl->next_due_mileage, 0) : '-' ?>
+                                        / <span class="text-muted"><?= $curKm > 0 ? number_format($curKm, 0) : '-' ?></span>
+                                    </td>
+                                    <td class="text-center">
+                                        <?php if ($eval['level'] === 'overdue'): ?>
+                                            <span class="badge badge-danger"><?= Html::encode(implode(', ', $eval['messages'])) ?></span>
+                                        <?php elseif ($eval['level'] === 'due_soon'): ?>
+                                            <span class="badge badge-warning"><?= Html::encode(implode(', ', $eval['messages'])) ?></span>
+                                        <?php else: ?>
+                                            <span class="badge badge-success">ปกติ</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="text-center no-print">
+                                        <a href="<?= Url::to(['complete-plan', 'id' => $pl->id]) ?>" onclick="return confirm('ยืนยันว่าทำบำรุงรักษารอบนี้แล้ว และเลื่อนรอบถัดไปอัตโนมัติ?')" class="btn btn-xs btn-success mr-1" title="ทำแล้ว (เลื่อนรอบถัดไป)">
+                                            <i class="fas fa-check mr-0.5"></i> ทำแล้ว
+                                        </a>
+                                        <a href="<?= Url::to(['delete-plan', 'id' => $pl->id]) ?>" onclick="return confirm('ยืนยันลบแผนบำรุงรักษานี้?')" class="btn btn-xs btn-danger" title="ลบแผน">
+                                            <i class="fas fa-trash"></i>
+                                        </a>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif; ?>
         </div>
     </div>
 
