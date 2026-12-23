@@ -70,7 +70,12 @@ class VehicleUsageController extends Controller
 
         $vehicles = Vehicle::find()->where(['status' => Vehicle::STATUS_ACTIVE])->orderBy(['license_plate' => SORT_ASC])->all();
         $driverRates = VehicleDriverRate::find()->where(['status' => VehicleDriverRate::STATUS_ACTIVE])->orderBy(['driver_name' => SORT_ASC])->all();
-        $jobs = \backend\models\Job::find()->orderBy(['id' => SORT_DESC])->limit(300)->all();
+        $jobQuery = \backend\models\Job::find()
+            ->where(['status' => \backend\models\Job::JOB_STATUS_OPEN]);
+        if (!$model->isNewRecord && !empty($model->job_id)) {
+            $jobQuery->orWhere(['id' => (int)$model->job_id]);
+        }
+        $jobs = $jobQuery->orderBy(['id' => SORT_DESC])->limit(300)->all();
 
         if (Yii::$app->request->isPost) {
             if ($model->load(Yii::$app->request->post())) {
