@@ -142,7 +142,7 @@ class BaseController extends Controller
 
         // พนักงานแผนก Service ห้ามเข้าเมนูหลังบ้านทั่วไป ให้เด้งไปหน้าบันทึกการใช้รถทันที
         if (!Yii::$app->user->isGuest && \backend\models\User::isServiceDepartmentUser(Yii::$app->user->id)) {
-            Yii::$app->response->redirect(['/vehicle-usage/form'])->send();
+            Yii::$app->response->redirect(['/vehicle-usage/portal'])->send();
             exit;
         }
 

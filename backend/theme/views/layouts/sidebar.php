@@ -129,9 +129,9 @@
                     </a>
                     <ul class="nav nav-treeview">
                         <li class="nav-item">
-                            <a href="index.php?r=vehicle-usage/form" class="nav-link <?= ($_vuCtrl === 'vehicle-usage' && $_vuAct === 'form') ? 'active' : '' ?>">
+                            <a href="index.php?r=vehicle-usage/portal" class="nav-link <?= ($_vuCtrl === 'vehicle-usage' && $_vuAct === 'portal') ? 'active' : '' ?>">
                                 <i class="far fa-circlez nav-icon"></i>
-                                <p>บันทึกใช้รถ (Mobile)</p>
+                                <p>บันทึกใช้รถ (Mobile Portal)</p>
                             </a>
                         </li>
                         <li class="nav-item">

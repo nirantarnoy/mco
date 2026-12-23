@@ -119,7 +119,7 @@ class SiteController extends BaseController
     {
         if (!Yii::$app->user->isGuest) {
             if (\backend\models\User::isServiceDepartmentUser(Yii::$app->user->id)) {
-                return $this->redirect(['/vehicle-usage/form']);
+                return $this->redirect(['/vehicle-usage/portal']);
             }
             return $this->goHome();
         }
@@ -162,7 +162,7 @@ class SiteController extends BaseController
 
             // พนักงานแผนก Service ให้เข้าหน้าบันทึกการใช้รถทันที
             if (\backend\models\User::isServiceDepartmentUser(\Yii::$app->user->id)) {
-                return $this->redirect(['/vehicle-usage/form']);
+                return $this->redirect(['/vehicle-usage/portal']);
             }
 
             return $this->redirect(['search/index']);
