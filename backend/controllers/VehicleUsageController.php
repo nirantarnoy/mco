@@ -105,7 +105,7 @@ class VehicleUsageController extends Controller
         $q = trim((string)$q);
         $db = Yii::$app->db;
 
-        $whereSql = "WHERE (p.status IS NULL OR p.status = 1)";
+        $whereSql = "WHERE (p.status IS NULL OR p.status = 1) AND p.code IS NOT NULL AND TRIM(p.code) != '' AND UPPER(TRIM(p.code)) NOT LIKE 'AS%'";
         $params = [];
         if ($q !== '') {
             $whereSql .= " AND (p.code LIKE :kw OR p.name LIKE :kw OR p.description LIKE :kw)";
