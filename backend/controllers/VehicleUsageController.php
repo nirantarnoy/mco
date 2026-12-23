@@ -820,6 +820,218 @@ class VehicleUsageController extends Controller
     }
 
     /**
+     * ตรวจสอบอะไหล่/อุปกรณ์/เครื่องมือที่ต้องใช้สำหรับ Job ที่เลือก พร้อมสถานะสต๊อก และสถานะเปิด PO / รับของเข้า
+     */
+    public function actionJobEquipmentStatus($job_id = null, $job_no = null)
+    {
+        Yii::$app->response->format = Response::FORMAT_JSON;
+
+        $job = null;
+        if (!empty($job_id)) {
+            $job = \backend\models\Job::findOne((int)$job_id);
+        }
+        if (!$job && !empty(trim((string)$job_no))) {
+            $job = \backend\models\Job::find()->where(['job_no' => trim((string)$job_no)])->one();
+        }
+        if (!$job) {
+            return ['success' => false, 'message' => 'ไม่พบข้อมูลใบงาน (Job) ในระบบ'];
+        }
+
+        $db = Yii::$app->db;
+        $jobNoStr = (string)$job->job_no;
+
+        // 1. ดึงรายการสินค้า/อะไหล่จากใบเสนอราคาที่ผูกกับ Job
+        $qtItems = [];
+        if (!empty($job->quotation_id)) {
+            $qtItems = $db->createCommand("
+                SELECT ql.product_id, ql.product_name, ql.qty, ql.line_price,
+                       p.code AS product_code, p.name AS prod_master_name, u.name AS unit_name
+                FROM quotation_line ql
+                LEFT JOIN product p ON p.id = ql.product_id
+                LEFT JOIN unit u ON u.id = p.unit_id
+                WHERE ql.quotation_id = :qid
+                ORDER BY ql.id ASC
+            ", [':qid' => (int)$job->quotation_id])->queryAll();
+        }
+
+        // 2. ดึงรายการ PO ที่เปิดสำหรับ Job นี้
+        $poRows = $db->createCommand("
+            SELECT po.id AS po_id, po.purch_no, po.purch_date, po.status AS po_status, po.receive_status,
+                   pl.product_id, pl.product_name, pl.qty AS po_qty, pl.qty_received
+            FROM purch po
+            LEFT JOIN purch_line pl ON pl.purch_id = po.id
+            WHERE (po.job_id = :jid OR po.job_no = :jno)
+              AND (po.status IS NULL OR po.status != 3)
+            ORDER BY po.id DESC, pl.id ASC
+        ", [':jid' => (int)$job->id, ':jno' => $jobNoStr])->queryAll();
+
+        // สรุปรายการ PO และ map theo product_id
+        $poSummaryMap = [];
+        $poByProduct = [];
+        foreach ($poRows as $pr) {
+            $poId = (int)$pr['po_id'];
+            if (!isset($poSummaryMap[$poId])) {
+                $recStatus = (int)($pr['receive_status'] ?? 0);
+                $poSummaryMap[$poId] = [
+                    'purch_no' => $pr['purch_no'],
+                    'purch_date' => $pr['purch_date'],
+                    'receive_status' => $recStatus,
+                    'receive_label' => $recStatus === 2 ? 'รับของครบแล้ว' : ($recStatus === 1 ? 'รับของบางส่วน' : 'รอรับของเข้า'),
+                    'line_count' => 0,
+                ];
+            }
+            if (!empty($pr['product_id']) || !empty($pr['product_name'])) {
+                $poSummaryMap[$poId]['line_count']++;
+                $pid = (int)($pr['product_id'] ?? 0);
+                if ($pid > 0) {
+                    $poByProduct[$pid][] = [
+                        'purch_no' => $pr['purch_no'],
+                        'po_qty' => (float)($pr['po_qty'] ?? 0),
+                        'qty_received' => (float)($pr['qty_received'] ?? 0),
+                        'receive_status' => (int)($pr['receive_status'] ?? 0),
+                    ];
+                }
+            }
+        }
+
+        // 3. รวบรวม product_id ทั้งหมดเพื่อเช็คสต๊อกคงเหลือจริงใน stock_sum
+        $productIds = [];
+        foreach ($qtItems as $qi) {
+            if (!empty($qi['product_id'])) $productIds[(int)$qi['product_id']] = true;
+        }
+        foreach ($poRows as $pr) {
+            if (!empty($pr['product_id'])) $productIds[(int)$pr['product_id']] = true;
+        }
+
+        $stockByProduct = [];
+        if (!empty($productIds)) {
+            $idList = array_keys($productIds);
+            $placeholders = implode(',', array_map('intval', $idList));
+            $stockRows = $db->createCommand("
+                SELECT product_id, SUM(qty) AS total_qty
+                FROM stock_sum
+                WHERE product_id IN ({$placeholders})
+                GROUP BY product_id
+            ")->queryAll();
+            foreach ($stockRows as $sr) {
+                $stockByProduct[(int)$sr['product_id']] = (float)$sr['total_qty'];
+            }
+        }
+
+        // 4. สร้างรายการรวมพร้อมสถานะ (สต๊อก / PO / รับเข้า)
+        $items = [];
+        $readyCount = 0;
+        $poPendingCount = 0;
+        $missingCount = 0;
+        $seenProductIds = [];
+
+        foreach ($qtItems as $qi) {
+            $pid = (int)($qi['product_id'] ?? 0);
+            if ($pid > 0) $seenProductIds[$pid] = true;
+            $reqQty = (float)($qi['qty'] ?? 0);
+            $stockQty = $pid > 0 ? ($stockByProduct[$pid] ?? 0.0) : 0.0;
+            $posForProd = $pid > 0 ? ($poByProduct[$pid] ?? []) : [];
+
+            $poOrdered = 0.0;
+            $poReceived = 0.0;
+            $poNos = [];
+            $anyFullyReceived = false;
+            foreach ($posForProd as $pp) {
+                $poNos[] = $pp['purch_no'];
+                $poOrdered += $pp['po_qty'];
+                $poReceived += $pp['qty_received'];
+                if ($pp['receive_status'] === 2) $anyFullyReceived = true;
+            }
+            $poNos = array_values(array_unique(array_filter($poNos)));
+
+            if ($stockQty >= $reqQty && $stockQty > 0) {
+                $statusCode = 'in_stock';
+                $statusLabel = 'มีสต๊อกพร้อมใช้';
+                $readyCount++;
+            } elseif ($anyFullyReceived || ($poReceived > 0 && $poReceived >= $poOrdered && $poOrdered > 0)) {
+                $statusCode = 'po_received';
+                $statusLabel = 'รับเข้าจาก PO แล้ว';
+                $readyCount++;
+            } elseif (!empty($poNos)) {
+                $statusCode = 'po_pending';
+                $statusLabel = $poReceived > 0 ? 'เปิด PO แล้ว (รับบางส่วน)' : 'เปิด PO แล้ว (รอรับของ)';
+                $poPendingCount++;
+            } else {
+                $statusCode = 'missing';
+                $statusLabel = $stockQty > 0 ? 'สต๊อกไม่พอ / ยังไม่เปิด PO' : 'ไม่มีสต๊อก / ยังไม่เปิด PO';
+                $missingCount++;
+            }
+
+            $items[] = [
+                'product_id' => $pid,
+                'code' => $qi['product_code'] ?: '-',
+                'name' => $qi['product_name'] ?: ($qi['prod_master_name'] ?: '-'),
+                'req_qty' => $reqQty,
+                'unit' => $qi['unit_name'] ?: '',
+                'stock_qty' => $stockQty,
+                'po_nos' => $poNos,
+                'po_ordered' => $poOrdered,
+                'po_received' => $poReceived,
+                'status_code' => $statusCode,
+                'status_label' => $statusLabel,
+                'source' => 'Quotation/Job',
+            ];
+        }
+
+        // เพิ่มรายการที่สั่งซื้อใน PO ของ Job นี้แต่ไม่ได้อยู่ใน Quotation (เช่น อะไหล่/เครื่องมือสั่งเพิ่ม)
+        foreach ($poRows as $pr) {
+            $pid = (int)($pr['product_id'] ?? 0);
+            if ($pid > 0 && isset($seenProductIds[$pid])) continue;
+            if (empty($pr['product_name']) && $pid === 0) continue;
+            if ($pid > 0) $seenProductIds[$pid] = true;
+
+            $stockQty = $pid > 0 ? ($stockByProduct[$pid] ?? 0.0) : 0.0;
+            $recStatus = (int)($pr['receive_status'] ?? 0);
+            $poQty = (float)($pr['po_qty'] ?? 0);
+            $poRec = (float)($pr['qty_received'] ?? 0);
+
+            if ($recStatus === 2 || ($poRec > 0 && $poRec >= $poQty && $poQty > 0)) {
+                $statusCode = 'po_received';
+                $statusLabel = 'รับเข้าจาก PO แล้ว';
+                $readyCount++;
+            } else {
+                $statusCode = 'po_pending';
+                $statusLabel = $recStatus === 1 ? 'เปิด PO แล้ว (รับบางส่วน)' : 'เปิด PO แล้ว (รอรับของ)';
+                $poPendingCount++;
+            }
+
+            $items[] = [
+                'product_id' => $pid,
+                'code' => '-',
+                'name' => $pr['product_name'] ?: ('Product #' . $pid),
+                'req_qty' => $poQty,
+                'unit' => '',
+                'stock_qty' => $stockQty,
+                'po_nos' => array_values(array_filter([$pr['purch_no']])),
+                'po_ordered' => $poQty,
+                'po_received' => $poRec,
+                'status_code' => $statusCode,
+                'status_label' => $statusLabel,
+                'source' => 'PO',
+            ];
+        }
+
+        return [
+            'success' => true,
+            'job_no' => $jobNoStr,
+            'summary' => [
+                'total_items' => count($items),
+                'ready_count' => $readyCount,
+                'po_pending_count' => $poPendingCount,
+                'missing_count' => $missingCount,
+                'po_count' => count($poSummaryMap),
+            ],
+            'items' => $items,
+            'pos' => array_values($poSummaryMap),
+        ];
+    }
+
+    /**
      * ดึงเลขไมล์ล่าสุดของรถคันที่เลือก (สำหรับตรวจสอบไมล์ถอยหลัง/ขาดช่วงแบบ Real-time)
      */
     public function actionGetLastMileage($vehicle_id, $exclude_id = null)

@@ -321,6 +321,21 @@ $isAdminUser = !Yii::$app->user->isGuest && (\backend\models\User::isUserAdmin(Y
             </div>
         </div>
 
+        <!-- Job Equipment / Parts / Stock & PO Status Box -->
+        <div id="job-equipment-box" class="hidden rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="text-xs font-bold text-indigo-900 flex items-center gap-1.5">
+                    <i class="fa-solid fa-toolbox text-indigo-600"></i>
+                    <span>อุปกรณ์/อะไหล่ของ Job <span id="je-job-no"></span></span>
+                </div>
+                <button type="button" onclick="openJobEquipmentModal()"
+                        class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition">
+                    <i class="fa-solid fa-list-check"></i> ดูรายละเอียดอุปกรณ์/เครื่องมือ
+                </button>
+            </div>
+            <div id="je-summary-badges" class="flex flex-wrap gap-1.5 text-[11px]"></div>
+        </div>
+
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
                 <label class="block text-xs font-medium text-slate-600 mb-1">Job Description / ประเภทงาน</label>
@@ -1000,4 +1015,159 @@ if (_origVehicleSelect) {
 
 syncFieldOrderLocks();
 checkAnomaliesLive();
+
+// ===== Job Equipment / Parts / Stock & PO Checker =====
+const jobEquipmentUrl = '<?= Url::to(['vehicle-usage/job-equipment-status']) ?>';
+let _currentJobEquipmentData = null;
+
+async function fetchJobEquipmentStatus() {
+    const jobIdEl = document.getElementById('vu-job-id');
+    const jobNoEl = document.getElementById('vu-job-no');
+    const box = document.getElementById('job-equipment-box');
+    const badgesEl = document.getElementById('je-summary-badges');
+    const jobNoSpan = document.getElementById('je-job-no');
+
+    const jid = jobIdEl ? jobIdEl.value : '';
+    const jno = jobNoEl ? jobNoEl.value.trim() : '';
+    if (!jid && !jno) {
+        if (box) box.classList.add('hidden');
+        _currentJobEquipmentData = null;
+        return;
+    }
+
+    if (box) box.classList.remove('hidden');
+    if (jobNoSpan) jobNoSpan.textContent = jno || '';
+    if (badgesEl) badgesEl.innerHTML = '<span class="text-indigo-600"><i class="fa-solid fa-spinner fa-spin mr-1"></i>กำลังตรวจสอบสต๊อกและ PO...</span>';
+
+    try {
+        const sep = jobEquipmentUrl.includes('?') ? '&' : '?';
+        const url = jobEquipmentUrl + sep + 'job_id=' + encodeURIComponent(jid) + '&job_no=' + encodeURIComponent(jno);
+        const res = await fetch(url);
+        const json = await res.json();
+        if (!json || !json.success) {
+            _currentJobEquipmentData = null;
+            if (badgesEl) badgesEl.innerHTML = '<span class="text-slate-500">ไม่พบรายการใบงานในระบบ ERP</span>';
+            return;
+        }
+        _currentJobEquipmentData = json;
+        if (jobNoSpan) jobNoSpan.textContent = json.job_no || jno;
+        const s = json.summary || {};
+        let html = '';
+        html += '<span class="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700 font-semibold">ทั้งหมด ' + (s.total_items || 0) + ' รายการ</span>';
+        html += '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">✅ พร้อม/มีสต๊อก ' + (s.ready_count || 0) + '</span>';
+        if ((s.po_pending_count || 0) > 0) {
+            html += '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold">🚚 เปิด PO รอรับ ' + s.po_pending_count + '</span>';
+        }
+        if ((s.missing_count || 0) > 0) {
+            html += '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-semibold">⚠️ ไม่มีสต๊อก/PO ' + s.missing_count + '</span>';
+        }
+        html += '<span class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-semibold">📄 PO ' + (s.po_count || 0) + ' ใบ</span>';
+        if (badgesEl) badgesEl.innerHTML = html;
+    } catch (e) {
+        if (badgesEl) badgesEl.innerHTML = '<span class="text-rose-600">ตรวจสอบข้อมูลไม่สำเร็จ</span>';
+    }
+}
+
+function openJobEquipmentModal() {
+    let modal = document.getElementById('job-equipment-modal');
+    if (!modal) {
+        const div = document.createElement('div');
+        div.id = 'job-equipment-modal';
+        div.className = 'fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-xs p-0 sm:p-4';
+        div.innerHTML =
+            '<div class="w-full max-w-lg max-h-[85vh] bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden">' +
+            '  <div class="px-4 py-3.5 bg-indigo-700 text-white flex items-center justify-between">' +
+            '    <div class="font-bold text-sm flex items-center gap-2"><i class="fa-solid fa-toolbox"></i> <span id="jem-title">รายละเอียดอุปกรณ์/เครื่องมือ</span></div>' +
+            '    <button type="button" onclick="closeJobEquipmentModal()" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center"><i class="fa-solid fa-times"></i></button>' +
+            '  </div>' +
+            '  <div id="jem-body" class="p-4 overflow-y-auto space-y-3 text-xs"></div>' +
+            '  <div class="px-4 py-3 border-t border-slate-200 bg-slate-50">' +
+            '    <button type="button" onclick="closeJobEquipmentModal()" class="w-full h-11 rounded-xl bg-slate-800 text-white font-semibold text-sm">ปิดหน้าต่าง</button>' +
+            '  </div>' +
+            '</div>';
+        div.addEventListener('click', function(e) { if (e.target === div) closeJobEquipmentModal(); });
+        document.body.appendChild(div);
+        modal = div;
+    }
+
+    const titleEl = document.getElementById('jem-title');
+    const bodyEl = document.getElementById('jem-body');
+    const d = _currentJobEquipmentData;
+    if (!d) {
+        titleEl.textContent = 'รายละเอียดอุปกรณ์/เครื่องมือ';
+        bodyEl.innerHTML = '<div class="text-center text-slate-500 py-6">กรุณาเลือกใบงาน (Job) ก่อนครับ</div>';
+    } else {
+        titleEl.textContent = 'อุปกรณ์/เครื่องมือ Job ' + d.job_no;
+        let html = '';
+
+        // PO Summary Section
+        if (d.pos && d.pos.length > 0) {
+            html += '<div class="rounded-xl bg-blue-50 border border-blue-200 p-3 space-y-1.5">';
+            html += '<div class="font-bold text-blue-900"><i class="fa-solid fa-file-invoice mr-1"></i>ใบสั่งซื้อ (PO) ที่เปิดสำหรับ Job นี้ (' + d.pos.length + ' ใบ)</div>';
+            d.pos.forEach(function(p) {
+                const badgeCls = p.receive_status === 2 ? 'bg-emerald-100 text-emerald-800' : (p.receive_status === 1 ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800');
+                html += '<div class="flex items-center justify-between bg-white rounded-lg px-2.5 py-1.5 border border-blue-100">' +
+                        '  <span class="font-semibold text-slate-800">' + p.purch_no + '</span>' +
+                        '  <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ' + badgeCls + '">' + p.receive_label + '</span>' +
+                        '</div>';
+            });
+            html += '</div>';
+        } else {
+            html += '<div class="rounded-xl bg-amber-50 border border-amber-200 p-2.5 text-amber-800 font-medium"><i class="fa-solid fa-circle-info mr-1"></i>ยังไม่มีการเปิดใบสั่งซื้อ (PO) สำหรับ Job นี้</div>';
+        }
+
+        // Items List
+        if (!d.items || d.items.length === 0) {
+            html += '<div class="text-center text-slate-500 py-6">ไม่พบรายการอะไหล่/อุปกรณ์ในใบเสนอราคาหรือ PO ของ Job นี้</div>';
+        } else {
+            html += '<div class="space-y-2">';
+            d.items.forEach(function(it, idx) {
+                let stCls = 'bg-rose-100 text-rose-800';
+                if (it.status_code === 'in_stock' || it.status_code === 'po_received') stCls = 'bg-emerald-100 text-emerald-800';
+                else if (it.status_code === 'po_pending') stCls = 'bg-amber-100 text-amber-800';
+
+                html += '<div class="rounded-xl border border-slate-200 bg-white p-3 space-y-1.5 shadow-2xs">';
+                html += '  <div class="flex items-start justify-between gap-2">';
+                html += '    <div class="font-bold text-slate-800">' + (idx + 1) + '. ' + it.name + (it.code && it.code !== '-' ? ' <span class="text-slate-400 font-normal">(' + it.code + ')</span>' : '') + '</div>';
+                html += '    <span class="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold ' + stCls + '">' + it.status_label + '</span>';
+                html += '  </div>';
+                html += '  <div class="flex flex-wrap gap-2 text-[11px] text-slate-600">';
+                html += '    <span>ต้องใช้: <b>' + it.req_qty + '</b> ' + (it.unit || '') + '</span>';
+                html += '    <span>• สต๊อกคงเหลือ: <b class="' + (it.stock_qty > 0 ? 'text-emerald-700' : 'text-rose-600') + '">' + it.stock_qty + '</b></span>';
+                if (it.po_nos && it.po_nos.length > 0) {
+                    html += '    <span>• PO: <b class="text-blue-700">' + it.po_nos.join(', ') + '</b> (รับแล้ว ' + it.po_received + '/' + it.po_ordered + ')</span>';
+                }
+                html += '  </div>';
+                html += '</div>';
+            });
+            html += '</div>';
+        }
+        bodyEl.innerHTML = html;
+    }
+
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+}
+
+function closeJobEquipmentModal() {
+    const modal = document.getElementById('job-equipment-modal');
+    if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    }
+}
+
+const _jeJobSelect = document.getElementById('vu-job-id');
+const _jeJobInput = document.getElementById('vu-job-no');
+if (_jeJobSelect) {
+    _jeJobSelect.addEventListener('change', function() {
+        setTimeout(fetchJobEquipmentStatus, 60);
+    });
+}
+if (_jeJobInput) {
+    _jeJobInput.addEventListener('change', fetchJobEquipmentStatus);
+}
+if ((_jeJobSelect && _jeJobSelect.value) || (_jeJobInput && _jeJobInput.value.trim() !== '')) {
+    fetchJobEquipmentStatus();
+}
 </script>
