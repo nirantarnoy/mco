@@ -210,7 +210,7 @@ $isAdminUser = !Yii::$app->user->isGuest && (\backend\models\User::isUserAdmin(Y
                     <div class="flex items-center justify-between mb-1">
                         <label class="block text-xs font-medium text-slate-700">เลขไมล์ก่อนออก (กม.) <span class="text-rose-500">*</span></label>
                         <label class="text-[11px] text-indigo-600 font-semibold cursor-pointer hover:underline">
-                            <i class="fa-solid fa-camera mr-0.5"></i>OCR
+                            <i class="fa-solid fa-camera mr-0.5"></i>ถ่ายรูป+OCR
                             <input type="file" accept="image/*" capture="environment" class="hidden" onchange="runMileageOcr(this, 'vu-start-mileage')">
                         </label>
                     </div>
@@ -248,7 +248,7 @@ $isAdminUser = !Yii::$app->user->isGuest && (\backend\models\User::isUserAdmin(Y
                     <div class="flex items-center justify-between mb-1">
                         <label class="block text-xs font-medium text-slate-600">เลขไมล์หลังใช้ (กม.)</label>
                         <label id="end-mileage-ocr-btn" class="text-[11px] text-indigo-600 font-semibold cursor-pointer hover:underline">
-                            <i class="fa-solid fa-camera mr-0.5"></i>OCR
+                            <i class="fa-solid fa-camera mr-0.5"></i>ถ่ายรูป+OCR
                             <input type="file" accept="image/*" capture="environment" class="hidden" onchange="runMileageOcr(this, 'vu-end-mileage')">
                         </label>
                     </div>
@@ -821,15 +821,50 @@ function checkAnomaliesLive() {
     if (el) el.addEventListener('change', checkAnomaliesLive);
 });
 
+async function attachCompressedPhoto(file, photoType) {
+    try {
+        const dataUrl = await compressImage(file, 1280, 0.78);
+        const idx = ++photoCounter;
+        const card = document.createElement('div');
+        card.id = 'preview-photo-' + idx;
+        card.className = 'relative rounded-xl overflow-hidden border border-slate-200 aspect-square bg-slate-100 shadow-sm';
+        card.innerHTML = `
+            <img src="${dataUrl}" class="w-full h-full object-cover">
+            <span class="absolute bottom-0 left-0 right-0 bg-black/60 text-white text-[10px] px-1.5 py-0.5 truncate">${photoTypeLabels[photoType] || 'รูปแนบ'}</span>
+            <button type="button" onclick="removeNewPhoto(${idx})" class="absolute top-1 right-1 w-6 h-6 rounded-full bg-rose-600 text-white text-xs flex items-center justify-center shadow">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        `;
+        document.getElementById('photo-preview-grid').appendChild(card);
+
+        const wrap = document.createElement('div');
+        wrap.id = 'hidden-photo-' + idx;
+        wrap.innerHTML = `
+            <input type="hidden" name="compressed_photos[]" value="${dataUrl}">
+            <input type="hidden" name="compressed_photo_types[]" value="${photoType}">
+        `;
+        document.getElementById('compressed-hidden-inputs').appendChild(wrap);
+        return true;
+    } catch (err) {
+        console.error('Image compress error:', err);
+        return false;
+    }
+}
+
 async function runMileageOcr(inputEl, targetInputId) {
     if (!inputEl.files || !inputEl.files[0]) return;
+    const file = inputEl.files[0];
+    const photoType = (targetInputId === 'vu-end-mileage') ? 'end_mileage' : 'start_mileage';
     const statusEl = document.getElementById('mileage-ocr-status');
-    statusEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>กำลังอ่านเลขไมล์จากภาพหน้าปัดด้วย AI OCR...';
+    statusEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>กำลังแนบรูปหลักฐานและอ่านเลขไมล์ด้วย AI OCR...';
     statusEl.classList.remove('hidden');
+
+    // แนบรูปหลักฐานเก็บลงรายการรูปแนบด้านล่างให้อัตโนมัติ (ถ่ายครั้งเดียวไม่ต้องถ่ายซ้ำ)
+    const attached = await attachCompressedPhoto(file, photoType);
 
     const fd = new FormData();
     fd.append('mode', 'mileage');
-    fd.append('image', inputEl.files[0]);
+    fd.append('image', file);
     fd.append('_csrf-backend', csrfTokenVal);
 
     try {
@@ -837,15 +872,16 @@ async function runMileageOcr(inputEl, targetInputId) {
         const json = await res.json();
         if (json && json.success && json.data && json.data.mileage) {
             document.getElementById(targetInputId).value = json.data.mileage;
-            statusEl.innerHTML = '✅ OCR อ่านเลขไมล์ได้: <b>' + json.data.mileage + '</b> (กรุณาตรวจสอบความถูกต้อง)';
+            statusEl.innerHTML = (attached ? '📎 แนบรูปหลักฐานแล้ว + ' : '') + '✅ OCR อ่านเลขไมล์ได้: <b>' + json.data.mileage + '</b> (กรุณาตรวจสอบความถูกต้อง)';
+            syncFieldOrderLocks();
             recalcAll();
             checkAnomaliesLive();
         } else {
-            statusEl.innerHTML = '⚠️ ' + ((json && json.error) ? json.error : 'อ่านเลขไมล์ไม่ได้ กรุณากรอกเองพร้อมระบุเหตุผล');
+            statusEl.innerHTML = (attached ? '📎 แนบรูปหลักฐานแล้ว • ' : '') + '⚠️ ' + ((json && json.error) ? json.error : 'อ่านเลขไมล์ไม่ได้ กรุณากรอกเองพร้อมระบุเหตุผล');
             document.getElementById('mileage-ocr-note-wrap').classList.remove('hidden');
         }
     } catch (e) {
-        statusEl.innerHTML = '⚠️ เชื่อมต่อ OCR ไม่สำเร็จ กรุณากรอกเลขไมล์ด้วยตนเอง';
+        statusEl.innerHTML = (attached ? '📎 แนบรูปหลักฐานแล้ว • ' : '') + '⚠️ เชื่อมต่อ OCR ไม่สำเร็จ กรุณากรอกเลขไมล์ด้วยตนเอง';
         document.getElementById('mileage-ocr-note-wrap').classList.remove('hidden');
     }
     inputEl.value = '';
@@ -853,13 +889,17 @@ async function runMileageOcr(inputEl, targetInputId) {
 
 async function runFuelReceiptOcr(inputEl) {
     if (!inputEl.files || !inputEl.files[0]) return;
+    const file = inputEl.files[0];
     const statusEl = document.getElementById('fuel-ocr-status');
-    statusEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>กำลังอ่านบิลน้ำมันด้วย AI OCR...';
+    statusEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>กำลังแนบรูปบิลน้ำมันและอ่านข้อมูลด้วย AI OCR...';
     statusEl.classList.remove('hidden');
+
+    // แนบรูปบิลน้ำมันเก็บลงรายการรูปแนบด้านล่างให้อัตโนมัติ
+    const attached = await attachCompressedPhoto(file, 'fuel_receipt');
 
     const fd = new FormData();
     fd.append('mode', 'fuel_receipt');
-    fd.append('image', inputEl.files[0]);
+    fd.append('image', file);
     fd.append('_csrf-backend', csrfTokenVal);
 
     try {
@@ -869,14 +909,14 @@ async function runFuelReceiptOcr(inputEl) {
             if (json.data.station) document.getElementById('vu-fuel-station').value = json.data.station;
             if (json.data.liters) document.getElementById('vu-fuel-liters').value = json.data.liters;
             if (json.data.amount) document.getElementById('vu-actual-fuel').value = json.data.amount;
-            statusEl.innerHTML = '✅ OCR อ่านบิลน้ำมันสำเร็จ' + (json.data.station ? ' (' + json.data.station + ')' : '');
+            statusEl.innerHTML = (attached ? '📎 แนบรูปบิลน้ำมันแล้ว + ' : '') + '✅ OCR อ่านบิลน้ำมันสำเร็จ' + (json.data.station ? ' (' + json.data.station + ')' : '');
             recalcAll();
             checkAnomaliesLive();
         } else {
-            statusEl.innerHTML = '⚠️ ' + ((json && json.error) ? json.error : 'อ่านบิลน้ำมันไม่ได้ กรุณากรอกด้วยตนเอง');
+            statusEl.innerHTML = (attached ? '📎 แนบรูปบิลน้ำมันแล้ว • ' : '') + '⚠️ ' + ((json && json.error) ? json.error : 'อ่านบิลน้ำมันไม่ได้ กรุณากรอกด้วยตนเอง');
         }
     } catch (e) {
-        statusEl.innerHTML = '⚠️ เชื่อมต่อ OCR ไม่สำเร็จ กรุณากรอกข้อมูลบิลน้ำมันด้วยตนเอง';
+        statusEl.innerHTML = (attached ? '📎 แนบรูปบิลน้ำมันแล้ว • ' : '') + '⚠️ เชื่อมต่อ OCR ไม่สำเร็จ กรุณากรอกข้อมูลบิลน้ำมันด้วยตนเอง';
     }
     inputEl.value = '';
 }
