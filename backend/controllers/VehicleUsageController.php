@@ -697,8 +697,31 @@ class VehicleUsageController extends Controller
         }
 
         $vehicles = Vehicle::find()->orderBy(['license_plate' => SORT_ASC])->all();
+
+        // โหลดแผนบำรุงรักษาของรถแต่ละคันพร้อมประเมินสถานะแจ้งเตือนล่วงหน้า 7 วัน / 500 กม.
+        \backend\models\VehicleMaintenancePlan::ensureTable();
+        $allPlans = \backend\models\VehicleMaintenancePlan::find()
+            ->where(['status' => 1])
+            ->orderBy(['next_due_date' => SORT_ASC, 'id' => SORT_DESC])
+            ->all();
+        $plansByVehicle = [];
+        $latestMileages = [];
+        foreach ($vehicles as $v) {
+            $latestMileages[$v->id] = VehicleUsage::getPreviousEndMileage($v->id) ?? 0;
+        }
+        foreach ($allPlans as $pl) {
+            $vid = (int)$pl->vehicle_id;
+            $eval = $pl->evaluateStatus((float)($latestMileages[$vid] ?? 0));
+            $plansByVehicle[$vid][] = [
+                'plan' => $pl,
+                'level' => $eval['level'],
+                'messages' => $eval['messages'],
+            ];
+        }
+
         return $this->render('vehicles', [
             'vehicles' => $vehicles,
+            'plansByVehicle' => $plansByVehicle,
         ]);
     }
 

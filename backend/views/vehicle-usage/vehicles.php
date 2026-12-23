@@ -85,6 +85,29 @@ $this->title = 'ข้อมูลรถยนต์';
                             <?php if ($sub !== ''): ?>
                                 <div class="text-xs text-slate-500 truncate"><?= Html::encode($sub) ?></div>
                             <?php endif; ?>
+                            <?php
+                            $vPlans = $plansByVehicle[$v->id] ?? [];
+                            if (!empty($vPlans)):
+                                $alertPlans = array_filter($vPlans, function ($p) { return $p['level'] !== 'ok'; });
+                            ?>
+                                <div class="mt-1.5 flex flex-wrap gap-1">
+                                    <?php if (!empty($alertPlans)): ?>
+                                        <?php foreach ($alertPlans as $ap): ?>
+                                            <a href="<?= \yii\helpers\Url::to(['/vehicle-maintenance/dashboard', 'vehicle_id' => $v->id]) ?>"
+                                               class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold <?= $ap['level'] === 'overdue' ? 'bg-rose-100 text-rose-700 border border-rose-200' : 'bg-amber-100 text-amber-800 border border-amber-200' ?>">
+                                                <i class="fa-solid fa-bell text-[9px]"></i>
+                                                <?= Html::encode($ap['plan']->plan_name . ': ' . implode(', ', $ap['messages'])) ?>
+                                            </a>
+                                        <?php endforeach; ?>
+                                    <?php else: ?>
+                                        <a href="<?= \yii\helpers\Url::to(['/vehicle-maintenance/dashboard', 'vehicle_id' => $v->id]) ?>"
+                                           class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                            <i class="fa-solid fa-calendar-check text-[9px]"></i>
+                                            แผนบำรุงรักษา <?= count($vPlans) ?> แผน (ปกติ)
+                                        </a>
+                                    <?php endif; ?>
+                                </div>
+                            <?php endif; ?>
                         </div>
                         <div class="flex items-center gap-2 flex-shrink-0">
                             <span class="text-xs sm:text-sm font-bold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-lg">

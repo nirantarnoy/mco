@@ -26,6 +26,14 @@ $exportUrl = Url::to([
 ?>
 
 <style>
+.vehicle-maintenance-dashboard select.form-control,
+.vehicle-maintenance-dashboard input.form-control {
+    height: auto !important;
+    min-height: 38px !important;
+    line-height: 1.5 !important;
+    padding: 6px 10px !important;
+    font-size: 14px !important;
+}
 @media print {
     .no-print, .main-header, .main-sidebar, .main-footer, .content-header { display: none !important; }
     .content-wrapper { margin-left: 0 !important; padding: 0 !important; }
