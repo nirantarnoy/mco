@@ -48,7 +48,52 @@ class VehicleUsageController extends Controller
 
     public function actionIndex()
     {
-        return $this->redirect(['form']);
+        return $this->redirect(['portal']);
+    }
+
+    /**
+     * หน้าหลัก Portal แบบ Card Menu สำหรับมือถือ (MCO Field)
+     */
+    public function actionPortal()
+    {
+        $this->layout = 'tailwind_mobile';
+        $today = date('Y-m-d');
+
+        $openTripsCount = (int)VehicleUsage::find()
+            ->where(['or', ['status' => VehicleUsage::STATUS_IN_USE], ['end_mileage' => null], ['end_mileage' => 0]])
+            ->count();
+
+        $todayTripsCount = (int)VehicleUsage::find()
+            ->where(['usage_date' => $today])
+            ->count();
+
+        // นับแผนบำรุงรักษาที่เกินกำหนดหรือใกล้ครบกำหนดภายใน 7 วัน / 500 กม.
+        \backend\models\VehicleMaintenancePlan::ensureTable();
+        $vehicles = Vehicle::find()->all();
+        $latestMileages = [];
+        foreach ($vehicles as $v) {
+            $latestMileages[$v->id] = VehicleUsage::getPreviousEndMileage($v->id) ?? 0;
+        }
+        $planAlertCount = 0;
+        $plans = \backend\models\VehicleMaintenancePlan::find()->where(['status' => 1])->all();
+        foreach ($plans as $pl) {
+            $eval = $pl->evaluateStatus((float)($latestMileages[$pl->vehicle_id] ?? 0));
+            if ($eval['level'] !== 'ok') {
+                $planAlertCount++;
+            }
+        }
+
+        \backend\models\VehicleMaintenance::ensureTable();
+        $inProgressMaintCount = (int)\backend\models\VehicleMaintenance::find()
+            ->where(['status' => \backend\models\VehicleMaintenance::STATUS_IN_PROGRESS])
+            ->count();
+
+        return $this->render('portal', [
+            'openTripsCount' => $openTripsCount,
+            'todayTripsCount' => $todayTripsCount,
+            'planAlertCount' => $planAlertCount,
+            'inProgressMaintCount' => $inProgressMaintCount,
+        ]);
     }
 
     /**

@@ -72,10 +72,7 @@ $username = (!Yii::$app->user->isGuest && Yii::$app->user->identity) ? Yii::$app
             padding-top: env(safe-area-inset-top, 0px);
         }
         .pb-safe {
-            padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px));
-        }
-        .bottom-nav {
-            padding-bottom: env(safe-area-inset-bottom, 0px);
+            padding-bottom: calc(2rem + env(safe-area-inset-bottom, 0px));
         }
     </style>
     <?php $this->head() ?>
@@ -96,6 +93,12 @@ $username = (!Yii::$app->user->isGuest && Yii::$app->user->identity) ? Yii::$app
             </div>
         </div>
         <div class="flex items-center gap-2">
+            <?php if (!(Yii::$app->controller->id === 'vehicle-usage' && $currentAction === 'portal')): ?>
+                <a href="<?= Url::to(['/vehicle-usage/portal']) ?>" class="inline-flex items-center gap-1.5 text-xs bg-emerald-600 hover:bg-emerald-700 active:scale-95 transition px-3 py-1.5 rounded-lg text-white font-semibold">
+                    <i class="fa-solid fa-grip text-[11px]"></i>
+                    <span>เมนูหลัก</span>
+                </a>
+            <?php endif; ?>
             <?php if ($username): ?>
                 <span class="hidden sm:inline-flex items-center gap-1 text-xs bg-white/10 px-2.5 py-1 rounded-full text-slate-200">
                     <i class="fa-regular fa-user text-[10px]"></i> <?= Html::encode($username) ?>
@@ -150,42 +153,6 @@ $username = (!Yii::$app->user->isGuest && Yii::$app->user->identity) ? Yii::$app
 
     <?= $content ?>
 </main>
-
-<!-- Bottom Navigation Bar -->
-<nav class="bottom-nav fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_20px_rgba(0,0,0,0.06)]">
-    <div class="max-w-2xl mx-auto grid grid-cols-6 h-16">
-        <a href="<?= Url::to(['/vehicle-usage/form']) ?>"
-           class="flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition <?= $currentAction === 'form' ? 'text-blue-600' : 'text-slate-500 hover:text-slate-800' ?>">
-            <i class="fa-solid fa-pen-to-square text-base"></i>
-            <span>บันทึก</span>
-        </a>
-        <a href="<?= Url::to(['/vehicle-usage/history']) ?>"
-           class="flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition <?= $currentAction === 'history' ? 'text-blue-600' : 'text-slate-500 hover:text-slate-800' ?>">
-            <i class="fa-solid fa-clock-rotate-left text-base"></i>
-            <span>ประวัติ</span>
-        </a>
-        <a href="<?= Url::to(['/vehicle-usage/report']) ?>"
-           class="flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition <?= $currentAction === 'report' ? 'text-blue-600' : 'text-slate-500 hover:text-slate-800' ?>">
-            <i class="fa-solid fa-chart-column text-base"></i>
-            <span>รายงาน</span>
-        </a>
-        <a href="<?= Url::to(['/vehicle-usage/vehicles']) ?>"
-           class="flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition <?= $currentAction === 'vehicles' ? 'text-blue-600' : 'text-slate-500 hover:text-slate-800' ?>">
-            <i class="fa-solid fa-car text-base"></i>
-            <span>ข้อมูลรถ</span>
-        </a>
-        <a href="<?= Url::to(['/vehicle-maintenance/index']) ?>"
-           class="flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition <?= Yii::$app->controller->id === 'vehicle-maintenance' ? 'text-amber-600' : 'text-slate-500 hover:text-amber-600' ?>">
-            <i class="fa-solid fa-wrench text-base"></i>
-            <span>ซ่อมรถ</span>
-        </a>
-        <a href="<?= Url::to(['/ai-assistant/index']) ?>"
-           class="flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition <?= Yii::$app->controller->id === 'ai-assistant' ? 'text-indigo-600' : 'text-slate-500 hover:text-indigo-600' ?>">
-            <i class="fa-solid fa-robot text-base"></i>
-            <span>ถาม AI</span>
-        </a>
-    </div>
-</nav>
 
 <!-- Modern Reusable Popup Modal (Alert & Confirm) -->
 <div id="app-popup-backdrop" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
