@@ -88,7 +88,7 @@ If a field cannot be found in the image, use null for that field. Ensure the JSO
 
     protected function callOpenRouterApi($key, $prompt, $imageData, $mimeType, $title)
     {
-        $modelName = (strpos($this->model, '/') !== false) ? $this->model : 'google/gemini-2.5-flash';
+        $modelName = (strpos($this->model, '/') !== false) ? $this->model : 'google/gemini-3.5-flash-lite';
         $payload = [
             'model' => $modelName,
             'messages' => [

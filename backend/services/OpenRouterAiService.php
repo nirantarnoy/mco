@@ -352,7 +352,7 @@ class OpenRouterAiService
         }
         return !empty(Yii::$app->params['openrouter_model'])
             ? (string)Yii::$app->params['openrouter_model']
-            : 'google/gemini-2.5-flash';
+            : 'google/gemini-3.5-flash-lite';
     }
 
     protected function callGeminiApi(string $apiKey, string $model, string $systemPrompt, array $contents, array $functionDeclarations): array
