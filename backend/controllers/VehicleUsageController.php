@@ -99,81 +99,80 @@ class VehicleUsageController extends Controller
     /**
      * ค้นหาอะไหล่ / อุปกรณ์ (Mobile Layout) แสดงรหัส ชื่อ จำนวนคงเหลือ และยอดใน PO ค้างรับ
      */
-    public function actionPartsSearch($q = '', $filter = 'all')
+    public function actionPartsSearch($q = '', $filter = 'all', $page = 1)
     {
         $this->layout = 'tailwind_mobile';
         $q = trim((string)$q);
+        $page = max(1, (int)$page);
+        $pageSize = 50;
+        $offset = ($page - 1) * $pageSize;
         $db = Yii::$app->db;
 
-        $whereSql = "WHERE (p.status IS NULL OR p.status = 1) AND p.code IS NOT NULL AND TRIM(p.code) != '' AND UPPER(TRIM(p.code)) NOT LIKE 'AS%' AND UPPER(TRIM(p.code)) NOT LIKE 'AC%'";
+        $whereSql = "WHERE (p.status IS NULL OR p.status = 1)
+                       AND p.code IS NOT NULL AND TRIM(p.code) != ''
+                       AND UPPER(TRIM(p.code)) NOT LIKE 'AS%'
+                       AND UPPER(TRIM(p.code)) NOT LIKE 'AC%'";
         $params = [];
         if ($q !== '') {
-            $whereSql .= " AND (p.code LIKE :kw OR p.name LIKE :kw OR p.description LIKE :kw)";
+            $whereSql .= " AND p.code LIKE :kw";
             $params[':kw'] = '%' . $q . '%';
         }
-
-        $products = $db->createCommand("
-            SELECT p.id, p.code, p.name, p.description, u.name AS unit_name
-            FROM product p
-            LEFT JOIN unit u ON u.id = p.unit_id
-            {$whereSql}
-            ORDER BY p.code ASC, p.id DESC
-            LIMIT 80
-        ", $params)->queryAll();
-
-        $stockMap = [];
-        $poPendingMap = [];
-        if (!empty($products)) {
-            $ids = array_map(function ($r) { return (int)$r['id']; }, $products);
-            $idList = implode(',', $ids);
-
-            $stockRows = $db->createCommand("
-                SELECT product_id, SUM(qty) AS stock_qty
-                FROM stock_sum
-                WHERE product_id IN ({$idList})
-                GROUP BY product_id
-            ")->queryAll();
-            foreach ($stockRows as $sr) {
-                $stockMap[(int)$sr['product_id']] = (float)$sr['stock_qty'];
-            }
-
-            $poRows = $db->createCommand("
-                SELECT pl.product_id,
-                       SUM(COALESCE(pl.qty, 0)) AS pending_qty,
-                       GROUP_CONCAT(DISTINCT po.purch_no ORDER BY po.id DESC SEPARATOR ', ') AS po_nos
-                FROM purch_line pl
-                INNER JOIN purch po ON po.id = pl.purch_id
-                WHERE pl.product_id IN ({$idList})
-                  AND (po.status IS NULL OR po.status = 1)
-                  AND COALESCE(pl.qty, 0) > 0
-                GROUP BY pl.product_id
-            ")->queryAll();
-            foreach ($poRows as $pr) {
-                $poPendingMap[(int)$pr['product_id']] = [
-                    'qty' => (float)$pr['pending_qty'],
-                    'po_nos' => (string)($pr['po_nos'] ?? ''),
-                ];
-            }
+        if ($filter === 'in_stock') {
+            $whereSql .= " AND COALESCE(ss.stock_qty, 0) > 0";
+        } elseif ($filter === 'po_pending') {
+            $whereSql .= " AND COALESCE(pp.pending_qty, 0) > 0";
         }
 
+        $joinSql = "
+            LEFT JOIN unit u ON u.id = p.unit_id
+            LEFT JOIN (
+                SELECT product_id, SUM(qty) AS stock_qty
+                FROM stock_sum
+                GROUP BY product_id
+            ) ss ON ss.product_id = p.id
+            LEFT JOIN (
+                SELECT pl.product_id, SUM(COALESCE(pl.qty, 0)) AS pending_qty
+                FROM purch_line pl
+                INNER JOIN purch po ON po.id = pl.purch_id
+                WHERE (po.status IS NULL OR po.status = 1)
+                  AND COALESCE(pl.qty, 0) > 0
+                GROUP BY pl.product_id
+            ) pp ON pp.product_id = p.id
+        ";
+
+        $totalCount = (int)$db->createCommand("
+            SELECT COUNT(*)
+            FROM product p
+            {$joinSql}
+            {$whereSql}
+        ", $params)->queryScalar();
+
+        $totalPages = max(1, (int)ceil($totalCount / $pageSize));
+        if ($page > $totalPages) {
+            $page = $totalPages;
+            $offset = ($page - 1) * $pageSize;
+        }
+
+        $rows = $db->createCommand("
+            SELECT p.id, p.code, p.name, u.name AS unit_name,
+                   COALESCE(ss.stock_qty, 0) AS stock_qty,
+                   COALESCE(pp.pending_qty, 0) AS po_pending_qty
+            FROM product p
+            {$joinSql}
+            {$whereSql}
+            ORDER BY p.code ASC, p.id DESC
+            LIMIT {$pageSize} OFFSET {$offset}
+        ", $params)->queryAll();
+
         $items = [];
-        foreach ($products as $p) {
-            $pid = (int)$p['id'];
-            $stockQty = $stockMap[$pid] ?? 0.0;
-            $poPendingQty = $poPendingMap[$pid]['qty'] ?? 0.0;
-            $poNos = $poPendingMap[$pid]['po_nos'] ?? '';
-
-            if ($filter === 'in_stock' && $stockQty <= 0) continue;
-            if ($filter === 'po_pending' && $poPendingQty <= 0) continue;
-
+        foreach ($rows as $r) {
             $items[] = [
-                'id' => $pid,
-                'code' => $p['code'] ?: '-',
-                'name' => $p['name'] ?: '-',
-                'unit' => $p['unit_name'] ?: '',
-                'stock_qty' => $stockQty,
-                'po_pending_qty' => $poPendingQty,
-                'po_nos' => $poNos,
+                'id' => (int)$r['id'],
+                'code' => $r['code'] ?: '-',
+                'name' => $r['name'] ?: '-',
+                'unit' => $r['unit_name'] ?: '',
+                'stock_qty' => (float)$r['stock_qty'],
+                'po_pending_qty' => (float)$r['po_pending_qty'],
             ];
         }
 
@@ -181,6 +180,9 @@ class VehicleUsageController extends Controller
             'items' => $items,
             'q' => $q,
             'filter' => $filter,
+            'page' => $page,
+            'totalPages' => $totalPages,
+            'totalCount' => $totalCount,
         ]);
     }
 

@@ -23,7 +23,7 @@ $this->title = 'ค้นหาอะไหล่ / อุปกรณ์';
             <input type="hidden" name="filter" value="<?= Html::encode($filter) ?>">
             <div class="flex gap-2">
                 <input type="text" name="q" value="<?= Html::encode($q) ?>"
-                       placeholder="พิมพ์รหัสสินค้า หรือชื่ออะไหล่..."
+                       placeholder="พิมพ์รหัสสินค้า เช่น ELEC, CARM..."
                        class="flex-1 h-12 px-3.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:border-teal-500 outline-none text-sm">
                 <button type="submit" class="h-12 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm flex items-center gap-1.5 shrink-0">
                     <i class="fa-solid fa-magnifying-glass"></i> ค้นหา
@@ -55,7 +55,7 @@ $this->title = 'ค้นหาอะไหล่ / อุปกรณ์';
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
         <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
             <h3 class="text-sm font-bold text-slate-800">รายการอะไหล่ / อุปกรณ์</h3>
-            <span class="text-xs text-slate-400">พบ <?= count($items) ?> รายการ</span>
+            <span class="text-xs text-slate-500 font-medium">ทั้งหมด <?= number_format($totalCount ?? count($items)) ?> รายการ (หน้า <?= $page ?? 1 ?>/<?= $totalPages ?? 1 ?>)</span>
         </div>
 
         <?php if (empty($items)): ?>
@@ -99,6 +99,29 @@ $this->title = 'ค้นหาอะไหล่ / อุปกรณ์';
                     </div>
                 <?php endforeach; ?>
             </div>
+            <?php if (($totalPages ?? 1) > 1): ?>
+                <div class="px-4 py-3 border-t border-slate-100 bg-slate-50 flex items-center justify-between gap-2 text-xs">
+                    <?php if (($page ?? 1) > 1): ?>
+                        <a href="<?= Url::to(['parts-search', 'q' => $q, 'filter' => $filter, 'page' => $page - 1]) ?>"
+                           class="px-3.5 py-2 rounded-xl bg-white border border-slate-300 text-slate-700 font-semibold">
+                            <i class="fa-solid fa-chevron-left mr-1"></i> ก่อนหน้า
+                        </a>
+                    <?php else: ?>
+                        <span class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-400">ก่อนหน้า</span>
+                    <?php endif; ?>
+
+                    <span class="font-semibold text-slate-600">หน้า <?= $page ?> / <?= $totalPages ?></span>
+
+                    <?php if (($page ?? 1) < ($totalPages ?? 1)): ?>
+                        <a href="<?= Url::to(['parts-search', 'q' => $q, 'filter' => $filter, 'page' => $page + 1]) ?>"
+                           class="px-3.5 py-2 rounded-xl bg-teal-600 text-white font-semibold">
+                            ถัดไป <i class="fa-solid fa-chevron-right ml-1"></i>
+                        </a>
+                    <?php else: ?>
+                        <span class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-400">ถัดไป</span>
+                    <?php endif; ?>
+                </div>
+            <?php endif; ?>
         <?php endif; ?>
     </div>
 </div>
