@@ -144,8 +144,7 @@ class VehicleUsageController extends Controller
                 FROM purch_line pl
                 INNER JOIN purch po ON po.id = pl.purch_id
                 WHERE pl.product_id IN ({$idList})
-                  AND (po.status IS NULL OR po.status != 3)
-                  AND (po.receive_status IS NULL OR po.receive_status != 2)
+                  AND (po.status IS NULL OR po.status = 1)
                   AND COALESCE(pl.qty, 0) > 0
                 GROUP BY pl.product_id
             ")->queryAll();
@@ -1018,7 +1017,7 @@ class VehicleUsageController extends Controller
 
         // 2. ดึงรายการ PO ที่เปิดสำหรับ Job นี้
         $poRows = $db->createCommand("
-            SELECT po.id AS po_id, po.purch_no, po.purch_date, po.status AS po_status, po.receive_status,
+            SELECT po.id AS po_id, po.purch_no, po.purch_date, po.status AS po_status,
                    pl.product_id, pl.product_name, pl.qty AS po_qty
             FROM purch po
             LEFT JOIN purch_line pl ON pl.purch_id = po.id
@@ -1027,18 +1026,18 @@ class VehicleUsageController extends Controller
             ORDER BY po.id DESC, pl.id ASC
         ", [':jid' => (int)$job->id, ':jno' => $jobNoStr])->queryAll();
 
-        // สรุปรายการ PO และ map theo product_id
+        // สรุปรายการ PO และ map ตาม product_id
         $poSummaryMap = [];
         $poByProduct = [];
         foreach ($poRows as $pr) {
             $poId = (int)$pr['po_id'];
+            $recStatus = ((int)($pr['po_status'] ?? 1) === 2) ? 2 : 0;
             if (!isset($poSummaryMap[$poId])) {
-                $recStatus = (int)($pr['receive_status'] ?? 0);
                 $poSummaryMap[$poId] = [
                     'purch_no' => $pr['purch_no'],
                     'purch_date' => $pr['purch_date'],
                     'receive_status' => $recStatus,
-                    'receive_label' => $recStatus === 2 ? 'รับของครบแล้ว' : ($recStatus === 1 ? 'รับของบางส่วน' : 'รอรับของเข้า'),
+                    'receive_label' => $recStatus === 2 ? 'รับของครบแล้ว' : 'เปิด PO แล้ว (รอรับของ)',
                     'line_count' => 0,
                 ];
             }
@@ -1049,8 +1048,8 @@ class VehicleUsageController extends Controller
                     $poByProduct[$pid][] = [
                         'purch_no' => $pr['purch_no'],
                         'po_qty' => (float)($pr['po_qty'] ?? 0),
-                        'qty_received' => (float)($pr['qty_received'] ?? 0),
-                        'receive_status' => (int)($pr['receive_status'] ?? 0),
+                        'qty_received' => $recStatus === 2 ? (float)($pr['po_qty'] ?? 0) : 0.0,
+                        'receive_status' => $recStatus,
                     ];
                 }
             }
