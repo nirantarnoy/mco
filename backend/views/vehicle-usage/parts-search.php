@@ -96,12 +96,6 @@ $this->title = 'ค้นหาอะไหล่ / อุปกรณ์';
                                 </div>
                             </div>
                         </div>
-
-                        <?php if (!empty($it['po_nos'])): ?>
-                            <div class="text-[11px] text-amber-800 bg-amber-50/70 rounded-lg px-2.5 py-1 border border-amber-200/70">
-                                <i class="fa-solid fa-truck-fast mr-1"></i> PO ค้างรับ: <b><?= Html::encode($it['po_nos']) ?></b>
-                            </div>
-                        <?php endif; ?>
                     </div>
                 <?php endforeach; ?>
             </div>
