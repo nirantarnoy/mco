@@ -16,7 +16,7 @@ $csrfToken = Yii::$app->request->getCsrfToken();
 
 <div class="min-h-screen bg-slate-50 flex flex-col max-w-3xl mx-auto shadow-sm border-x border-slate-200">
     <!-- Top Header -->
-    <div class="sticky top-0 z-20 bg-white text-slate-900 px-4 py-3.5 border-b border-slate-200">
+    <div class="sticky top-0 z-20 bg-gradient-to-r from-emerald-100/90 via-teal-50/70 to-white text-slate-900 px-4 py-3.5 border-b border-emerald-200/80">
         <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2.5">
                 <a href="<?= Url::to(['/vehicle-usage/portal']) ?>" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition" title="กลับหน้าหลัก">

@@ -18,7 +18,7 @@ $todayLabel = date('j') . ' ' . $thaiMonths[(int)date('n')] . ' ' . (date('Y') +
 
 <div class="space-y-4">
     <!-- Overview Header & Live Metrics -->
-    <section class="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 space-y-4">
+    <section class="bg-gradient-to-br from-emerald-50/90 via-white to-white rounded-2xl border border-emerald-200/70 p-4 sm:p-5 space-y-4 shadow-2xs">
         <div class="flex items-center justify-between gap-3">
             <div>
                 <div class="text-[11px] font-medium text-slate-400 uppercase tracking-wider">MCO AUTOMATION · <?= $todayLabel ?></div>
@@ -55,9 +55,9 @@ $todayLabel = date('j') . ' ' . $thaiMonths[(int)date('n')] . ' ' . (date('Y') +
         </div>
     </section>
 
-    <!-- Bespoke Modern AI Command Launcher (Clean Light Surface) -->
+    <!-- Bespoke Modern AI Command Launcher (Fresh Green-to-White Gradient) -->
     <a href="<?= Url::to(['/ai-assistant/index']) ?>"
-       class="group block rounded-2xl bg-white hover:border-emerald-400 active:scale-[0.99] transition border border-slate-200/90 p-4 shadow-xs">
+       class="group block rounded-2xl bg-gradient-to-r from-emerald-100/85 via-teal-50/60 to-white hover:from-emerald-100 hover:border-emerald-400 active:scale-[0.99] transition border border-emerald-200/90 p-4 shadow-xs">
         <div class="flex items-center justify-between gap-3">
             <div class="flex items-center gap-3.5 min-w-0">
                 <!-- Custom Minimalist AI Prism/Spark Icon (Light Badge) -->
