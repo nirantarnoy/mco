@@ -55,29 +55,29 @@ $todayLabel = date('j') . ' ' . $thaiMonths[(int)date('n')] . ' ' . (date('Y') +
         </div>
     </section>
 
-    <!-- Bespoke Modern AI Command Launcher (Custom Geometric Spark SVG, Obsidian Surface) -->
+    <!-- Bespoke Modern AI Command Launcher (Clean Light Surface) -->
     <a href="<?= Url::to(['/ai-assistant/index']) ?>"
-       class="group block rounded-2xl bg-[#111827] hover:bg-[#1a2438] active:scale-[0.99] transition border border-slate-800 p-4 shadow-sm">
+       class="group block rounded-2xl bg-white hover:border-emerald-400 active:scale-[0.99] transition border border-slate-200/90 p-4 shadow-xs">
         <div class="flex items-center justify-between gap-3">
             <div class="flex items-center gap-3.5 min-w-0">
-                <!-- Custom Minimalist AI Prism/Spark Icon (Not generic robot) -->
-                <div class="relative w-11 h-11 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
-                    <svg viewBox="0 0 24 24" class="w-6 h-6 text-emerald-400" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <!-- Custom Minimalist AI Prism/Spark Icon (Light Badge) -->
+                <div class="relative w-11 h-11 rounded-xl bg-emerald-50 border border-emerald-200/80 flex items-center justify-center shrink-0">
+                    <svg viewBox="0 0 24 24" class="w-6 h-6 text-emerald-600" fill="none" xmlns="http://www.w3.org/2000/svg">
                         <path d="M12 2.5L14.3 9.2L21 11.5L14.3 13.8L12 20.5L9.7 13.8L3 11.5L9.7 9.2L12 2.5Z" fill="currentColor"/>
-                        <circle cx="18.5" cy="5.5" r="1.5" fill="#38BDF8"/>
-                        <circle cx="5.5" cy="18" r="1.2" fill="#34D399" opacity="0.8"/>
+                        <circle cx="18.5" cy="5.5" r="1.5" fill="#0284C7"/>
+                        <circle cx="5.5" cy="18" r="1.2" fill="#059669" opacity="0.7"/>
                     </svg>
-                    <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-[#111827]"></span>
+                    <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white"></span>
                 </div>
                 <div class="min-w-0">
                     <div class="flex items-center gap-2">
-                        <span class="text-sm font-bold text-white tracking-tight">MCO Smart Assistant</span>
-                        <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-semibold tracking-wide">AI</span>
+                        <span class="text-sm font-bold text-slate-900 tracking-tight">MCO Smart Assistant</span>
+                        <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold tracking-wide">AI</span>
                     </div>
-                    <div class="text-xs text-slate-400 truncate mt-0.5">ถามสต๊อก · เช็คอะไหล่ใบงาน · ตรวจสอบ PO</div>
+                    <div class="text-xs text-slate-500 truncate mt-0.5">ถามสต๊อก · เช็คอะไหล่ใบงาน · ตรวจสอบ PO</div>
                 </div>
             </div>
-            <div class="w-8 h-8 rounded-lg bg-white/10 group-hover:bg-emerald-500 group-hover:text-slate-950 text-slate-300 flex items-center justify-center transition shrink-0">
+            <div class="w-8 h-8 rounded-lg bg-slate-100 group-hover:bg-emerald-600 group-hover:text-white text-slate-600 flex items-center justify-center transition shrink-0">
                 <i class="fa-solid fa-arrow-right text-xs"></i>
             </div>
         </div>
