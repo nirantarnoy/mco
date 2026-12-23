@@ -161,6 +161,231 @@ class VehicleMaintenanceController extends Controller
             $model->delete();
             Yii::$app->session->setFlash('success', 'ลบรายการซ่อมรถเรียบร้อยแล้ว');
         }
-        return $this->redirect(['index']);
+        $returnTo = Yii::$app->request->get('return') === 'dashboard' ? ['dashboard'] : ['index'];
+        return $this->redirect($returnTo);
+    }
+
+    /**
+     * เปลี่ยนสถานะซ่อมเสร็จสิ้นแบบด่วนจากหน้า Dashboard หลังบ้าน
+     */
+    public function actionQuickComplete($id)
+    {
+        $model = VehicleMaintenance::findOne((int)$id);
+        if ($model) {
+            $model->status = ($model->status == VehicleMaintenance::STATUS_COMPLETED)
+                ? VehicleMaintenance::STATUS_IN_PROGRESS
+                : VehicleMaintenance::STATUS_COMPLETED;
+            $model->save(false);
+            Yii::$app->session->setFlash('success', 'อัปเดตสถานะการซ่อมเรียบร้อยแล้ว');
+        }
+        return $this->redirect(Yii::$app->request->referrer ?: ['dashboard']);
+    }
+
+    /**
+     * หน้าจัดการและ Dashboard การแจ้งซ่อมรถหลังบ้าน (AdminLTE main layout)
+     */
+    public function actionDashboard($date_from = null, $date_to = null, $vehicle_id = null, $status = null, $q = null)
+    {
+        $this->layout = 'main';
+        $vehicles = Vehicle::find()->orderBy(['license_plate' => SORT_ASC])->all();
+
+        $query = VehicleMaintenance::find()
+            ->with(['vehicle'])
+            ->orderBy(['report_date' => SORT_DESC, 'id' => SORT_DESC]);
+
+        if (!empty($date_from)) {
+            $query->andWhere(['>=', 'report_date', $date_from]);
+        }
+        if (!empty($date_to)) {
+            $query->andWhere(['<=', 'report_date', $date_to]);
+        }
+        if (!empty($vehicle_id)) {
+            $query->andWhere(['vehicle_id' => (int)$vehicle_id]);
+        }
+        if ($status !== null && $status !== '') {
+            $query->andWhere(['status' => (int)$status]);
+        }
+        if (!empty(trim((string)$q))) {
+            $kw = trim((string)$q);
+            $query->andWhere(['or', ['like', 'symptom', $kw], ['like', 'work_done', $kw]]);
+        }
+
+        $items = $query->all();
+
+        // KPI & Analytics
+        $totalCount = count($items);
+        $inProgressCount = 0;
+        $completedCount = 0;
+        $totalPartsCost = 0.0;
+        $totalLaborCost = 0.0;
+        $totalCost = 0.0;
+
+        $bySymptom = [];
+        $byVehicle = [];
+
+        foreach ($items as $it) {
+            if ((int)$it->status === VehicleMaintenance::STATUS_COMPLETED) {
+                $completedCount++;
+            } else {
+                $inProgressCount++;
+            }
+            $pCost = (float)$it->parts_cost;
+            $lCost = (float)$it->labor_cost;
+            $tCost = (float)$it->total_cost;
+            $totalPartsCost += $pCost;
+            $totalLaborCost += $lCost;
+            $totalCost += $tCost;
+
+            // Group by symptom
+            $symKey = trim(preg_replace('/\s+/', ' ', (string)$it->symptom)) ?: 'ไม่ระบุอาการ';
+            if (!isset($bySymptom[$symKey])) {
+                $bySymptom[$symKey] = ['symptom' => $symKey, 'count' => 0, 'cost' => 0.0];
+            }
+            $bySymptom[$symKey]['count']++;
+            $bySymptom[$symKey]['cost'] += $tCost;
+
+            // Group by vehicle
+            $vid = (int)$it->vehicle_id;
+            $plate = $it->vehicle ? $it->vehicle->license_plate : ('รถ #' . $vid);
+            if (!isset($byVehicle[$vid])) {
+                $byVehicle[$vid] = [
+                    'vehicle_id' => $vid,
+                    'plate' => $plate,
+                    'count' => 0,
+                    'parts_cost' => 0.0,
+                    'labor_cost' => 0.0,
+                    'total_cost' => 0.0,
+                ];
+            }
+            $byVehicle[$vid]['count']++;
+            $byVehicle[$vid]['parts_cost'] += $pCost;
+            $byVehicle[$vid]['labor_cost'] += $lCost;
+            $byVehicle[$vid]['total_cost'] += $tCost;
+        }
+
+        usort($bySymptom, function ($a, $b) {
+            return $b['count'] <=> $a['count'] ?: ($b['cost'] <=> $a['cost']);
+        });
+        usort($byVehicle, function ($a, $b) {
+            return $b['count'] <=> $a['count'] ?: ($b['total_cost'] <=> $a['total_cost']);
+        });
+
+        // Due reminders
+        $latestMileages = [];
+        foreach ($vehicles as $v) {
+            $latestMileages[$v->id] = VehicleUsage::getPreviousEndMileage($v->id) ?? 0;
+        }
+        $dueAlerts = [];
+        foreach ($items as $it) {
+            $alert = $it->getDueReminderAlert($latestMileages[$it->vehicle_id] ?? 0);
+            if ($alert !== null) {
+                $dueAlerts[] = ['item' => $it, 'message' => $alert];
+            }
+        }
+
+        return $this->render('dashboard', [
+            'items' => $items,
+            'vehicles' => $vehicles,
+            'date_from' => $date_from,
+            'date_to' => $date_to,
+            'vehicle_id' => $vehicle_id,
+            'status' => $status,
+            'q' => $q,
+            'totalCount' => $totalCount,
+            'inProgressCount' => $inProgressCount,
+            'completedCount' => $completedCount,
+            'totalPartsCost' => $totalPartsCost,
+            'totalLaborCost' => $totalLaborCost,
+            'totalCost' => $totalCost,
+            'topSymptoms' => array_slice($bySymptom, 0, 10),
+            'topVehicles' => array_slice($byVehicle, 0, 10),
+            'dueAlerts' => $dueAlerts,
+        ]);
+    }
+
+    /**
+     * Export รายงานการแจ้งซ่อมรถเป็น Excel (.xlsx) ตามตัวกรอง
+     */
+    public function actionExportExcel($date_from = null, $date_to = null, $vehicle_id = null, $status = null, $q = null)
+    {
+        $query = VehicleMaintenance::find()
+            ->with(['vehicle'])
+            ->orderBy(['report_date' => SORT_DESC, 'id' => SORT_DESC]);
+
+        if (!empty($date_from)) $query->andWhere(['>=', 'report_date', $date_from]);
+        if (!empty($date_to)) $query->andWhere(['<=', 'report_date', $date_to]);
+        if (!empty($vehicle_id)) $query->andWhere(['vehicle_id' => (int)$vehicle_id]);
+        if ($status !== null && $status !== '') $query->andWhere(['status' => (int)$status]);
+        if (!empty(trim((string)$q))) {
+            $kw = trim((string)$q);
+            $query->andWhere(['or', ['like', 'symptom', $kw], ['like', 'work_done', $kw]]);
+        }
+
+        $items = $query->all();
+
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Vehicle Maintenance');
+
+        $headers = [
+            'ลำดับ', 'วันที่แจ้ง/ส่งซ่อม', 'ทะเบียนรถ', 'เลขไมล์ขณะซ่อม',
+            'อาการ / ปัญหาที่แจ้ง', 'งานที่ทำ / อู่ซ่อม', 'ค่าอะไหล่ (บาท)',
+            'ค่าแรงซ่อม (บาท)', 'รวมค่าซ่อม (บาท)', 'สถานะ', 'เตือนครั้งถัดไป'
+        ];
+        foreach ($headers as $colIdx => $title) {
+            $colLetter = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx + 1);
+            $sheet->setCellValue($colLetter . '1', $title);
+            $sheet->getStyle($colLetter . '1')->getFont()->setBold(true);
+        }
+
+        $row = 2;
+        $sumParts = 0;
+        $sumLabor = 0;
+        $sumTotal = 0;
+        foreach ($items as $idx => $it) {
+            $sumParts += (float)$it->parts_cost;
+            $sumLabor += (float)$it->labor_cost;
+            $sumTotal += (float)$it->total_cost;
+
+            $remText = '-';
+            if ($it->reminder_type === VehicleMaintenance::REMINDER_MILEAGE && $it->next_reminder_mileage) {
+                $remText = 'ไมล์ ' . number_format((float)$it->next_reminder_mileage, 0) . ' กม.';
+            } elseif ($it->reminder_type === VehicleMaintenance::REMINDER_DATE && $it->next_reminder_date) {
+                $remText = 'วันที่ ' . $it->next_reminder_date;
+            }
+
+            $sheet->setCellValue('A' . $row, $idx + 1);
+            $sheet->setCellValue('B' . $row, $it->report_date);
+            $sheet->setCellValue('C' . $row, $it->vehicle ? $it->vehicle->license_plate : '-');
+            $sheet->setCellValue('D' . $row, $it->current_mileage !== null ? (float)$it->current_mileage : '');
+            $sheet->setCellValue('E' . $row, $it->symptom);
+            $sheet->setCellValue('F' . $row, $it->work_done);
+            $sheet->setCellValue('G' . $row, (float)$it->parts_cost);
+            $sheet->setCellValue('H' . $row, (float)$it->labor_cost);
+            $sheet->setCellValue('I' . $row, (float)$it->total_cost);
+            $sheet->setCellValue('J' . $row, (int)$it->status === VehicleMaintenance::STATUS_COMPLETED ? 'ซ่อมเสร็จแล้ว' : 'กำลังซ่อม');
+            $sheet->setCellValue('K' . $row, $remText);
+            $row++;
+        }
+
+        // Summary row
+        $sheet->setCellValue('F' . $row, 'รวมทั้งหมด (' . count($items) . ' รายการ)');
+        $sheet->setCellValue('G' . $row, $sumParts);
+        $sheet->setCellValue('H' . $row, $sumLabor);
+        $sheet->setCellValue('I' . $row, $sumTotal);
+        $sheet->getStyle("F{$row}:I{$row}")->getFont()->setBold(true);
+
+        foreach (range('A', 'K') as $col) {
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+        }
+
+        $filename = 'vehicle_maintenance_' . date('Ymd_His') . '.xlsx';
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment;filename="' . $filename . '"');
+        header('Cache-Control: max-age=0');
+
+        $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+        $writer->save('php://output');
+        exit;
     }
 }

@@ -111,6 +111,12 @@
                                 <p>ข้อมูลรถยนต์</p>
                             </a>
                         </li>
+                        <li class="nav-item">
+                            <a href="index.php?r=vehicle-maintenance/dashboard" class="nav-link vehicle-maintenance">
+                                <i class="far fa-circlez nav-icon"></i>
+                                <p>จัดการแจ้งซ่อมรถ (Dashboard)</p>
+                            </a>
+                        </li>
                     </ul>
                 </li>
                 <?php endif;?>
@@ -156,6 +162,12 @@
                             <a href="index.php?r=vehicle-usage/vehicles" class="nav-link vehicle-usage">
                                 <i class="far fa-circlez nav-icon"></i>
                                 <p>ข้อมูลรถยนต์</p>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="index.php?r=vehicle-maintenance/dashboard" class="nav-link vehicle-maintenance">
+                                <i class="far fa-circlez nav-icon"></i>
+                                <p>จัดการแจ้งซ่อมรถ (Dashboard)</p>
                             </a>
                         </li>
                     </ul>
