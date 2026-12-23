@@ -106,22 +106,21 @@
                             </a>
                         </li>
                         <li class="nav-item">
-                            <a href="index.php?r=vehicle-usage/vehicles" class="nav-link vehicle-usage">
+                            <a href="index.php?r=vehicle-usage/vehicles" class="nav-link">
                                 <i class="far fa-circlez nav-icon"></i>
                                 <p>ข้อมูลรถยนต์</p>
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a href="index.php?r=vehicle-maintenance/dashboard" class="nav-link vehicle-maintenance">
-                                <i class="far fa-circlez nav-icon"></i>
-                                <p>จัดการแจ้งซ่อมรถ (Dashboard)</p>
                             </a>
                         </li>
                     </ul>
                 </li>
                 <?php endif;?>
-                <li class="nav-item has-treeview has-sub">
-                    <a href="#" class="nav-link">
+                <?php
+                $_vuCtrl = Yii::$app->controller->id;
+                $_vuAct = Yii::$app->controller->action->id;
+                $_isVuGroup = in_array($_vuCtrl, ['vehicle-usage', 'vehicle-maintenance'], true);
+                ?>
+                <li class="nav-item has-treeview has-sub <?= $_isVuGroup ? 'menu-open' : '' ?>">
+                    <a href="#" class="nav-link <?= $_isVuGroup ? 'active' : '' ?>">
                         <i class="nav-icon fas fa-car"></i>
                         <p>
                             การใช้รถยนต์ประจำวัน
@@ -130,19 +129,19 @@
                     </a>
                     <ul class="nav nav-treeview">
                         <li class="nav-item">
-                            <a href="index.php?r=vehicle-usage/form" class="nav-link vehicle-usage">
+                            <a href="index.php?r=vehicle-usage/form" class="nav-link <?= ($_vuCtrl === 'vehicle-usage' && $_vuAct === 'form') ? 'active' : '' ?>">
                                 <i class="far fa-circlez nav-icon"></i>
                                 <p>บันทึกใช้รถ (Mobile)</p>
                             </a>
                         </li>
                         <li class="nav-item">
-                            <a href="index.php?r=vehicle-usage/history" class="nav-link vehicle-usage">
+                            <a href="index.php?r=vehicle-usage/history" class="nav-link <?= ($_vuCtrl === 'vehicle-usage' && $_vuAct === 'history') ? 'active' : '' ?>">
                                 <i class="far fa-circlez nav-icon"></i>
                                 <p>ประวัติ / สรุปการใช้รถ</p>
                             </a>
                         </li>
                         <li class="nav-item">
-                            <a href="index.php?r=vehicle-usage/report" class="nav-link vehicle-usage">
+                            <a href="index.php?r=vehicle-usage/report" class="nav-link <?= ($_vuCtrl === 'vehicle-usage' && $_vuAct === 'report') ? 'active' : '' ?>">
                                 <i class="far fa-circlez nav-icon"></i>
                                 <p>รายงานสรุปการใช้รถ</p>
                             </a>
@@ -152,20 +151,20 @@
                         if (\backend\models\User::isUserAdmin() || ($_rateUserRec && (int)$_rateUserRec->user_group_id === 1)):
                         ?>
                         <li class="nav-item">
-                            <a href="index.php?r=vehicle-usage/rates" class="nav-link vehicle-usage">
+                            <a href="index.php?r=vehicle-usage/rates" class="nav-link <?= ($_vuCtrl === 'vehicle-usage' && $_vuAct === 'rates') ? 'active' : '' ?>">
                                 <i class="far fa-circlez nav-icon"></i>
                                 <p>Rate จ่ายพนักงาน/วัน</p>
                             </a>
                         </li>
                         <?php endif; ?>
                         <li class="nav-item">
-                            <a href="index.php?r=vehicle-usage/vehicles" class="nav-link vehicle-usage">
+                            <a href="index.php?r=vehicle-usage/vehicles" class="nav-link <?= ($_vuCtrl === 'vehicle-usage' && $_vuAct === 'vehicles') ? 'active' : '' ?>">
                                 <i class="far fa-circlez nav-icon"></i>
                                 <p>ข้อมูลรถยนต์</p>
                             </a>
                         </li>
                         <li class="nav-item">
-                            <a href="index.php?r=vehicle-maintenance/dashboard" class="nav-link vehicle-maintenance">
+                            <a href="index.php?r=vehicle-maintenance/dashboard" class="nav-link <?= ($_vuCtrl === 'vehicle-maintenance' && $_vuAct === 'dashboard') ? 'active' : '' ?>">
                                 <i class="far fa-circlez nav-icon"></i>
                                 <p>จัดการแจ้งซ่อมรถ (Dashboard)</p>
                             </a>
