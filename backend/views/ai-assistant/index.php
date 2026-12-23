@@ -16,17 +16,25 @@ $csrfToken = Yii::$app->request->getCsrfToken();
 
 <div class="min-h-screen bg-slate-50 flex flex-col max-w-3xl mx-auto shadow-sm border-x border-slate-200">
     <!-- Top Header -->
-    <div class="sticky top-0 z-20 bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-600 text-white px-4 py-3.5 shadow">
+    <div class="sticky top-0 z-20 bg-[#111827] text-white px-4 py-3.5 border-b border-slate-800">
         <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2.5">
-                <a href="<?= Url::to(['/vehicle-usage/form']) ?>" class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center transition" title="กลับหน้าการใช้รถ">
+                <a href="<?= Url::to(['/vehicle-usage/portal']) ?>" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center transition" title="กลับหน้าหลัก">
                     <i class="fas fa-arrow-left text-sm"></i>
                 </a>
+                <div class="w-9 h-9 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
+                    <svg viewBox="0 0 24 24" class="w-5 h-5 text-emerald-400" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M12 2.5L14.3 9.2L21 11.5L14.3 13.8L12 20.5L9.7 13.8L3 11.5L9.7 9.2L12 2.5Z" fill="currentColor"/>
+                        <circle cx="18.5" cy="5.5" r="1.5" fill="#38BDF8"/>
+                        <circle cx="5.5" cy="18" r="1.2" fill="#34D399" opacity="0.8"/>
+                    </svg>
+                </div>
                 <div>
-                    <h1 class="text-base font-bold leading-tight flex items-center gap-1.5">
-                        <i class="fas fa-robot"></i> AI ผู้ช่วย MCO ERP
+                    <h1 class="text-sm font-bold leading-tight flex items-center gap-1.5">
+                        MCO Smart Assistant
+                        <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-semibold">AI</span>
                     </h1>
-                    <p class="text-[11px] text-blue-100">
+                    <p class="text-[11px] text-slate-400">
                         <?= ($provider ?? 'openrouter') === 'gemini' ? 'Google Gemini API' : 'OpenRouter' ?> • <?= Html::encode($modelName) ?>
                     </p>
                 </div>
@@ -86,11 +94,14 @@ $csrfToken = Yii::$app->request->getCsrfToken();
     <!-- Chat Messages Area -->
     <div id="chat-messages" class="flex-1 overflow-y-auto p-4 space-y-4">
         <div class="flex items-start gap-2.5">
-            <div class="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
-                <i class="fas fa-robot text-xs"></i>
+            <div class="w-8 h-8 rounded-xl bg-[#111827] text-emerald-400 flex items-center justify-center shrink-0 shadow-sm">
+                <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M12 2.5L14.3 9.2L21 11.5L14.3 13.8L12 20.5L9.7 13.8L3 11.5L9.7 9.2L12 2.5Z" fill="currentColor"/>
+                    <circle cx="18.5" cy="5.5" r="1.5" fill="#38BDF8"/>
+                </svg>
             </div>
             <div class="bg-white border border-slate-200 rounded-2xl rounded-tl-sm px-4 py-3 text-sm text-slate-700 shadow-sm max-w-[85%]">
-                สวัสดีครับ! ผมคือผู้ช่วย AI ประจำระบบ MCO ERP 🤖<br>
+                สวัสดีครับ! ผมคือ <strong>MCO Smart Assistant</strong><br>
                 เลือก <b>เลขที่ Job</b> ด้านบนแล้วกดปุ่มคำถามด่วน หรือพิมพ์ถามได้เลย เช่น:<br>
                 <ul class="list-disc pl-5 mt-1.5 space-y-0.5 text-xs text-slate-600">
                     <li>"Job RY-QT26-000103 ใช้อะไหล่อะไรบ้าง มีของในคลังหรือยัง?"</li>
@@ -162,8 +173,8 @@ $csrfToken = Yii::$app->request->getCsrfToken();
             }
             wrapper.className = 'flex items-start gap-2.5';
             wrapper.innerHTML =
-                '<div class="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">' +
-                '<i class="fas fa-robot text-xs"></i></div>' +
+                '<div class="w-8 h-8 rounded-xl bg-[#111827] text-emerald-400 flex items-center justify-center shrink-0 shadow-sm">' +
+                '<svg viewBox="0 0 24 24" class="w-4 h-4" fill="none"><path d="M12 2.5L14.3 9.2L21 11.5L14.3 13.8L12 20.5L9.7 13.8L3 11.5L9.7 9.2L12 2.5Z" fill="currentColor"/><circle cx="18.5" cy="5.5" r="1.5" fill="#38BDF8"/></svg></div>' +
                 '<div class="bg-white border border-slate-200 rounded-2xl rounded-tl-sm px-4 py-3 text-sm text-slate-800 shadow-sm max-w-[85%] leading-relaxed">' +
                 renderMarkdown(content) + toolsHtml +
                 '</div>';
@@ -177,8 +188,8 @@ $csrfToken = Yii::$app->request->getCsrfToken();
         el.id = 'ai-loading-bubble';
         el.className = 'flex items-start gap-2.5';
         el.innerHTML =
-            '<div class="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">' +
-            '<i class="fas fa-robot text-xs"></i></div>' +
+            '<div class="w-8 h-8 rounded-xl bg-[#111827] text-emerald-400 flex items-center justify-center shrink-0 shadow-sm">' +
+            '<svg viewBox="0 0 24 24" class="w-4 h-4" fill="none"><path d="M12 2.5L14.3 9.2L21 11.5L14.3 13.8L12 20.5L9.7 13.8L3 11.5L9.7 9.2L12 2.5Z" fill="currentColor"/><circle cx="18.5" cy="5.5" r="1.5" fill="#38BDF8"/></svg></div>' +
             '<div class="bg-white border border-slate-200 rounded-2xl rounded-tl-sm px-4 py-3 text-xs text-slate-500 shadow-sm flex items-center gap-2">' +
             '<i class="fas fa-spinner fa-spin text-indigo-600"></i> กำลังค้นหาข้อมูลในระบบ MCO ERP...' +
             '</div>';
