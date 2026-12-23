@@ -139,14 +139,14 @@ class VehicleUsageController extends Controller
 
             $poRows = $db->createCommand("
                 SELECT pl.product_id,
-                       SUM(GREATEST(0, COALESCE(pl.qty, 0) - COALESCE(pl.qty_received, 0))) AS pending_qty,
+                       SUM(COALESCE(pl.qty, 0)) AS pending_qty,
                        GROUP_CONCAT(DISTINCT po.purch_no ORDER BY po.id DESC SEPARATOR ', ') AS po_nos
                 FROM purch_line pl
                 INNER JOIN purch po ON po.id = pl.purch_id
                 WHERE pl.product_id IN ({$idList})
                   AND (po.status IS NULL OR po.status != 3)
                   AND (po.receive_status IS NULL OR po.receive_status != 2)
-                  AND (COALESCE(pl.qty, 0) - COALESCE(pl.qty_received, 0)) > 0
+                  AND COALESCE(pl.qty, 0) > 0
                 GROUP BY pl.product_id
             ")->queryAll();
             foreach ($poRows as $pr) {
@@ -1019,7 +1019,7 @@ class VehicleUsageController extends Controller
         // 2. ดึงรายการ PO ที่เปิดสำหรับ Job นี้
         $poRows = $db->createCommand("
             SELECT po.id AS po_id, po.purch_no, po.purch_date, po.status AS po_status, po.receive_status,
-                   pl.product_id, pl.product_name, pl.qty AS po_qty, pl.qty_received
+                   pl.product_id, pl.product_name, pl.qty AS po_qty
             FROM purch po
             LEFT JOIN purch_line pl ON pl.purch_id = po.id
             WHERE (po.job_id = :jid OR po.job_no = :jno)
