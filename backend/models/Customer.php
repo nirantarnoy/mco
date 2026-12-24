@@ -119,6 +119,9 @@ class Customer extends \common\models\Customer
      */
     public function validateUniqueName($attribute, $params)
     {
+        if (!$this->isNewRecord) {
+            return;
+        }
         if ($this->hasErrors()) {
             return;
         }

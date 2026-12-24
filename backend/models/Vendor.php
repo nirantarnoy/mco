@@ -23,6 +23,9 @@ class Vendor extends \common\models\Vendor
      */
     public function validateUniqueName($attribute, $params)
     {
+        if (!$this->isNewRecord) {
+            return;
+        }
         if ($this->hasErrors()) {
             return;
         }

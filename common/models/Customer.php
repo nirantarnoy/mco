@@ -36,8 +36,8 @@ class Customer extends \yii\db\ActiveRecord
     {
         return [
             [['name',], 'required'],
-            [['name'], 'unique'],
-            [['code'], 'unique'],
+            [['name'], 'unique', 'when' => function ($model) { return $model->isNewRecord; }],
+            [['code'], 'unique', 'when' => function ($model) { return $model->isNewRecord; }],
             [['name', 'description', 'customer_group_id', 'status', 'created_at', 'created_by', 'updated_at', 'updated_by'], 'default', 'value' => null],
             [['customer_group_id', 'status', 'created_at', 'created_by', 'updated_at', 'updated_by','is_head', 'is_common'], 'integer'],
             [['name', 'description','home_number', 'street', 'aisle', 'district_name', 'city_name', 'province_name', 'zipcode','contact_name','phone','branch_name', 'email','code'], 'string', 'max' => 255],
